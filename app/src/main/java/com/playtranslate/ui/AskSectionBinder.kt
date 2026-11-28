@@ -3,6 +3,7 @@ package com.playtranslate.ui
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -14,21 +15,24 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.playtranslate.Prefs
 import com.playtranslate.R
 import com.playtranslate.ask.AskPreset
+import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.AskPresets
 import com.playtranslate.ask.AskQuestion
 import com.playtranslate.ask.AskSession
 import com.playtranslate.ask.AskState
 import com.playtranslate.themeColor
 import com.playtranslate.translation.TranslationBackendRegistry
+import java.util.UUID
 
 /**
  * The results' Ask section (section_ask.xml): the user's LLM asked about the
- * sentence on show, with a ready-made question ([AskPresets]) or their own
+ * sentence on show, with a saved question ([AskPresets]) or their own
  * words, and its answer. Host-agnostic like [WordRowsBinder]: every surface
  * that shows the results sections renders its [AskSession] through here, so
  * the section can't drift between them. Views are found from [root].
@@ -36,8 +40,9 @@ import com.playtranslate.translation.TranslationBackendRegistry
  * The conversation is the session's and this binder only draws it: the host
  * collects [AskSession.state] into [render], and the last state rendered is
  * the one thing about it kept here. The card shows one of two groups. While
- * nothing is asked, the questions: the presets as chips, a hairline, then
- * the field and its send button. Otherwise, the question on screen: its
+ * nothing is asked, the questions: the saved ones as chips in the accent
+ * buttons' colours, a chip with a plus after them, a hairline, then the
+ * field and its send button. Otherwise, the question on screen: its
  * title with an X that puts it away, in a row as tall as the chips', then
  * who is being asked, the answer and who gave it (and that it was cut
  * short, when the service says so), the service's word that
@@ -80,26 +85,41 @@ import com.playtranslate.translation.TranslationBackendRegistry
  * here; were another surface to show the section meanwhile, the pref wins
  * and the card is up.)
  *
- * The header is a [SectionHeaderRow] without ⋯. Collapsed, it carries the
- * presets as text pills, in their order and as many as fit beside the label
- * and the eye, so a question is one tap away without opening the section; a
- * pill that doesn't fit is simply not shown, since the opened section lists
- * every preset. Over a shelved question they are offered too, and one asked
- * takes the shelved question's place. Expanded, it is the label and the
- * eye, and while a question is on screen a Text size between them, pinned
- * like the eye since nothing else reaches it: the one-handle
- * [FontSizePopover] for the answer's text ([Prefs.askFontSp]). The pills
- * are fixed slots, one per preset, given the preset in their place whenever
- * the order is read ([applyPresets]).
+ * The header is a [SectionHeaderRow] without ⋯. Collapsed, it carries one
+ * saved question as a text pill, the one that leads the order (the most
+ * recently asked), so a question is one tap away without opening the
+ * section. The pill is the header's plain one, muted like the header it
+ * sits in, never the chips' accent: a section put away should not be the
+ * loudest thing on the page; a pill that doesn't fit beside the label and
+ * the eye is simply not shown, since the opened section lists every
+ * question, and with no saved question there is none. Over a shelved
+ * question it is offered too, and asked it takes the shelved question's
+ * place. Expanded, the header is the label and the eye, and while a
+ * question is on screen a Text size between them, pinned like the eye since
+ * nothing else reaches it: the one-handle [FontSizePopover] for the
+ * answer's text ([Prefs.askFontSp]). The pill is one fixed slot, given the
+ * leading question whenever the order is read: with the chips
+ * ([applyPresets]), and again each time it is about to be offered
+ * ([applyVisibility]), since a question asked since then leads now.
+ *
+ * The saved questions are the user's to change from here: "+" opens the
+ * editor for a new one, and a long press on a chip or on the pill opens it
+ * for that question ([Host.openPresetEditor]: a page of the app, or one of
+ * the floating workspace over a game). The editor writes to [AskPresets],
+ * which this binder listens to while its card is in a window, so the chips
+ * and the pill follow every save and delete, wherever it was made. A new
+ * question written from this section's own "+" is asked as soon as it is
+ * saved, when there is a model to ask ([askCreated]).
  *
  * Nothing here shows an alert, starts an Activity or touches a window; the
  * size picker goes on the surface's [PopoverHost], as the other headers' ⋯
- * menus do. A question reached for with no LLM to put it to (a preset, the
- * field, a send) is the host's to explain ([Host.onLlmNeeded]), a field
+ * menus do. A question reached for with no LLM to put it to (a saved one,
+ * the field, a send) is the host's to explain ([Host.onLlmNeeded]), a field
  * that needs a keyboard is the host's to give one ([Host.onFieldFocusChanged]),
- * and the picker of who answers is filled here and shown by the host
+ * the picker of who answers is filled here and shown by the host
  * ([Host.showAlert]), its way to Translation services the host's too
- * ([Host.openTranslationServices]).
+ * ([Host.openTranslationServices]), and the saved-question editor is the
+ * host's to open ([Host.openPresetEditor]).
  */
 class AskSectionBinder(
     root: View,
@@ -137,6 +157,13 @@ class AskSectionBinder(
         /** Open the Translation services page from this surface, as the
          *  button of [onLlmNeeded]'s alert does. */
         fun openTranslationServices()
+
+        /** Open the saved-question editor for [request] from this surface:
+         *  a page of its own, the app's where the surface lives in an
+         *  activity and the floating workspace's over a game. Nothing comes
+         *  back through here: what the editor saves reaches the section
+         *  through [AskPresets]. */
+        fun openPresetEditor(request: AskPresetEdit)
     }
 
     private val header: SectionHeaderRow = root.findViewById(R.id.askHeaderRow)
@@ -160,16 +187,25 @@ class AskSectionBinder(
 
     private val chipGapPx = (CHIP_GAP_DP * ctx.resources.displayMetrics.density).toInt()
 
-    /** The collapsed header's pills: one slot per preset there is now, in
-     *  order. A slot is a place, not a preset: [applyPresets] gives each the
-     *  preset in its place. The icon is what a ⋯ menu row would show, and
-     *  this header has no ⋯, so any glyph serves. */
-    private val slots: List<HeaderAction> = AskPresets.ordered(ctx, prefs).map { preset ->
-        HeaderAction(
-            View.generateViewId(), R.drawable.ic_send, preset.title,
-            presentation = HeaderAction.Presentation.TEXT_PILL,
-        )
-    }
+    /** The collapsed header's pill: a place, not a question. [applyPresets]
+     *  gives it the saved question that leads the order ([leading]), and
+     *  with none it is not offered. In the header pill's plain look (never
+     *  [HeaderAction.active], its accent one). The icon is what a ⋯ menu
+     *  row would show, and this header has no ⋯, so any glyph serves. */
+    private val leadingPill = HeaderAction(
+        R.id.btnAskLeadingPreset, R.drawable.ic_send, "",
+        presentation = HeaderAction.Presentation.TEXT_PILL,
+    )
+
+    /** The saved question on [leadingPill]: the first of the order as
+     *  [applyPresets] last read it, or null with none saved. */
+    private var leading: AskPreset? = null
+
+    /** The request of this section's own "+", while the question it is for
+     *  may still be saved: the one this binder asks ([askCreated]). */
+    private var pendingCreate: String? = null
+
+    private val presetsListener = AskPresets.Listener { onPresetsChanged() }
 
     /** The answer's Text size: offered while a question is on screen
      *  ([applyVisibility]), pinned because a header without ⋯ drops an
@@ -210,7 +246,13 @@ class AskSectionBinder(
 
     init {
         header.overflowEnabled = false
-        header.setActions(slots + textSize + eye, R.id.btnMoreAsk)
+        header.setActions(listOf(leadingPill, textSize, eye), R.id.btnMoreAsk)
+        // A title of the user's own can be any length: cut, it still fits
+        // beside the label and the eye, where whole it would be dropped.
+        header.findViewById<TextView>(leadingPill.viewId).apply {
+            maxWidth = (LEADING_PILL_MAX_WIDTH_DP * ctx.resources.displayMetrics.density).toInt()
+            ellipsize = TextUtils.TruncateAt.END
+        }
         textSize.onClick = { anchor ->
             // Like a chip or X: a live host holds the sentence whose answer
             // is being sized, which the next line would otherwise replace
@@ -295,6 +337,19 @@ class AskSectionBinder(
         syncSend()
         applyPresets()
         applyVisibility()
+
+        // The saved questions change in their editor, on another page: the
+        // store tells of it for as long as this card is in a window.
+        card.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                AskPresets.addListener(presetsListener)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                AskPresets.removeListener(presetsListener)
+            }
+        })
+        if (card.isAttachedToWindow) AskPresets.addListener(presetsListener)
     }
 
     /** Draw [state]: the host's collection of the session's state calls
@@ -338,12 +393,22 @@ class AskSectionBinder(
         questionField.clearFocus()
     }
 
+    /** The "+" of the sheet this one was rebuilt in place of: a sheet over
+     *  a game steps aside for the editor's page, and the question written
+     *  there is this binder's to ask ([askCreated]), now if it is saved
+     *  already. */
+    fun resumeCreate(request: String) {
+        pendingCreate = request
+        askCreated()
+    }
+
     /** What a controller cursor can reach here, in visual order, and only
-     *  what is on screen: the header's (its shown pills or the Text size,
-     *  then the eye), then
+     *  what is on screen: the header's (its pill or the Text size, then the
+     *  eye), then
      *  the card's. One of the card's two groups shows, so keeping the shown
-     *  views of both gives the chips, the field and send, or X and Try
-     *  again; send has nothing to do (and is no target) while disabled. The
+     *  views of both gives the chips with their "+", the field and send, or
+     *  X and Try again; send has nothing to do (and is no target) while
+     *  disabled. The
      *  field's A is a click ([reachForField]). The answer's credit row is
      *  left out, as the Translation card's two credit rows are
      *  ([TranslationSectionBinder.navigableActions]): it opens a picker
@@ -357,7 +422,8 @@ class AskSectionBinder(
     // ── Rendering ────────────────────────────────────────────────────────
 
     /** Reflect [isHidden]: the card, the eye, the label, and the header's
-     *  pills, which are offered only while the card is hidden. The Text size
+     *  pill, which is offered only while the card is hidden and there is a
+     *  saved question to put on it. The Text size
      *  is offered while a question is on screen: the card up with the text
      *  it sizes (a question keeps even a collapsed section's card up), and
      *  not over a shelved question, whose text is out of sight. */
@@ -366,7 +432,14 @@ class AskSectionBinder(
         card.visibility = if (hidden) View.GONE else View.VISIBLE
         eye.icon = if (hidden) R.drawable.ic_visibility_off else R.drawable.ic_visibility
         header.labelDimmed = hidden
-        for (slot in slots) slot.available = hidden
+        // The pill names the question that leads NOW. The order changes
+        // when a question is asked, which is no change of the list and is
+        // told to nobody, and the chips are redrawn only once nothing is
+        // asked: a question asked from its chip and then hidden with the
+        // eye would leave the pill on the one that led before. So the order
+        // is read again each time the pill is about to be offered.
+        if (hidden) applyLeading(AskPresets.ordered(ctx, prefs))
+        leadingPill.available = hidden && leading != null
         textSize.available = !hidden && state !is AskState.Idle
     }
 
@@ -385,26 +458,80 @@ class AskSectionBinder(
         return true
     }
 
-    /** The presets in [AskPresets]' order, read afresh: the card's chips
-     *  rebuilt, and each header slot given the preset in its place. Run at
-     *  construction and on every Idle render, the first moment a preset just
-     *  asked (now leading the order) can be seen again. */
+    /** The saved questions in [AskPresets]' order, read afresh: the card's
+     *  chips rebuilt with the "+" after them, and the header's pill given
+     *  the question that leads. Run at construction, on every Idle render
+     *  (the first moment a question just asked, now leading the order, can
+     *  be seen again) and at every change of the list
+     *  ([onPresetsChanged]). The caller follows it with [applyVisibility]:
+     *  whether there is a pill to offer is decided here. */
     private fun applyPresets() {
         val presets = AskPresets.ordered(ctx, prefs)
         chipRow.removeAllViews()
-        val inflater = LayoutInflater.from(chipRow.context)
         for (preset in presets) {
-            val chip = inflater.inflate(R.layout.ask_preset_chip, chipRow, false) as TextView
-            (chip.layoutParams as ViewGroup.MarginLayoutParams).marginEnd = chipGapPx
-            chip.text = preset.title
-            chip.setOnClickListener { askPreset(preset) }
-            chipRow.addView(chip)
+            addChip(preset.title).apply {
+                setOnClickListener { askPreset(preset) }
+                setOnLongClickListener {
+                    editPreset(preset)
+                    true
+                }
+            }
         }
-        for ((slot, preset) in slots.zip(presets)) {
-            slot.label = preset.title
-            slot.contentDescription = preset.title
-            slot.onClick = { askPreset(preset) }
+        addChip("").apply {
+            id = R.id.btnAskAddPreset
+            contentDescription = ctx.getString(R.string.cd_ask_add_question)
+            // The plus is drawn, not typed: a "+" at the chips' text size
+            // is a few pixels across. Tinted in code, as every icon of
+            // this card is (the over-game panel's inflater drops app:tint).
+            val size = (ADD_ICON_DP * ctx.resources.displayMetrics.density).toInt()
+            val plus = checkNotNull(ContextCompat.getDrawable(ctx, R.drawable.ic_add)).mutate().apply {
+                setTint(ctx.themeColor(R.attr.ptAccentOn))
+                setBounds(0, 0, size, size)
+            }
+            setCompoundDrawablesRelative(plus, null, null, null)
+            // A square: as wide as every chip is tall, the plus in its
+            // middle, where a question's chip is as wide as its title.
+            val side = layoutParams.height
+            layoutParams.width = side
+            val inset = (side - size) / 2
+            setPadding(inset, 0, inset, 0)
+            requestLayout()
+            setOnClickListener { addPreset() }
         }
+
+        applyLeading(presets)
+    }
+
+    /** The header's pill given the saved question that leads [presets], the
+     *  order as just read; with none, no question and no presses. */
+    private fun applyLeading(presets: List<AskPreset>) {
+        val first = presets.firstOrNull()
+        leading = first
+        leadingPill.label = first?.title.orEmpty()
+        leadingPill.contentDescription = first?.title.orEmpty()
+        leadingPill.onClick = first?.let { preset -> { _: View -> askPreset(preset) } }
+        leadingPill.onLongClick = first?.let { preset -> { _: View -> editPreset(preset) } }
+    }
+
+    /** One more chip at the end of the card's row, reading [text] (nothing,
+     *  for the chip that is an icon). */
+    private fun addChip(text: CharSequence): TextView {
+        val chip = LayoutInflater.from(chipRow.context)
+            .inflate(R.layout.ask_preset_chip, chipRow, false) as TextView
+        (chip.layoutParams as ViewGroup.MarginLayoutParams).marginEnd = chipGapPx
+        chip.text = text
+        chipRow.addView(chip)
+        return chip
+    }
+
+    /** The list of saved questions changed, here or on any other surface:
+     *  the chips and the pill follow, and a question this section's own "+"
+     *  was for is asked. */
+    private fun onPresetsChanged() {
+        applyPresets()
+        applyVisibility()
+        host.onHeightChanged()
+        askCreated()
     }
 
     /** The answer group for a question on screen ([shown]): its title,
@@ -468,6 +595,41 @@ class AskSectionBinder(
         session.ask(AskQuestion.Preset(preset))
     }
 
+    /** "+": the editor for a new saved question, which this section asks
+     *  once it is saved ([askCreated]). An interaction, as a chip's tap is:
+     *  a live host holds the sentence the new question will be asked
+     *  about, which the next line would otherwise replace under the
+     *  editor. The field's focus goes first, its keyboard with it: the
+     *  editor's page takes the screen. */
+    private fun addPreset() {
+        host.onInteraction()
+        clearFieldFocus()
+        val request = UUID.randomUUID().toString()
+        pendingCreate = request
+        host.openPresetEditor(AskPresetEdit(createRequest = request))
+    }
+
+    /** A long press on [preset]'s chip or pill: its editor, where it is
+     *  changed or deleted. Nothing is asked afterwards. */
+    private fun editPreset(preset: AskPreset) {
+        host.onInteraction()
+        clearFieldFocus()
+        host.openPresetEditor(AskPresetEdit(presetId = preset.id))
+    }
+
+    /** Ask the question saved for this section's "+", if one has been: it
+     *  is taken from the store once, by the request this binder made or
+     *  was handed ([resumeCreate]). Only with a model to ask: with none the
+     *  question is saved all the same, and its chip explains at a tap as
+     *  every chip does, where an alert raised now would go up on the
+     *  editor's page as it closes. */
+    private fun askCreated() {
+        val request = pendingCreate ?: return
+        val preset = AskPresets.takeCreated(request) ?: return
+        pendingCreate = null
+        if (hasLlm()) askPreset(preset)
+    }
+
     /** The field clicked: a controller's A ([navigableActions]), or the end
      *  of a touch with no LLM. With no LLM, the host's explanation instead
      *  of a keyboard; with one, the focus a finger's touch would give it. */
@@ -505,6 +667,14 @@ class AskSectionBinder(
 
     private companion object {
         /** Between two chips, and between two lines of them. */
-        const val CHIP_GAP_DP = 6f
+        const val CHIP_GAP_DP = 12f
+
+        /** The widest the collapsed header's pill gets before its title
+         *  ends in an ellipsis. */
+        const val LEADING_PILL_MAX_WIDTH_DP = 180f
+
+        /** The plus on the chip that adds a saved question, in its square
+         *  chip (26dp, the chips' height). */
+        const val ADD_ICON_DP = 18f
     }
 }

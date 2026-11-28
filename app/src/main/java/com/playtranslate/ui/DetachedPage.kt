@@ -12,6 +12,7 @@ import com.playtranslate.CaptureService
 import com.playtranslate.CaptureSession
 import com.playtranslate.Prefs
 import com.playtranslate.R
+import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.Explanation
 import com.playtranslate.capture.CaptureBackendResolver
 import com.playtranslate.model.OcrProvenance
@@ -534,5 +535,14 @@ internal class DetachedPage(
             showAlertOn(ttsAlertTarget) { configure(this) }
 
         override fun openTranslationServices() = openTranslationServices(ttsAlertTarget)
+
+        /** A page of the floating workspace over the window, as a word's
+         *  page opens; the app's page where the workspace is not
+         *  available. */
+        override fun openAskPresetEditor(request: AskPresetEdit) {
+            val opened = WorkspaceRoute.OpenNew(displayId)
+                .present(content.currentReady()?.screenshotPath) { AskPresetEditorPage(request) }
+            if (!opened) openAskPresetEditor(ttsAlertTarget, request)
+        }
     }
 }

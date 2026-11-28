@@ -92,6 +92,7 @@ class WorkspaceLookupPage internal constructor(
         childHost = object : WorkspaceHost by host {
             override fun setTitle(title: CharSequence) {}
             override fun setHeaderView(view: View?) {}
+            override fun setHeaderEndView(view: View?) {}
         }
         val c = FrameLayout(ctx)
         container = c

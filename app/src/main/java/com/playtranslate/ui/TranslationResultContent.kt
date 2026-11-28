@@ -19,6 +19,7 @@ import com.playtranslate.ocr.registry.OcrModelManager
 import com.playtranslate.Prefs
 import com.playtranslate.OverlayMode
 import com.playtranslate.R
+import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.AskState
 import com.playtranslate.ask.Explanation
 import com.playtranslate.deferredCompletionNeeded
@@ -183,6 +184,11 @@ class TranslationResultContent(
         /** Open the Translation services page from this surface, as
          *  [onAskNeedsLlm]'s button does. */
         fun openTranslationServices()
+
+        /** Open the Ask section's saved-question editor for [request] from
+         *  this surface, as a page of its own
+         *  ([AskSectionBinder.Host.openPresetEditor]). */
+        fun openAskPresetEditor(request: AskPresetEdit)
 
         /** The overlay mode the capture's boxes are painted in on the game
          *  screen right now (two screens), or null with none painted. In
@@ -374,6 +380,7 @@ class TranslationResultContent(
                 override fun onFieldFocusChanged(focused: Boolean) = syncAnkiPill()
                 override fun showAlert(configure: (OverlayAlert.Builder) -> Unit) = host.showAlert(configure)
                 override fun openTranslationServices() = host.openTranslationServices()
+                override fun openPresetEditor(request: AskPresetEdit) = host.openAskPresetEditor(request)
             },
         )
         // The session is the view-model's and outlives this page: draw

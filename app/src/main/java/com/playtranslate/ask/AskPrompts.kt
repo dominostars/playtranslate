@@ -3,6 +3,7 @@ package com.playtranslate.ask
 import com.playtranslate.language.ChineseScriptVariant
 import com.playtranslate.translation.SentenceQuestion
 import com.playtranslate.translation.llm.LlmPromptTemplates
+import com.playtranslate.translation.llm.PromptKind
 import com.playtranslate.translation.llm.languageDisplayName
 import java.util.Locale
 
@@ -58,9 +59,12 @@ sealed class AskQuestion {
 }
 
 /**
- * The Ask section's prompts, as data: one system prompt, the wording of each
- * ready-made question, and the frames a question is put in with its
- * sentence. Templates share the translation prompts' tokens and
+ * The Ask section's prompts, as data: one system prompt, a word's question,
+ * the wording of the app's own saved question, and the frames a question is
+ * put in with its sentence. The system prompt, the word's question and the
+ * frames are templates; a question itself, saved ([AskPreset]) or typed, is
+ * plain words and is never read as one. Templates share the translation
+ * prompts' tokens and
  * substitution ([LlmPromptTemplates.fill]) except `{target}`, which here is
  * the answer's language named in full ([answerLanguage]) where the
  * translation prompts have its English name. `{source}` is the sentence's
@@ -77,6 +81,14 @@ sealed class AskQuestion {
  * prompts are: the models are instructed in English, and a localized prompt
  * would be a different prompt. The wording here is a first draft to be
  * replaced; nothing else depends on it.
+ *
+ * Two of them are defaults the user can replace (Settings, Ask, Advanced):
+ * [SYSTEM] and [WORD_IN_SENTENCE], which [build] reads through
+ * [LlmPromptTemplates.effectiveTemplate] as [PromptKind.ASK_SYSTEM] and
+ * [PromptKind.ASK_WORD]. The saved questions' wordings are the user's too
+ * ([AskPresets]), as plain words. The frames and [ANSWER_IN] are not: they
+ * are what puts the sentence, its language and the answer's language into
+ * every message, so that a question needs to name none of them.
  */
 object AskPrompts {
 
@@ -89,9 +101,10 @@ object AskPrompts {
             ANSWER_IN + " Be concise and specific to this sentence. " +
             "Write plain text, without Markdown."
 
-    /** The grammar breakdown's wording ([AskPreset.question]). */
+    /** The grammar breakdown's wording ([AskPreset.question]): plain words,
+     *  as every saved question's are. */
     const val GRAMMAR_BREAKDOWN =
-        "Break this {source} sentence down into its grammar points, in the order they appear. " +
+        "Break this sentence down into its grammar points, in the order they appear. " +
             "For each one, quote the part of the sentence it covers, then explain in one or two " +
             "lines what it does there."
 
@@ -102,11 +115,14 @@ object AskPrompts {
             "and what its form and the words around it add. Answer in two to four sentences, " +
             "and do not translate the whole text."
 
-    /** The frame for a ready-made question: its wording, then the sentence. */
-    const val PRESET = "{question}\n\n{text}"
+    /** The frame for a word's question, whose own wording says what the
+     *  text under it is: the wording, then the sentence. */
+    const val WORD_FRAME = "{question}\n\n{text}"
 
-    /** The frame for the user's own question. */
-    const val CUSTOM = "{question}\n\nThe sentence ({source}):\n{text}"
+    /** The frame for a question in plain words, a saved one or the user's
+     *  own: it says what is under the question and in which language, so
+     *  the question does not have to. */
+    const val QUESTION_FRAME = "{question}\n\nThe sentence ({source}):\n{text}"
 
     /**
      * [question] about [sentence], in the two forms a service takes it
@@ -114,10 +130,11 @@ object AskPrompts {
      * them, the sentence, and the question's wording without the sentence),
      * and the two messages made of them.
      *
-     * The wording is a ready-made question's template filled, or the
-     * user's own words, which are never read as a template. It goes into
+     * The wording is a saved question's words or the user's own, neither
+     * ever read as a template, or a word's question filled. It goes into
      * the user message as a value, like the sentence, so nothing either
-     * contains is expanded as a token.
+     * contains is expanded as a token. A saved question is asked exactly as
+     * the same words typed would be.
      */
     fun build(question: AskQuestion, sentence: AskSentence): SentenceQuestion {
         // A value given for {target} takes the place of the English name
@@ -126,19 +143,21 @@ object AskPrompts {
         fun fill(template: String, vararg values: Pair<String, String>) =
             LlmPromptTemplates.fill(template, sentence.sourceLang, sentence.targetLang, mapOf(target, *values))
         val (wording, frame) = when (question) {
-            is AskQuestion.Preset -> fill(question.preset.question) to PRESET
-            is AskQuestion.Custom -> question.text to CUSTOM
+            is AskQuestion.Preset -> question.preset.question to QUESTION_FRAME
+            is AskQuestion.Custom -> question.text to QUESTION_FRAME
             // The word is a value of the wording, as the wording is of the
             // frame: a word that reads like a token stays the word.
-            is AskQuestion.Word ->
-                fill(WORD_IN_SENTENCE, LlmPromptTemplates.TOKEN_WORD to wordValue(question)) to PRESET
+            is AskQuestion.Word -> fill(
+                LlmPromptTemplates.effectiveTemplate(PromptKind.ASK_WORD),
+                LlmPromptTemplates.TOKEN_WORD to wordValue(question),
+            ) to WORD_FRAME
         }
         return SentenceQuestion(
             source = sentence.sourceLang,
             target = sentence.targetLang,
             sentence = sentence.text,
             question = wording,
-            system = fill(SYSTEM),
+            system = fill(LlmPromptTemplates.effectiveTemplate(PromptKind.ASK_SYSTEM)),
             user = fill(
                 "$frame\n\n$ANSWER_IN",
                 LlmPromptTemplates.TOKEN_QUESTION to wording,

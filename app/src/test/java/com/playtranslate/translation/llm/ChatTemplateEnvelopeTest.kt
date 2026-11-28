@@ -39,7 +39,7 @@ class ChatTemplateEnvelopeTest {
             when (kind) {
                 PromptKind.SYSTEM -> "Be terse. {source} to {target}."
                 PromptKind.TRANSLATION -> "{context}Translate from {source}: {text}"
-                PromptKind.BATCH -> null
+                PromptKind.BATCH, PromptKind.ASK_SYSTEM, PromptKind.ASK_WORD -> null
             }
         }
         LlmPromptTemplates.contextProvider = { _, _ -> "Recent lines:\n- 行くぞ → Let's go.\n\n" }

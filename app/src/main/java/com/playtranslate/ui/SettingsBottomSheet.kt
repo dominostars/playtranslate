@@ -323,6 +323,11 @@ class SettingsBottomSheet : DialogFragment() {
                         android.content.Intent(requireContext(), TranslationServicesActivity::class.java)
                     )
                 }
+                override fun openAskSettings() {
+                    startActivity(
+                        android.content.Intent(requireContext(), AskSettingsActivity::class.java)
+                    )
+                }
                 override fun openCloudSettings() {
                     startActivity(
                         android.content.Intent(requireContext(), PtCloudSettingsActivity::class.java)

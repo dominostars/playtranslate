@@ -10,6 +10,7 @@ import com.playtranslate.AnkiManager
 import com.playtranslate.CaptureService
 import com.playtranslate.Prefs
 import com.playtranslate.R
+import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.Explanation
 import com.playtranslate.model.TranslationResult
 import com.playtranslate.overlay.OverlayHost
@@ -255,6 +256,12 @@ class WorkspaceSentencePage(
             val opts = ActivityOptions.makeBasic().setLaunchDisplayId(targetDisplay).toBundle()
             CaptureBackendResolver.activeOverlayUi?.dismissWorkspace()
             ctx.applicationContext.startActivity(intent, opts)
+        }
+
+        /** A page pushed onto this workspace: Back, or the editor's own
+         *  Save, returns here. */
+        override fun openAskPresetEditor(request: AskPresetEdit) {
+            host.push(AskPresetEditorPage(request))
         }
     }
 

@@ -19,8 +19,9 @@ import com.playtranslate.translation.llm.PromptKind
 import com.playtranslate.translation.llm.PromptValidation
 
 /**
- * Editor for one user-editable LLM prompt template (Advanced LLM
- * Configuration). One Activity serves all three [PromptKind]s via
+ * Editor for one user-editable LLM prompt template (the translation
+ * prompts of Advanced LLM Configuration, and the Ask section's two from
+ * the Ask settings page). One Activity serves every [PromptKind] via
  * [EXTRA_KIND]: a multiline field prefilled with the *effective* raw
  * template (override or built-in default, `{tokens}` unsubstituted), a
  * keyword legend, a toolbar Reset action (refills the default without
@@ -68,6 +69,8 @@ class LlmPromptEditorActivity : SettingsSubPageActivity() {
         PromptKind.SYSTEM -> R.string.llm_prompt_row_system_title
         PromptKind.TRANSLATION -> R.string.llm_prompt_row_translation_title
         PromptKind.BATCH -> R.string.llm_prompt_row_batch_title
+        PromptKind.ASK_SYSTEM -> R.string.ask_prompt_system_editor_title
+        PromptKind.ASK_WORD -> R.string.ask_prompt_word_editor_title
     }
 
     /** One row per keyword: the literal token (monospace) over its
@@ -162,6 +165,7 @@ class LlmPromptEditorActivity : SettingsSubPageActivity() {
                 PromptIssue.Blank -> getString(R.string.llm_prompt_fatal_blank)
                 PromptIssue.MissingText -> getString(R.string.llm_prompt_fatal_missing_text)
                 PromptIssue.MissingStrings -> getString(R.string.llm_prompt_fatal_missing_strings)
+                PromptIssue.MissingWord -> getString(R.string.llm_prompt_fatal_missing_word)
                 PromptIssue.MissingSourceRef -> getString(R.string.llm_prompt_advisory_missing_source)
                 PromptIssue.MissingTargetRef -> getString(R.string.llm_prompt_advisory_missing_target)
                 PromptIssue.MissingCount -> getString(R.string.llm_prompt_advisory_missing_count)

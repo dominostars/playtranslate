@@ -1267,6 +1267,34 @@ class Prefs internal constructor(
             .split(",").filter { it.isNotEmpty() }
         set(v) = sp.edit { putString(KEY_ASK_PRESET_RECENCY, v.joinToString(",")) }
 
+    /** The Ask section's saved questions, as
+     *  [com.playtranslate.ask.AskPresets] writes them (one JSON value: the
+     *  user's own questions and what they changed of the built-in ones);
+     *  it is the only reader and writer. Null, the default, is the
+     *  built-in questions as they come. */
+    var askPresets: String?
+        get() = sp.getString(KEY_ASK_PRESETS, null)
+        set(v) = sp.edit {
+            if (v == null) remove(KEY_ASK_PRESETS) else putString(KEY_ASK_PRESETS, v)
+        }
+
+    // The Ask section's two editable prompts (Settings, Ask, Advanced), kept
+    // as the translation prompts above are: null is the built-in default in
+    // [com.playtranslate.ask.AskPrompts], and a save that equals it stores
+    // null.
+
+    var askSystemPrompt: String?
+        get() = sp.getString(KEY_ASK_SYSTEM_PROMPT, null)
+        set(v) = sp.edit {
+            if (v == null) remove(KEY_ASK_SYSTEM_PROMPT) else putString(KEY_ASK_SYSTEM_PROMPT, v)
+        }
+
+    var askWordPrompt: String?
+        get() = sp.getString(KEY_ASK_WORD_PROMPT, null)
+        set(v) = sp.edit {
+            if (v == null) remove(KEY_ASK_WORD_PROMPT) else putString(KEY_ASK_WORD_PROMPT, v)
+        }
+
     var showFuriganaInline: Boolean
         get() = sp.getBoolean(KEY_SHOW_FURIGANA_INLINE, false)
         set(v) = sp.edit { putBoolean(KEY_SHOW_FURIGANA_INLINE, v) }
@@ -2475,6 +2503,9 @@ class Prefs internal constructor(
         private const val KEY_HIDE_WORDS_SECTION             = "hide_words_section"
         private const val KEY_HIDE_ASK_SECTION               = "hide_ask_section"
         private const val KEY_ASK_PRESET_RECENCY             = "ask_preset_recency"
+        const val KEY_ASK_PRESETS                            = "ask_presets"
+        private const val KEY_ASK_SYSTEM_PROMPT              = "ask_system_prompt"
+        private const val KEY_ASK_WORD_PROMPT                = "ask_word_prompt"
         private const val KEY_SHOW_FURIGANA_INLINE          = "show_furigana_inline"
         private const val KEY_RESULTS_FONT_MIN_SP           = "results_font_min_sp"
         private const val KEY_RESULTS_FONT_MAX_SP           = "results_font_max_sp"

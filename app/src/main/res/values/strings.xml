@@ -1085,6 +1085,89 @@
          point by point. -->
     <string name="ask_preset_grammar_breakdown">Grammar breakdown</string>
 
+    <!-- contentDescription of the last button in the row of saved questions
+         in the results' Ask section. The button shows only a plus sign; a
+         tap opens the page where a new saved question is written
+         (ask_question_editor_new_title). Read aloud by a screen reader
+         only. Use the wording of ask_settings_add_title. -->
+    <string name="cd_ask_add_question">Add a saved question</string>
+
+    <!-- Title of the page where a new saved question is written: the
+         toolbar title in the app, and the header of the floating page over
+         a game. A saved question is one the user can ask about any sentence
+         with one tap, from a button in the results' Ask section. -->
+    <string name="ask_question_editor_new_title">New saved question</string>
+    <!-- Title of the same page when it shows a saved question that already
+         exists, to change or delete it. -->
+    <string name="ask_question_editor_edit_title">Edit saved question</string>
+    <!-- Hint in the first field of that page (ask_question_editor_new_title):
+         the short name shown on the saved question's button. -->
+    <string name="ask_question_editor_title_hint">Title</string>
+    <!-- Hint in the second, larger field of that page: the question itself,
+         which is sent to the AI model together with the text the app
+         captured from the screen. That text is often more than one
+         sentence, so it is not called a sentence here. -->
+    <string name="ask_question_editor_question_hint">Question to ask about the captured text</string>
+    <!-- contentDescription of the trash-can button at the end of that
+         page's top bar, shown only for a saved question that already
+         exists: it removes the question from the list at once. The button
+         is an icon, so this is only read aloud by a screen reader. -->
+    <string name="ask_question_editor_delete">Delete</string>
+    <!-- Title of the alert shown when the user taps that trash-can button
+         (ask_question_editor_delete), before the question is removed.
+         %1$s = the saved question's title, as on its button. -->
+    <string name="ask_question_delete_title">Delete <xliff:g id="title" example="Grammar breakdown">%1$s</xliff:g>?</string>
+    <!-- Body of that alert (ask_question_delete_title). "Ask" is the
+         results section's name: use the same word as section_ask. -->
+    <string name="ask_question_delete_message">This removes the saved question from the Ask section.</string>
+    <!-- Destructive (danger-coloured) button of that alert; Cancel leaves
+         the question as it is. -->
+    <string name="ask_question_delete_confirm">Delete</string>
+
+    <!-- Group header on the Ask settings page (settings_cell_ask), over the
+         list of saved questions: the questions shown as buttons at the top
+         of the results' Ask section. Rendered uppercase by the header
+         style. -->
+    <string name="ask_settings_header_saved">Saved questions</string>
+    <!-- First row of that list (ask_settings_header_saved), with a plus
+         sign at its end: opens the page where a new saved question is
+         written. It has no subtitle, so it says by itself that the question
+         is one that is kept. -->
+    <string name="ask_settings_add_title">Add a saved question</string>
+    <!-- Group header on the Ask settings page, over the two rows that open
+         the editors of the prompts behind Ask. Rendered uppercase by the
+         header style. -->
+    <string name="ask_settings_header_advanced">Advanced</string>
+    <!-- Title of the first row under Advanced on the Ask settings page:
+         opens the editor of the instructions sent to the AI model with
+         every Ask question, of all three kinds (see its subtitle,
+         ask_prompt_system_row_subtitle). -->
+    <string name="ask_prompt_system_row_title">System prompt for all questions</string>
+    <!-- Subtitle under that row (ask_prompt_system_row_title): what the
+         prompt is and the three kinds of question it goes with. A saved
+         question is one of the Ask section's buttons; "a word's explain
+         button" is the button on a word's row that asks how the word is
+         used (cd_word_explain). -->
+    <string name="ask_prompt_system_row_subtitle">The instructions sent with every question: saved questions, questions you type, and a word\'s explain button.</string>
+    <!-- Title of the second row under Advanced on the Ask settings page,
+         directly under the system prompt's row: opens the editor of the
+         question asked when the user taps the explain button on a word's
+         row (cd_word_explain). -->
+    <string name="ask_prompt_word_row_title">Word question</string>
+    <!-- Subtitle under that row (ask_prompt_word_row_title). "The system
+         prompt above" is the row over this one
+         (ask_prompt_system_row_title). -->
+    <string name="ask_prompt_word_row_subtitle">What is asked when you tap a word\'s explain button. The system prompt above is sent with it, as with every question.</string>
+    <!-- Toolbar title of the prompt editor when it shows the Ask section's
+         word question (ask_prompt_word_row_title). "Ask" is the section's
+         name: use the same word as section_ask. -->
+    <string name="ask_prompt_word_editor_title">Ask word question</string>
+    <!-- Toolbar title of the prompt editor when it shows the Ask section's
+         system prompt (ask_prompt_system_row_title). It says "Ask" because
+         the Translation services page has a System prompt of its own
+         (llm_prompt_row_system_title). -->
+    <string name="ask_prompt_system_editor_title">Ask system prompt</string>
+
     <!-- contentDescription for a button on a word's row, in the results'
          word list and in the dictionary popup over a tapped word: it asks
          an AI model how that word is used in the sentence the user is
@@ -2212,6 +2295,13 @@
     <!-- Keyword-legend line in the prompt editor, next to the literal
          {strings} keyword. -->
     <string name="llm_prompt_kw_strings_desc">The phrases to translate, as a JSON array</string>
+    <!-- Keyword-legend line in the prompt editor for the Ask section's
+         prompts, next to the literal {target} keyword: there it stands for
+         the language the answer is written in. -->
+    <string name="llm_prompt_kw_answer_language_desc">The language answers are written in: its English name, its own name and its code</string>
+    <!-- Keyword-legend line in the prompt editor for the Ask section's word
+         prompt, next to the literal {word} keyword. -->
+    <string name="llm_prompt_kw_word_desc">The word asked about, with its reading and the forms it takes in the sentence</string>
 
     <!-- Title of the non-bypassable dialog shown on Save when the prompt
          has fatal problems (it cannot work at all). -->
@@ -2224,6 +2314,9 @@
     <!-- Line in the Save validation dialog (Batch prompt). Keep the
          literal {strings} keyword verbatim. -->
     <string name="llm_prompt_fatal_missing_strings">The prompt must include {strings}. Without it, the phrases to translate are never sent to the model.</string>
+    <!-- Line in the Save validation dialog (the Ask section's word prompt).
+         Keep the literal {word} keyword verbatim. -->
+    <string name="llm_prompt_fatal_missing_word">The prompt must include {word}. Without it, the model is never told which word you asked about.</string>
 
     <!-- Title of the bypassable dialog shown on Save when the prompt has
          advisory problems (degraded but functional; "Save anyway" saves). -->
@@ -3800,6 +3893,17 @@
     <string name="settings_cell_capture_overlay">Capture &amp; overlay</string>
     <string name="settings_cell_anki">Anki Flashcards</string>
     <string name="settings_cell_translation_services">Translation services</string>
+    <!-- CONFIGURE cell that opens the Ask settings page (saved questions
+         and the prompts behind them); also that page's toolbar title. "Ask"
+         is the name of the results section where the user asks an AI model
+         about a sentence: use the same word as section_ask. -->
+    <string name="settings_cell_ask">Ask</string>
+    <!-- Subtitle of the Ask hub cell (settings_cell_ask): how many saved
+         questions the Ask section offers; %d = how many. -->
+    <plurals name="settings_ask_summary">
+        <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> saved question</item>
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> saved questions</item>
+    </plurals>
     <!-- Also the toolbar title of the page this cell opens. -->
     <string name="settings_cell_tts">Text-to-speech</string>
     <!-- CONFIGURE cell for the Yomitan hub; brand name, so left untranslated. -->

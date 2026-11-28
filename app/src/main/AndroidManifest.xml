@@ -177,6 +177,24 @@
             android:parentActivityName=".MainActivity"
             android:theme="@style/Theme.PlayTranslate" />
 
+        <!-- Ask settings sub-page: the saved questions, and the two prompts
+             behind Ask (each opens LlmPromptEditorActivity). Reached from
+             the CONFIGURE hub's Ask cell. -->
+        <activity
+            android:name=".ui.AskSettingsActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:theme="@style/Theme.PlayTranslate" />
+
+        <!-- Editor of one saved question. Reached from the Ask settings
+             page, and from the Ask section wherever it lives in an
+             activity (its "+" and a long press on a saved question). -->
+        <activity
+            android:name=".ui.AskPresetEditorActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:theme="@style/Theme.PlayTranslate" />
+
         <!-- Add-service picker: full list of online translation services;
              launched from the Online card's "Add Online Translation
              Service" row. -->

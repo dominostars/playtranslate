@@ -89,6 +89,18 @@ class HeaderAction(
      *  opens anchors there). */
     var onClick: ((anchor: View) -> Unit)? = null
 
+    /** What a long press on the inline button does, for an action that has
+     *  a second thing to offer there (the Ask header's saved question: its
+     *  editor); null, the default, for a press that is only ever a click,
+     *  whose button then takes no long press at all. A ⋯ menu row has
+     *  none either. */
+    var onLongClick: ((anchor: View) -> Unit)? = null
+        set(value) {
+            field = value
+            // The row gives its button the hold, or takes it away.
+            notifyChanged(affectsWidth = false)
+        }
+
     /** The owning row (set by [SectionHeaderRow.setActions]). */
     internal var observer: ((HeaderAction, affectsWidth: Boolean) -> Unit)? = null
 

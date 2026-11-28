@@ -5,6 +5,7 @@ import androidx.annotation.VisibleForTesting
 import com.playtranslate.Prefs
 import com.playtranslate.PtJson
 import com.playtranslate.R
+import com.playtranslate.ask.AskPrompts
 import java.util.Locale
 import kotlinx.serialization.encodeToString
 
@@ -25,6 +26,7 @@ sealed interface PromptIssue {
     data object Blank : PromptIssue
     data object MissingText : PromptIssue
     data object MissingStrings : PromptIssue
+    data object MissingWord : PromptIssue
 
     // Advisory — degraded but functional; Save allows a bypass.
     data object MissingSourceRef : PromptIssue
@@ -41,7 +43,8 @@ data class PromptValidation(
 )
 
 /**
- * The three user-editable prompt templates. Each constant carries its
+ * The user-editable prompt templates: the three a translation is asked
+ * with, and the Ask section's two ([AskPrompts]). Each constant carries its
  * built-in default, the keywords its editor legend documents (also the
  * set the substituter fills for that prompt), and the [Prefs] accessors
  * for its override — kept as lambdas so the enum stays Context-free.
@@ -76,6 +79,25 @@ enum class PromptKind(
         ),
         readPref = { it.llmBatchPrompt },
         writePref = { p, v -> p.llmBatchPrompt = v },
+    ),
+
+    /** The Ask section's system prompt, sent with every question: a saved
+     *  one, the user's own words, and a word's. */
+    ASK_SYSTEM(
+        default = AskPrompts.SYSTEM,
+        keywords = LlmPromptTemplates.ASK_LANGUAGE_KEYWORDS,
+        readPref = { it.askSystemPrompt },
+        writePref = { p, v -> p.askSystemPrompt = v },
+    ),
+
+    /** The question a word row's explain button asks about its word. */
+    ASK_WORD(
+        default = AskPrompts.WORD_IN_SENTENCE,
+        keywords = LlmPromptTemplates.ASK_LANGUAGE_KEYWORDS + listOf(
+            KeywordInfo(LlmPromptTemplates.TOKEN_WORD, R.string.llm_prompt_kw_word_desc),
+        ),
+        readPref = { it.askWordPrompt },
+        writePref = { p, v -> p.askWordPrompt = v },
     );
 
     fun read(prefs: Prefs): String? = readPref(prefs)
@@ -188,6 +210,16 @@ object LlmPromptTemplates {
         KeywordInfo(TOKEN_SOURCE, R.string.llm_prompt_kw_source_desc),
         KeywordInfo(TOKEN_SOURCE_CODE, R.string.llm_prompt_kw_source_code_desc),
         KeywordInfo(TOKEN_TARGET, R.string.llm_prompt_kw_target_desc),
+        KeywordInfo(TOKEN_TARGET_CODE, R.string.llm_prompt_kw_target_code_desc),
+    )
+
+    /** The language keywords as the Ask prompts fill them: [TOKEN_TARGET]
+     *  there is the answer's language named in full
+     *  ([AskPrompts.answerLanguage]), which its legend line says. */
+    val ASK_LANGUAGE_KEYWORDS = listOf(
+        KeywordInfo(TOKEN_SOURCE, R.string.llm_prompt_kw_source_desc),
+        KeywordInfo(TOKEN_SOURCE_CODE, R.string.llm_prompt_kw_source_code_desc),
+        KeywordInfo(TOKEN_TARGET, R.string.llm_prompt_kw_answer_language_desc),
         KeywordInfo(TOKEN_TARGET_CODE, R.string.llm_prompt_kw_target_code_desc),
     )
 
@@ -343,14 +375,18 @@ object LlmPromptTemplates {
         val fatal = mutableListOf<PromptIssue>()
         val advisory = mutableListOf<PromptIssue>()
         when (kind) {
-            PromptKind.SYSTEM -> Unit
+            PromptKind.SYSTEM, PromptKind.ASK_SYSTEM -> Unit
             PromptKind.TRANSLATION -> if (TOKEN_TEXT !in text) fatal += PromptIssue.MissingText
             PromptKind.BATCH -> if (TOKEN_STRINGS !in text) fatal += PromptIssue.MissingStrings
+            // Without it the model is never told which word is asked about.
+            PromptKind.ASK_WORD -> if (TOKEN_WORD !in text) fatal += PromptIssue.MissingWord
         }
         // Source/target refs are advised on SYSTEM and TRANSLATION only —
         // the batch user message legitimately omits them (its own default
-        // does; the languages are named by the batch *system* message).
-        if (kind != PromptKind.BATCH) {
+        // does; the languages are named by the batch *system* message), and
+        // an Ask message says the answer's language whatever its prompts
+        // say ([AskPrompts.build] ends every one with it).
+        if (kind == PromptKind.SYSTEM || kind == PromptKind.TRANSLATION) {
             if (TOKEN_SOURCE !in text && TOKEN_SOURCE_CODE !in text) advisory += PromptIssue.MissingSourceRef
             if (TOKEN_TARGET !in text && TOKEN_TARGET_CODE !in text) advisory += PromptIssue.MissingTargetRef
         }

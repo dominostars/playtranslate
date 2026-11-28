@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The saved-question editor's page body (AskPresetEditorView): the two
+     fields in a scroll, and Save across the bottom, the prompt editor's
+     bar (activity_llm_prompt_editor.xml). One layout for both places it
+     shows: under the settings page's toolbar (AskPresetEditorActivity) and
+     under the floating workspace's header over a game
+     (AskPresetEditorPage), whose plain LayoutInflater drops app:
+     attributes on framework tags. So nothing here is tinted with app:tint;
+     the card, the scroll and the Save button are classes named in full,
+     which any inflater builds and which read their own attributes. Leaving without
+     saving is the bar above's back button, and Delete is in that bar too:
+     each shell puts them there. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/askPresetEditor"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/askPresetEditorScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/pt_section_h_padding"
+            android:paddingTop="16dp"
+            android:paddingBottom="20dp">
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/ptCard"
+                app:cardCornerRadius="@dimen/pt_radius"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/ptDivider"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <!-- The name on the question's button. flagNoFullscreen
+                         and flagNoExtractUi keep the landscape keyboard from
+                         taking the whole screen, as on every field typed in
+                         over a game. -->
+                    <EditText
+                        android:id="@+id/etAskPresetTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:background="@null"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp"
+                        android:maxLines="1"
+                        android:inputType="text|textCapSentences"
+                        android:imeOptions="actionNext|flagNoFullscreen|flagNoExtractUi"
+                        android:importantForAutofill="no"
+                        android:hint="@string/ask_question_editor_title_hint"
+                        android:textColor="?attr/ptText"
+                        android:textColorHint="?attr/ptTextHint"
+                        android:textSize="16sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="?attr/ptDivider" />
+
+                    <!-- The question, in plain words, sent with the
+                         sentence. -->
+                    <EditText
+                        android:id="@+id/etAskPresetQuestion"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@null"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp"
+                        android:gravity="top|start"
+                        android:minLines="4"
+                        android:inputType="textMultiLine|textCapSentences"
+                        android:imeOptions="flagNoFullscreen|flagNoExtractUi"
+                        android:importantForAutofill="no"
+                        android:hint="@string/ask_question_editor_question_hint"
+                        android:textColor="?attr/ptText"
+                        android:textColorHint="?attr/ptTextHint"
+                        android:textSize="15sp" />
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/ptDivider" />
+
+    <!-- Save bar: the prompt editor's own (activity_llm_prompt_editor.xml),
+         the same button with the same attributes in the same strip, so the
+         two pages' Save are one size. Change the strip's height or its
+         margins in both files. -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="4dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAskPresetSave"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:text="@string/btn_save"
+            android:textAllCaps="false"
+            android:textSize="15sp"
+            app:cornerRadius="12dp" />
+
+    </FrameLayout>
+
+</LinearLayout>

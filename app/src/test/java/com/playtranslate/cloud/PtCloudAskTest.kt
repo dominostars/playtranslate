@@ -756,7 +756,7 @@ class PtCloudAskTest {
 
     /** One question, from the Ask session to the wire and back: the app's
      *  own preset about a Traditional reader's sentence. */
-    @Test fun `end to end, a preset is sent as its wording and the sentence, and the answer is credited to the cloud`() {
+    @Test fun `end to end, a saved question is sent as its words and the sentence, and the answer is credited to the cloud`() {
         TranslationBackendRegistry.init(listOf(backend(answering(200, ok(ANSWER)))))
         val session = AskSession(sessionScope)
         val grammar = AskQuestion.Preset(
@@ -772,12 +772,7 @@ class PtCloudAskTest {
         assertEquals("ja", body["source"]!!.jsonPrimitive.content)
         assertEquals("zh-Hant", body["target"]!!.jsonPrimitive.content)
         assertEquals(SENTENCE, body["sentence"]!!.jsonPrimitive.content)
-        assertEquals(
-            "Break this Japanese sentence down into its grammar points, in the order they appear. " +
-                "For each one, quote the part of the sentence it covers, then explain in one or two " +
-                "lines what it does there.",
-            body["question"]!!.jsonPrimitive.content,
-        )
+        assertEquals(AskPrompts.GRAMMAR_BREAKDOWN, body["question"]!!.jsonPrimitive.content)
     }
 
     @Test fun `end to end, a cut answer is shown as the cloud's answer, marked cut, and the next service is not asked`() {

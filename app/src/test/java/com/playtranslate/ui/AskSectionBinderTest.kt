@@ -29,6 +29,7 @@ import androidx.core.view.allViews
 import androidx.test.core.app.ApplicationProvider
 import com.playtranslate.Prefs
 import com.playtranslate.R
+import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.AskPresets
 import com.playtranslate.ask.AskQuestion
 import com.playtranslate.ask.AskSentence
@@ -145,6 +146,10 @@ class AskSectionBinderTest {
         override fun onHeightChanged() { heightChanges++ }
         override fun showAlert(configure: (OverlayAlert.Builder) -> Unit) { alerts += configure }
         override fun openTranslationServices() { servicesOpened++ }
+
+        /** Every request for the saved-question editor, as made. */
+        val editorRequests = mutableListOf<AskPresetEdit>()
+        override fun openPresetEditor(request: AskPresetEdit) { editorRequests += request }
     }
 
     /** The app's preferences, with every write made through them recorded by
@@ -269,6 +274,7 @@ class AskSectionBinderTest {
 
     @After
     fun tearDown() {
+        AskPresets.resetForTest()
         scope.cancel()
         controller.pause().stop().destroy()
         idle()
@@ -356,10 +362,15 @@ class AskSectionBinderTest {
     private val warning: View get() = view(R.id.tvAskWarning)
 
     /** The card's chips, in order. */
+    /** The saved questions' chips, in order: the row without its "+". */
     private fun chips(): List<TextView> {
         val row = view<ViewGroup>(R.id.askPresetChips)
         return (0 until row.childCount).map { row.getChildAt(it) as TextView }
+            .filter { it.id != R.id.btnAskAddPreset }
     }
+
+    /** The "+" after the saved questions' chips. */
+    private val addChip: TextView get() = view(R.id.btnAskAddPreset)
 
     /** The header's question pills (its worded actions), in order, shown or not. */
     private fun pills(): List<TextView> =
@@ -717,6 +728,28 @@ class AskSectionBinderTest {
         settle()
         assertTrue(shown(pill))
         assertEquals(View.GONE, more.visibility)
+    }
+
+    @Test
+    fun `a question asked from a chip is the one on the pill when the section is hidden over its answer`() {
+        AskPresets.save(activity, prefs, null, "Nuance", "What is implied?")
+        start()
+        assertEquals(
+            "precondition: the built-in question leads",
+            activity.getString(R.string.ask_preset_grammar_breakdown), chips().first().text.toString(),
+        )
+
+        // The second question, asked from its chip, then the eye over its
+        // answer: the order changed with no questions on show to redraw.
+        tap(chips().single { it.text.toString() == "Nuance" })
+        answer("It implies reluctance.")
+        tap(eye)
+
+        val pill = pills().single(::shown)
+        assertEquals("the most recently asked", "Nuance", pill.text.toString())
+        // And it asks what it names.
+        tap(pill)
+        assertTrue("asked: ${calls.last().user}", calls.last().user.contains("What is implied?"))
     }
 
     // ── No LLM: the host's alert, and nothing else ──────────────────────
@@ -1591,12 +1624,12 @@ class AskSectionBinderTest {
         assertTrue("precondition: a pill shows", pills().any(::shown))
         assertEquals(pills().filter(::shown) + eye, navViews())
 
-        // Expanded with nothing asked: the eye, the chips, the field, and
-        // send once there is something to send.
+        // Expanded with nothing asked: the eye, the chips and their "+", the
+        // field, and send once there is something to send.
         tap(eye)
-        assertEquals(listOf<View>(eye) + chips() + field, navViews())
+        assertEquals(listOf<View>(eye) + chips() + addChip + field, navViews())
         field.setText("Why ga?")
-        assertEquals(listOf<View>(eye) + chips() + field + send, navViews())
+        assertEquals(listOf<View>(eye) + chips() + addChip + field + send, navViews())
         field.setText("")
 
         // A question in flight: the Text size, the eye and X.

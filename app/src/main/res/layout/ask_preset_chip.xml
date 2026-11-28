@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One ready-made question in the Ask card: a chip whose tap asks it.
-     AskSectionBinder inflates one per preset into the card's FlowLayout and
-     sets its text, its click and the gap after it in code. One line at a
-     fixed height, so every chip is the same size and the flow wraps whole
-     chips; a name too long for the card ends in an ellipsis. -->
+<!-- One saved question in the Ask card: a chip whose tap asks it and whose
+     long press opens its editor. AskSectionBinder inflates one per question
+     into the card's FlowLayout, and one more holding a plus icon that adds
+     a question, and sets each one's text, presses and the gap after it in
+     code. One line at a fixed height, so every chip is the same size and
+     the flow wraps whole chips; a name too long for the card ends in an
+     ellipsis. Drawn as the app's accent buttons are: the accent fill
+     (bg_ask_chip) under ptAccentOn text. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="26dp"
@@ -13,7 +16,7 @@
     android:ellipsize="end"
     android:textSize="12sp"
     android:fontFamily="sans-serif-medium"
-    android:textColor="?attr/ptTextMuted"
+    android:textColor="?attr/ptAccentOn"
     android:background="@drawable/bg_ask_chip"
     android:clickable="true"
     android:focusable="true" />

@@ -115,6 +115,15 @@ interface WorkspaceHost {
      *  edge for the chevron/X wells). */
     fun setHeaderView(view: View?)
 
+    /** Put one control at the header's end, opposite the back button and
+     *  beside the title, which stays (the saved-question editor's Delete).
+     *  The workspace sizes and places it as it does its own back button, a
+     *  48dp square, so the view carries no LayoutParams of its own.
+     *  Callable during [WorkspacePage.onCreateView] like [setHeaderView];
+     *  per-page, restored on pop. Null clears it. A host with no header of
+     *  its own to put it in shows none, the default. */
+    fun setHeaderEndView(view: View?) {}
+
     /** Suspends until the workspace's enter animation has settled (returns
      *  immediately once it has, and forever after). Heavy completion binds —
      *  styled-definition WebViews, large content trees — await this before

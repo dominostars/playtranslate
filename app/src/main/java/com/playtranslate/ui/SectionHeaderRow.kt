@@ -245,6 +245,18 @@ class SectionHeaderRow @JvmOverloads constructor(
             }
         }
         v.contentDescription = a.contentDescription
+        // Only an action with a hold is long-clickable: a button that is
+        // not gives a long press no haptic and no say in its click.
+        val held = a.onLongClick
+        if (held != null) {
+            v.setOnLongClickListener { pressed ->
+                held(pressed)
+                true
+            }
+        } else if (v.isLongClickable) {
+            v.setOnLongClickListener(null)
+            v.isLongClickable = false
+        }
         if (!a.available) setShown(v, false)
     }
 

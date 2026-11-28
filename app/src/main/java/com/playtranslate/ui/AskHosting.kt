@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.playtranslate.PlayTranslateApplication
 import com.playtranslate.R
+import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.AskSentence
 import com.playtranslate.language.ChineseScriptVariant
 import com.playtranslate.language.SourceLanguageProfiles
@@ -93,6 +94,25 @@ internal fun openTranslationServices(target: TtsAlertTarget) {
         is TtsAlertTarget.Overlay -> launchOnForegroundDisplay(
             target.context,
             Intent(target.context.applicationContext, TranslationServicesActivity::class.java),
+            target.displayId,
+        )
+    }
+}
+
+/** Opens the saved-question editor as a page of the app
+ *  ([AskPresetEditorActivity]) from the surface [target] names: on top of
+ *  the activity where the surface lives in one, so Back returns to it with
+ *  the surface as it was, and from an over-game surface as a new task on
+ *  the foreground display ([launchOnForegroundDisplay]). Over a game the
+ *  floating workspace's page ([AskPresetEditorPage]) comes first; this is
+ *  where it cannot open. */
+internal fun openAskPresetEditor(target: TtsAlertTarget, request: AskPresetEdit) {
+    when (target) {
+        is TtsAlertTarget.InActivity ->
+            target.activity.startActivity(AskPresetEditorActivity.intent(target.activity, request))
+        is TtsAlertTarget.Overlay -> launchOnForegroundDisplay(
+            target.context,
+            AskPresetEditorActivity.intent(target.context.applicationContext, request),
             target.displayId,
         )
     }

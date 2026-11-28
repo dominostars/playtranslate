@@ -44,10 +44,16 @@
     <item name="askHeaderRow" type="id" />
     <item name="cardAsk" type="id" />
     <!-- The Ask header's eye and its (never shown) ⋯, built from
-         AskSectionBinder's HeaderActions like the other headers'. The
-         header's ready-made questions get generated ids: they are a list. -->
+         AskSectionBinder's HeaderActions like the other headers'. -->
     <item name="btnToggleAsk" type="id" />
     <item name="btnMoreAsk" type="id" />
+    <!-- The Ask header's pill, shown while the section is collapsed: the
+         saved question that leads the order. -->
+    <item name="btnAskLeadingPreset" type="id" />
+    <!-- The plus chip after the Ask card's saved questions, which opens the
+         editor for a new one. The questions' own chips have no ids: they
+         are a list. -->
+    <item name="btnAskAddPreset" type="id" />
     <!-- The Ask header's Text size, offered while a question is on screen:
          it opens the one-handle picker for the answer's text. -->
     <item name="btnFontSizeAsk" type="id" />

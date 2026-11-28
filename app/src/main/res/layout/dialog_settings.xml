@@ -494,6 +494,9 @@
                             android:id="@+id/rowConfigTranslationServices" />
 
                         <include layout="@layout/settings_row_hub"
+                            android:id="@+id/rowConfigAsk" />
+
+                        <include layout="@layout/settings_row_hub"
                             android:id="@+id/rowConfigHotkeys" />
 
                         <include layout="@layout/settings_row_hub"

@@ -19,6 +19,7 @@ import com.playtranslate.Prefs
 import com.playtranslate.R
 import com.playtranslate.audio.AudioRequest
 import com.playtranslate.audio.FakeSpeech
+import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.AskQuestion
 import com.playtranslate.ask.AskState
 import com.playtranslate.ask.Explanation
@@ -158,6 +159,7 @@ class TranslationResultContentTest {
             OverlayAlert.Builder(alertLayer.context).also(configure).showInParent(alertLayer)
         }
         override fun openTranslationServices() { servicesOpened++ }
+        override fun openAskPresetEditor(request: AskPresetEdit) = Unit
         override fun onInteraction() { interactions++ }
         override fun onRender(state: ResultState) { rendered += state }
         override fun onWordTapped(

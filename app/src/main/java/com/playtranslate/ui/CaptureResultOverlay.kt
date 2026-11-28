@@ -90,6 +90,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.ceil
+import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.AskSession
 import com.playtranslate.ask.CarriedAnswer
 import com.playtranslate.ask.Explanation
@@ -177,6 +178,14 @@ class CaptureResultOverlay(
      *  re-show this sheet with them when the user backs out of the page.
      *  Null → the sheet just dismisses. */
     var onNavigateToDetail: ((TranslationResult, CarriedAnswer?) -> Unit)? = null
+
+    /** Invoked when the Ask section's saved-question editor takes the
+     *  screen as a page of the floating workspace: what
+     *  [onNavigateToDetail] carries, and the request of the section's "+"
+     *  where the page is for a new question (null for an existing one), so
+     *  the sheet shown again when the page closes can ask the question
+     *  written there ([showWithResult]). Null → the sheet just dismisses. */
+    var onNavigateToAskEditor: ((TranslationResult, CarriedAnswer?, createRequest: String?) -> Unit)? = null
 
     // ── Host behavior overrides (in-app hosting, e.g. the camera tool) ────
     // Everything defaults to the over-game behavior; an in-app host swaps
@@ -1112,6 +1121,7 @@ class CaptureResultOverlay(
                 override fun showAlert(configure: (OverlayAlert.Builder) -> Unit) =
                     showAlertOn(alertTarget) { configure(this) }
                 override fun openTranslationServices() = this@CaptureResultOverlay.openTranslationServices()
+                override fun openPresetEditor(request: AskPresetEdit) = openAskPresetEditor(request)
             },
         )
         askBinder = ask
@@ -1528,12 +1538,17 @@ class CaptureResultOverlay(
          *  took off the screen, to show again, or to keep out of sight if
          *  it was shelved there. */
         askAnswer: CarriedAnswer? = null,
+        /** The request of that sheet's "+", when the page was the
+         *  saved-question editor for a new question: the question saved
+         *  under it is asked here ([AskSectionBinder.resumeCreate]). */
+        askCreateRequest: String? = null,
     ) {
         show(screenW, screenH, backdrop)
         bindResult(result)
         askAnswer?.let {
             askSession.restore(askSentence(result.originalText, result.langContext), it.answer, it.shelved)
         }
+        askCreateRequest?.let { askBinder?.resumeCreate(it) }
         if (sliverMode) {
             expandFromSliver()
             loadingPeekExpand = true
@@ -3205,6 +3220,27 @@ class CaptureResultOverlay(
     private fun openTranslationServices() {
         launchOnForegroundDisplay(Intent(ctx.applicationContext, TranslationServicesActivity::class.java))
         if (dismissOnActivityLaunch) dismissForPage()
+    }
+
+    /** The Ask section's saved-question editor, from this sheet. Over a
+     *  game it is a page of the floating workspace and the sheet steps
+     *  aside for it as for a word's page: the controller stashes the result
+     *  and shows the sheet again when the page closes, with the request of
+     *  a new question, which that sheet asks. In an activity, and where the
+     *  workspace is not available, it is the app's page: an in-activity
+     *  host's sheet stays behind it and asks a new question itself, and an
+     *  over-game sheet goes, like its other app pages. */
+    private fun openAskPresetEditor(request: AskPresetEdit) {
+        val result = lastResult
+        val inWorkspace = wordPageRoute().present(result?.screenshotPath) { AskPresetEditorPage(request) }
+        if (!inWorkspace) {
+            openAskPresetEditor(alertTarget, request)
+            if (dismissOnActivityLaunch) dismissForPage()
+            return
+        }
+        val nav = onNavigateToAskEditor
+        if (result != null && nav != null) nav(result, finishedAnswer(), request.createRequest)
+        else if (dismissOnActivityLaunch) dismissForPage()
     }
 
     // ── A service picked for the result on show ──────────────────────────

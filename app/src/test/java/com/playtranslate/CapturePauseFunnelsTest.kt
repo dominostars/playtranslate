@@ -106,6 +106,7 @@ class CapturePauseFunnelsTest {
     }
 
     @After fun tearDown() {
+        com.playtranslate.ask.AskPresets.resetForTest()
         service?.get()?.stopLive()
         service?.destroy()
         service = null
@@ -333,6 +334,43 @@ class CapturePauseFunnelsTest {
         assertNotNull("re-shown", panel())
         closeByUser()
         assertFalse("no restart after the page", liveOrStarting())
+    }
+
+    @Test fun `a sheet that stepped aside for the saved-question editor comes back however long the writing took, and takes the question written`() {
+        capture()
+        val sheet = panel() as com.playtranslate.ui.CaptureResultOverlay
+        // The Ask section's "+": the editor's page takes the screen, and
+        // the sheet hands over its result with the request of the new
+        // question.
+        sheet.onNavigateToAskEditor!!(result(), null, "the-sheets-request")
+        settle()
+        assertNull("the sheet stepped aside", panel())
+
+        // A question takes longer to write than a word's page is waited for.
+        val written = com.playtranslate.ask.AskPresets.save(
+            ctx, prefs, id = null, title = "Nuance", question = "What is implied?",
+            createRequest = "the-sheets-request",
+        )
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
+
+        controller().onCaptureDetailBackPressed(Display.DEFAULT_DISPLAY)
+        settle()
+        assertNotNull("shown again", panel())
+        assertNull(
+            "its Ask section took the question written under its request: ${written.title}",
+            com.playtranslate.ask.AskPresets.takeCreated("the-sheets-request"),
+        )
+    }
+
+    @Test fun `a sheet that stepped aside for a word's page still stays gone after its wait`() {
+        capture()
+        controller().stashCaptureOverlayForReshow(Display.DEFAULT_DISPLAY, result(), CaptureService.DEFAULT_REGION)
+        settle()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
+
+        controller().onCaptureDetailBackPressed(Display.DEFAULT_DISPLAY)
+        settle()
+        assertNull("too long ago: not shown again", panel())
     }
 
     @Test fun `a page the sheet itself opens forgoes the restart`() {

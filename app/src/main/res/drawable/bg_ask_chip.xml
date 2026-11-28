@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Ask card's question chip (ask_preset_chip.xml): a ripple over a
-     7dp-radius fill one surface step above the card (ptElevated), filling the
-     chip's whole box. bg_toggle_text_button has the same fill and radius but
-     draws 10dp short of its view (an inset for a 32dp header button), which
-     would shrink this 26dp chip to a 16dp sliver. With no mask layer the
-     ripple is clipped to the fill, so press feedback matches the chip. Theme
-     attrs resolve at inflation, so it renders the same under the over-game
-     panel's plain inflater as on the results page. -->
+<!-- A saved question's chip in the Ask card (ask_preset_chip.xml), and the
+     plus chip after them: filled with the accent like the app's accent
+     buttons (bg_anki_pill, bg_anki_save_button), its text in ptAccentOn.
+     The collapsed header's pill is not this: it keeps the header pill's
+     plain look. Theme attributes are read when the view is inflated, so it
+     looks the same under the over-game panel's plain inflater. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="?attr/ptDivider">
+    android:color="#40000000">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="7dp" />
+        </shape>
+    </item>
     <item>
         <shape android:shape="rectangle">
+            <solid android:color="?attr/ptAccent" />
             <corners android:radius="7dp" />
-            <solid android:color="?attr/ptElevated" />
         </shape>
     </item>
 </ripple>

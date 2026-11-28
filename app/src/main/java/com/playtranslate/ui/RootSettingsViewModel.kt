@@ -154,6 +154,9 @@ class RootSettingsViewModel(app: Application) : AndroidViewModel(app) {
         val translationOnline: String,
         val translationOffline: String,
         val hotkeysSummary: String,
+        /** Ask CONFIGURE cell digest: how many saved questions the Ask
+         *  section offers ([askDigest]). */
+        val askSummary: String,
         val appearanceSummary: String,
         val captureSummary: String,
         val anki: AnkiCell,
@@ -207,11 +210,13 @@ class RootSettingsViewModel(app: Application) : AndroidViewModel(app) {
                 Prefs.KEY_THEME_MODE, Prefs.KEY_ACCENT_NAME,
                 Prefs.KEY_PT_CLOUD_OCR_ENABLED, Prefs.KEY_PT_CLOUD_TRANSLATE_ENABLED,
                 Prefs.KEY_PT_CLOUD_CLIENT_KEY, Prefs.KEY_PT_CLOUD_ACCOUNT,
+                Prefs.KEY_ASK_PRESETS,
             ).collect {
                 _state.value = _state.value.copy(
                     sourceName = resolveSourceName(),
                     targetName = resolveTargetName(),
                     hotkeysSummary = hotkeysDigest(),
+                    askSummary = askDigest(),
                     appearanceSummary = appearanceDigest(),
                     cloudSummary = cloudDigest(),
                     cloudAdmitted = PtCloudService.config.admitted,
@@ -267,6 +272,7 @@ class RootSettingsViewModel(app: Application) : AndroidViewModel(app) {
             translationOnline = online,
             translationOffline = offline,
             hotkeysSummary = hotkeysDigest(),
+            askSummary = askDigest(),
             appearanceSummary = appearanceDigest(),
             captureSummary = captureDigest(),
             anki = resolveAnkiCell(),
@@ -275,6 +281,17 @@ class RootSettingsViewModel(app: Application) : AndroidViewModel(app) {
             cloudSummary = cloudDigest(),
             cloudAdmitted = PtCloudService.config.admitted,
         )
+    }
+
+    // ── Ask digest ────────────────────────────────────────────────────────
+
+    /** "N saved questions": the questions the Ask section offers, the
+     *  built-in ones the user kept and their own
+     *  ([com.playtranslate.ask.AskPresets]). */
+    private fun askDigest(): String {
+        val count = com.playtranslate.ask.AskPresets.ordered(getApplication(), prefs).size
+        return getApplication<Application>().resources
+            .getQuantityString(R.plurals.settings_ask_summary, count, count)
     }
 
     // ── Translation digest ────────────────────────────────────────────────

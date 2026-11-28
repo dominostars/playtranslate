@@ -22,6 +22,7 @@ import com.playtranslate.OverlayMode
 import com.playtranslate.OverlaySurface
 import com.playtranslate.Prefs
 import com.playtranslate.R
+import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.Explanation
 import com.playtranslate.model.OcrProvenance
 import com.playtranslate.model.TranslationResult
@@ -1071,6 +1072,11 @@ class TranslationResultFragment : Fragment() {
 
         override fun openTranslationServices() {
             activity.startActivity(Intent(activity, TranslationServicesActivity::class.java))
+        }
+
+        /** The app's page, over this one, which is as it was at Back. */
+        override fun openAskPresetEditor(request: AskPresetEdit) {
+            activity.startActivity(AskPresetEditorActivity.intent(activity, request))
         }
     }
 }

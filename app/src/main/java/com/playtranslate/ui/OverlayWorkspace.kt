@@ -127,6 +127,11 @@ class OverlayWorkspace(
      *  title is hidden — the header IS the page's navigation bar, never a
      *  second one stacked above the content's own. */
     private var currentHeaderView: View? = null
+
+    /** The top page's control at the header's end
+     *  ([WorkspaceHost.setHeaderEndView]), swapped by [updateHeader] like
+     *  [currentHeaderView]; it sits beside the title, which stays. */
+    private var currentHeaderEndView: View? = null
     val modalLayer = FrameLayout(ctx)
     private val focusRing = FocusRingView(ctx)
 
@@ -284,6 +289,10 @@ class OverlayWorkspace(
         /** The page's custom header content ([WorkspaceHost.setHeaderView]);
          *  null = the plain title from [WorkspacePage.title]. */
         var headerView: View? = null
+
+        /** The page's control at the header's end
+         *  ([WorkspaceHost.setHeaderEndView]); null = none. */
+        var headerEndView: View? = null
     }
 
     private val stack = ArrayList<PageEntry>()
@@ -409,6 +418,22 @@ class OverlayWorkspace(
             }
             currentHeaderView = custom
         }
+        // The end slot the same way: the back button's twin on the other
+        // side (absolute RIGHT, as the back button is absolute LEFT), in
+        // the well the title's margins already keep clear.
+        val end = top.headerEndView
+        if (currentHeaderEndView !== end) {
+            currentHeaderEndView?.let { headerFrame.removeView(it) }
+            end?.let {
+                (it.parent as? ViewGroup)?.removeView(it)
+                headerFrame.addView(
+                    it,
+                    FrameLayout.LayoutParams(dp(48f), dp(48f), Gravity.RIGHT or Gravity.CENTER_VERTICAL)
+                        .apply { rightMargin = dp(4f) },
+                )
+            }
+            currentHeaderEndView = end
+        }
         titleView.visibility = if (custom != null) View.GONE else View.VISIBLE
         titleView.text = top.page.title(ctx)
         // Left button dual-role: X on the root page (dismiss), chevron when
@@ -486,6 +511,12 @@ class OverlayWorkspace(
             if (pushTarget == null) updateHeader()
         }
 
+        override fun setHeaderEndView(view: View?) {
+            val entry = pushTarget ?: stack.lastOrNull() ?: return
+            entry.headerEndView = view
+            if (pushTarget == null) updateHeader()
+        }
+
         override suspend fun awaitEnterSettled() = enterSettled.await()
 
         override fun setImeMode(wantsIme: Boolean) = this@OverlayWorkspace.setImeMode(wantsIme)
@@ -536,7 +567,8 @@ class OverlayWorkspace(
         // into the header (the Sentence/Word toggle), nor may the empty-page
         // fallback land a fresh cursor there.
         override fun headerNavActions(): List<NavAction> =
-            if (isPopoverOpen) emptyList() else collectWorkspaceNavActions(currentHeaderView)
+            if (isPopoverOpen) emptyList()
+            else collectWorkspaceNavActions(currentHeaderView) + collectWorkspaceNavActions(currentHeaderEndView)
 
         override fun viewInScrollViewport(v: View): Boolean {
             val sv = stack.lastOrNull()?.page?.scrollView() ?: return false

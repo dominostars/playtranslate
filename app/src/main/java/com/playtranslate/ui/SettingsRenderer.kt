@@ -135,6 +135,8 @@ class SettingsRenderer(
         fun openYomitanSettings()
         /** Tap on the Translation services CONFIGURE cell — open [TranslationServicesActivity]. */
         fun openTranslationServicesSettings()
+        /** Tap on the Ask CONFIGURE cell — open [AskSettingsActivity]. */
+        fun openAskSettings()
         /** Tap on the PlayTranslate Cloud CONFIGURE cell (debug builds
          *  only) — open [PtCloudSettingsActivity]. */
         fun openCloudSettings()
@@ -998,6 +1000,18 @@ class SettingsRenderer(
                 title = ctx.getString(R.string.settings_cell_translation_services),
                 summary = translationSummary(state),
                 onClick = { callbacks.openTranslationServicesSettings() },
+            ),
+        )
+        // Ask: under the services that answer its questions, with the icon
+        // a word row's explain button has (the one place the app draws
+        // "ask the AI" as a glyph).
+        bindHubCell(
+            root.findViewById(R.id.rowConfigAsk),
+            HubCell(
+                iconRes = R.drawable.ic_ai_info,
+                title = ctx.getString(R.string.settings_cell_ask),
+                summary = state.askSummary,
+                onClick = { callbacks.openAskSettings() },
             ),
         )
         bindHubCell(

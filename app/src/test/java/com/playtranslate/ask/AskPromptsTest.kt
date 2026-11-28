@@ -1,5 +1,8 @@
 package com.playtranslate.ask
 
+import com.playtranslate.translation.llm.LlmPromptTemplates
+import com.playtranslate.translation.llm.PromptKind
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,25 +14,30 @@ import org.junit.Test
  * [AskPrompts.answerLanguage], the name the messages give the answer's
  * language, and [AskQuestion.title]:
  *  - the parts are the pair's codes as the sentence holds them, the
- *    sentence, and the question's wording without the sentence: a
- *    ready-made question's with its language tokens filled, the user's own
- *    words as typed;
+ *    sentence, and the question's wording without the sentence: a saved
+ *    question's words as written and the user's own as typed;
  *  - the answer's language is named by its English name, its own name and
  *    its code, Chinese by its script and, for Taiwan and Hong Kong, its
  *    region; a code with no name is named by the code itself;
- *  - a ready-made question's user message is its wording, then the
- *    sentence, with `{source}` the sentence's language's English name (the
- *    translation prompts' substitution,
+ *  - a saved question is asked exactly as the same words typed would be:
+ *    the two messages are the same;
+ *  - the system message is [AskPrompts.SYSTEM] filled: `{source}` the
+ *    sentence's language's English name (the translation prompts'
+ *    substitution,
  *    [com.playtranslate.translation.llm.LlmPromptTemplates.fill]) and
  *    `{target}` the answer's language named in full;
- *  - the system message is [AskPrompts.SYSTEM] filled the same way;
- *  - every user message, a preset's or a typed question's, ends with the
- *    line "Answer in <the answer's language>.";
- *  - a typed question and the sentence are the user's own words: neither is
- *    read as a template, whatever braces they contain;
+ *  - every user message, a saved question's or a typed one's, ends with
+ *    the line "Answer in <the answer's language>.";
+ *  - a question, saved or typed, and the sentence are plain words: none is
+ *    read as a template, whatever braces it contains;
  *  - a word's question ([AskQuestion.Word]) names its word in quotes with
- *    the reading and the forms it has, goes in the ready-made questions'
- *    frame, and its word is a value like the sentence, never a template.
+ *    the reading and the forms it has, goes in a frame of its own (the
+ *    wording, then the sentence), and its word is a value like the
+ *    sentence, never a template;
+ *  - the system prompt and a word's question are the user's where they
+ *    edited them ([PromptKind.ASK_SYSTEM], [PromptKind.ASK_WORD]), filled
+ *    as the built-in ones are, and each alone: an edit of one leaves the
+ *    other, and every other message, as it was.
  *
  * The wording of SYSTEM and of the typed question's frame is a first draft,
  * so it is pinned only through its tokens, never as literal text. The
@@ -38,9 +46,14 @@ import org.junit.Test
  */
 class AskPromptsTest {
 
+    @After fun tearDown() {
+        LlmPromptTemplates.resetOverrides()
+    }
+
     private val sentence = AskSentence("猫が好きです", sourceLang = "ja", targetLang = "fr")
 
-    /** A preset of the test's own, so its wording can be pinned literally. */
+    /** A saved question of the test's own, with every language token in
+     *  its words: none of them is one there. */
     private val preset = AskPreset(
         id = "test",
         title = "Explain it",
@@ -77,58 +90,38 @@ class AskPromptsTest {
 
     // ── The messages ────────────────────────────────────────────────────
 
-    @Test fun `a preset's user message is its wording filled, the sentence, then the answer's language`() {
-        val messages = AskPrompts.build(AskQuestion.Preset(preset), sentence)
+    @Test fun `a saved question is asked exactly as the same words typed would be`() {
+        for (saved in listOf(preset, grammar)) {
+            val asSaved = AskPrompts.build(AskQuestion.Preset(saved), sentence)
+            val asTyped = AskPrompts.build(AskQuestion.Custom(saved.question), sentence)
 
-        assertEquals(
-            "Explain this Japanese sentence in French (français, fr) (ja to fr).\n\n" +
-                "猫が好きです\n\n" +
-                "Answer in French (français, fr).",
-            messages.user,
-        )
+            assertEquals(asTyped.user, asSaved.user)
+            assertEquals(asTyped.system, asSaved.system)
+            assertEquals(asTyped.question, asSaved.question)
+        }
     }
 
-    @Test fun `the grammar breakdown's user message is what it was when its template held the sentence`() {
-        // The message the measured answers were given, written out: the
-        // wording, a blank line, the sentence, a blank line, the last line.
-        val user = AskPrompts.build(AskQuestion.Preset(grammar), sentence).user
+    @Test fun `a saved question's words are not read as a template`() {
+        val user = AskPrompts.build(AskQuestion.Preset(preset), sentence).user
 
-        assertEquals(
-            "Break this Japanese sentence down into its grammar points, in the order they appear. " +
-                "For each one, quote the part of the sentence it covers, then explain in one or two " +
-                "lines what it does there.\n\n猫が好きです\n\nAnswer in French (français, fr).",
-            user,
-        )
+        assertTrue("the question as written: $user", user.contains(preset.question))
+        // The sentence appears once: where the frame puts it.
+        assertEquals(user, 1, count(user, "猫が好きです"))
+        assertTrue(user, user.endsWith("\n\nAnswer in French (français, fr)."))
     }
 
     // ── The parts ───────────────────────────────────────────────────────
 
-    @Test fun `the parts are the codes as held, the sentence, and a preset's wording filled without the sentence`() {
+    @Test fun `the parts are the codes as held, the sentence, and a saved question's words as written`() {
         val traditional = sentence.copy(targetLang = "zh-Hant-TW")
 
-        val wording = AskPreset("test", "Explain it", question = "Explain this {source} sentence in {target}.")
-
-        val asked = AskPrompts.build(AskQuestion.Preset(wording), traditional)
+        val asked = AskPrompts.build(AskQuestion.Preset(preset), traditional)
 
         assertEquals("ja", asked.source)
         assertEquals("the code as it is, never the language's name", "zh-Hant-TW", asked.target)
         assertEquals("猫が好きです", asked.sentence)
-        assertEquals(
-            "Explain this Japanese sentence in Traditional Chinese (Taiwan) (繁體中文（台灣）, zh-Hant-TW).",
-            asked.question,
-        )
+        assertEquals("as written, its braces too", preset.question, asked.question)
         assertFalse("the wording leaves the sentence out", asked.question.contains("猫が好きです"))
-    }
-
-    @Test fun `the grammar breakdown's wording is the question the server was measured with`() {
-        val asked = AskPrompts.build(AskQuestion.Preset(grammar), sentence)
-
-        assertEquals(
-            "Break this Japanese sentence down into its grammar points, in the order they appear. " +
-                "For each one, quote the part of the sentence it covers, then explain in one or two " +
-                "lines what it does there.",
-            asked.question,
-        )
     }
 
     @Test fun `a typed question's wording is the words as typed, never read as a template`() {
@@ -140,7 +133,7 @@ class AskPromptsTest {
         assertEquals("猫が好きです", asked.sentence)
     }
 
-    @Test fun `the system message is SYSTEM filled the same way and names the answer's language in full`() {
+    @Test fun `the system message is SYSTEM filled and names the answer's language in full`() {
         val messages = AskPrompts.build(AskQuestion.Preset(preset), sentence)
 
         val expected = AskPrompts.SYSTEM
@@ -284,5 +277,39 @@ class AskPromptsTest {
 
     @Test fun `a word question's title is the one it was given`() {
         assertEquals("In this sentence", eat.title)
+    }
+
+    // ── The user's own prompts ───────────────────────────────────────────
+
+    @Test fun `an edited system prompt is the system message, filled as the built-in one is`() {
+        val default = AskPrompts.build(AskQuestion.Preset(preset), sentence)
+        LlmPromptTemplates.overrideProvider = { kind ->
+            if (kind == PromptKind.ASK_SYSTEM) "Tutor for {source} ({source_code}). Reply in {target}." else null
+        }
+
+        val built = AskPrompts.build(AskQuestion.Preset(preset), sentence)
+
+        assertEquals("Tutor for Japanese (ja). Reply in French (français, fr).", built.system)
+        assertEquals("the question is asked as it was", default.user, built.user)
+        // Every kind of question carries it.
+        assertEquals(built.system, AskPrompts.build(AskQuestion.Custom("Q?"), sentence).system)
+        assertEquals(built.system, AskPrompts.build(eat, sentence).system)
+    }
+
+    @Test fun `an edited word prompt is a word question's wording, with the word named as ever`() {
+        val default = AskPrompts.build(eat, sentence)
+        LlmPromptTemplates.overrideProvider = { kind ->
+            if (kind == PromptKind.ASK_WORD) "In this {source} line, what does {word} do?" else null
+        }
+
+        val built = AskPrompts.build(eat, sentence)
+
+        val wording = "In this Japanese line, what does ${AskPrompts.wordValue(eat)} do?"
+        assertEquals(wording, built.question)
+        assertEquals("$wording\n\n猫が好きです\n\nAnswer in French (français, fr).", built.user)
+        assertEquals("the system message is the built-in one still", default.system, built.system)
+        // A saved question and a typed one are no word's question.
+        assertFalse(AskPrompts.build(AskQuestion.Preset(preset), sentence).user.contains("what does"))
+        assertFalse(AskPrompts.build(AskQuestion.Custom("Q?"), sentence).user.contains("what does"))
     }
 }

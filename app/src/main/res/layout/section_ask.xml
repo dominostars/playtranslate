@@ -12,7 +12,7 @@
     tools:parentTag="android.widget.LinearLayout">
 
     <!-- The header: the section's name, then, while the section is collapsed,
-         the ready-made questions as pills (as many as fit, never a ⋯), and
+         the most recently asked saved question as a pill (never a ⋯), and
          the pinned eye, all built by SectionHeaderRow from AskSectionBinder's
          HeaderActions. The same row, paddings and height as the other
          sections' headers. -->
@@ -58,15 +58,16 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Nothing asked: the ready-made questions, then the user's own. -->
+            <!-- Nothing asked: the saved questions, then the user's own. -->
             <LinearLayout
                 android:id="@+id/askIdle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- One chip per ready-made question (ask_preset_chip.xml),
-                     added in code in their order, wrapping onto more lines. -->
+                <!-- One chip per saved question (ask_preset_chip.xml), then
+                     the plus chip that adds one, added in code in their
+                     order, wrapping onto more lines. -->
                 <com.playtranslate.ui.FlowLayout
                     android:id="@+id/askPresetChips"
                     android:layout_width="match_parent"

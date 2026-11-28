@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The saved-question editor as a settings page (AskPresetEditorActivity):
+     the toolbar, then the page body both of the editor's shells share
+     (ask_preset_editor.xml). The toolbar's title is set in code (a new
+     question or an existing one), and its Delete is shown in code, for an
+     existing one only. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="?attr/ptSurface"
+        app:navigationIcon="@drawable/ic_arrow_back"
+        app:navigationIconTint="?attr/ptText"
+        app:titleTextColor="?attr/ptText">
+
+        <!-- Delete: the toolbar's end button, as the Yomitan page's import
+             is (full-toolbar-height tap target; scaleType=center keeps the
+             glyph at its intrinsic 24dp), in the danger colour. -->
+        <ImageButton
+            android:id="@+id/btnAskPresetDelete"
+            android:layout_width="56dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:layout_marginEnd="8dp"
+            android:src="@drawable/ic_delete"
+            app:tint="?attr/ptDanger"
+            android:scaleType="center"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/ask_question_editor_delete"
+            android:visibility="gone" />
+
+    </com.google.android.material.appbar.MaterialToolbar>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/ptDivider" />
+
+    <include
+        layout="@layout/ask_preset_editor"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+</LinearLayout>

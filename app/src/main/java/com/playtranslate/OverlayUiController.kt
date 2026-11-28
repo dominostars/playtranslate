@@ -217,6 +217,15 @@ class OverlayUiController(
          *  it comes back with the result, shelved if it was. A question
          *  still in flight is not kept (its request ended with the sheet). */
         val askAnswer: com.playtranslate.ask.CarriedAnswer? = null,
+        /** Whether the stash is dropped after [reshowStalenessMs]. Not for
+         *  the saved-question editor's page: a question takes longer than
+         *  that to write, and the sheet it was opened from is what its
+         *  Save and its Cancel return to. */
+        val expires: Boolean = true,
+        /** The request of the Ask section's "+", when the page is the
+         *  saved-question editor for a new question: the sheet shown again
+         *  asks the question saved under it. */
+        val askCreateRequest: String? = null,
     )
 
     /** The floating workspace while showing (single-screen). Single instance —
@@ -3932,6 +3941,9 @@ class OverlayUiController(
             overlay.onNavigateToDetail = { result, answer ->
                 stashCaptureOverlayForReshow(displayId, result, region, answer)
             }
+            overlay.onNavigateToAskEditor = { result, answer, request ->
+                stashCaptureOverlayForAskEditor(displayId, result, region, answer, request)
+            }
             // Over-game sheet: B/dpad/stick drive it while a controller is attached.
             overlay.controllerNavEnabled = true
             overlay.captureRegion = region
@@ -4104,6 +4116,8 @@ class OverlayUiController(
         result: com.playtranslate.model.TranslationResult,
         region: RegionEntry,
         askAnswer: com.playtranslate.ask.CarriedAnswer? = null,
+        expires: Boolean = true,
+        askCreateRequest: String? = null,
     ) {
         // A page takes the screen: the restart is forgone, and the sheet
         // that comes back on Back owes nothing.
@@ -4113,8 +4127,23 @@ class OverlayUiController(
         // After the capture's end, which drops any earlier one.
         pendingReshow = PendingReshow(
             displayId, result, region, android.os.SystemClock.elapsedRealtime(), askAnswer,
+            expires, askCreateRequest,
         )
     }
+
+    /** The stash for the Ask section's saved-question editor
+     *  ([com.playtranslate.ui.CaptureResultOverlay.onNavigateToAskEditor]):
+     *  as a word page's, but one that does not expire, carrying the request
+     *  of a new question for the sheet shown again to ask. */
+    private fun stashCaptureOverlayForAskEditor(
+        displayId: Int,
+        result: com.playtranslate.model.TranslationResult,
+        region: RegionEntry,
+        askAnswer: com.playtranslate.ask.CarriedAnswer?,
+        createRequest: String?,
+    ) = stashCaptureOverlayForReshow(
+        displayId, result, region, askAnswer, expires = false, askCreateRequest = createRequest,
+    )
 
     /** Called by [com.playtranslate.ui.TranslationResultActivity] when the user backs
      *  out of a detail screen opened from the capture overlay. Re-shows the panel only
@@ -4124,8 +4153,12 @@ class OverlayUiController(
         val pending = pendingReshow ?: return
         pendingReshow = null
         if (pending.displayId != displayId) return
-        if (android.os.SystemClock.elapsedRealtime() - pending.stashedAtMs > reshowStalenessMs) return
-        reshowCaptureOverlay(displayId, pending.result, pending.region, pending.askAnswer)
+        if (pending.expires &&
+            android.os.SystemClock.elapsedRealtime() - pending.stashedAtMs > reshowStalenessMs
+        ) return
+        reshowCaptureOverlay(
+            displayId, pending.result, pending.region, pending.askAnswer, pending.askCreateRequest,
+        )
     }
 
     /** Re-create the over-game panel and bind a stashed result (no re-capture). */
@@ -4134,6 +4167,7 @@ class OverlayUiController(
         result: com.playtranslate.model.TranslationResult,
         region: RegionEntry,
         askAnswer: com.playtranslate.ask.CarriedAnswer?,
+        askCreateRequest: String?,
     ) {
         endSheetCapture(sheetCapture)
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
@@ -4150,6 +4184,9 @@ class OverlayUiController(
         overlay.onNavigateToDetail = { r, answer ->
             stashCaptureOverlayForReshow(displayId, r, region, answer)
         }
+        overlay.onNavigateToAskEditor = { r, answer, request ->
+            stashCaptureOverlayForAskEditor(displayId, r, region, answer, request)
+        }
         // Same controller-nav opt-in as the fresh-capture path, or the sheet
         // would come back keyless after a detail round-trip.
         overlay.controllerNavEnabled = true
@@ -4162,7 +4199,7 @@ class OverlayUiController(
         val backdrop = result.screenshotPath?.let {
             runCatching { android.graphics.BitmapFactory.decodeFile(it) }.getOrNull()
         }
-        overlay.showWithResult(size.x, size.y, result, backdrop, askAnswer)
+        overlay.showWithResult(size.x, size.y, result, backdrop, askAnswer, askCreateRequest)
         backdrop?.recycle()
     }
 

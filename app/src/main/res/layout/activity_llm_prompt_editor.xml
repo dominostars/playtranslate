@@ -100,13 +100,17 @@
         android:layout_height="1dp"
         android:background="?attr/ptDivider" />
 
-    <!-- Save bar: same shape as activity_llm_backend_settings, minus the
-         progress overlay — validation here is local and synchronous. -->
+    <!-- Save bar: activity_llm_backend_settings' shape, minus the progress
+         overlay (validation here is local and synchronous), and slimmer: a
+         shorter button with less space above and below it, since these
+         pages are typed in with a keyboard up, mostly in landscape. The
+         saved-question editor's bar (ask_preset_editor.xml) is this one:
+         change the strip's height or its margins in both files. -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="52dp"
         android:layout_marginHorizontal="16dp"
-        android:layout_marginVertical="8dp">
+        android:layout_marginVertical="4dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSave"
