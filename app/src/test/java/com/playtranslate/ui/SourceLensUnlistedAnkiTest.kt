@@ -65,14 +65,14 @@ class SourceLensUnlistedAnkiTest {
      *  dictionary lists. */
     private val googled = LensActionContext(
         "ググる", reading = "ぐぐる", surface = "ググった", entry = null,
-        sentence = sentenceText, screenshotPath = null,
+        sentence = sentenceText, sentenceScreenText = null, screenshotPath = null,
         lookupForm = "ググる", lookupReading = "ぐぐる",
     )
 
     /** The secondary: 猫, with its entry. */
     private val cat = LensActionContext(
         "猫", reading = "ねこ", surface = "猫", entry = catEntry,
-        sentence = sentenceText, screenshotPath = null,
+        sentence = sentenceText, sentenceScreenText = null, screenshotPath = null,
         lookupForm = "猫", lookupReading = "ねこ",
     )
 

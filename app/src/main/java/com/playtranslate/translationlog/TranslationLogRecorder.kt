@@ -349,12 +349,18 @@ class TranslationLogRecorder(
         }
     }
 
-    /** The `{context}` block for [LlmPromptTemplates.contextProvider].
-     *  Called from translation-backend threads — thread-safe. */
-    fun contextBlockFor(sourceLang: String, targetLang: String): String {
+    /** The recent-lines block for [LlmPromptTemplates.contextProvider].
+     *  Called from translation-backend threads — thread-safe. [screenText]
+     *  is the screen text the same call carries, or null: a recent line it
+     *  already holds is left out ([ContextRing.block]), compared as the
+     *  lines' own keys are ([LogWriteGate.normalizedKey]). */
+    fun contextBlockFor(sourceLang: String, targetLang: String, screenText: String? = null): String {
         return try {
             if (!prefs.llmContextEnabled) ""
-            else ring.block(sourceLang, targetLang, System.currentTimeMillis())
+            else ring.block(
+                sourceLang, targetLang, System.currentTimeMillis(),
+                onScreenKey = screenText?.let { LogWriteGate.normalizedKey(it, sourceLang) },
+            )
         } catch (e: Exception) {
             Log.w(TAG, "contextBlockFor failed: ${e.message}")
             ""

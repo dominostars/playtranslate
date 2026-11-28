@@ -311,6 +311,10 @@ class TranslationResultViewModel(scope: CoroutineScope) : ViewModel(scope) {
                         // Nor is it the capture's groups: the edited text is
                         // translated, and translated again, as one text.
                         groupTexts = null,
+                        // Nor the sentence a lens cut from a screen: the
+                        // edit is translated by itself, as every in-place
+                        // edit is.
+                        screenText = null,
                         // The edit's own re-translate lands via updateTranslation — a
                         // surviving pending would let a later reveal clobber it with
                         // the OLD source's translation.
@@ -545,7 +549,9 @@ class TranslationResultViewModel(scope: CoroutineScope) : ViewModel(scope) {
      */
     private fun writeLastSentenceCache() {
         val ready = (_result.value as? ResultState.Ready)?.result ?: return
-        lookups.writeSentenceCache(ready.originalText, ready.translatedText, ready.backendDisplayName)
+        lookups.writeSentenceCache(
+            ready.originalText, ready.translatedText, ready.backendDisplayName, ready.screenText,
+        )
     }
 
     /** Run the analysis tier for [text] ([WordLookupPipeline.start]):
@@ -572,7 +578,10 @@ class TranslationResultViewModel(scope: CoroutineScope) : ViewModel(scope) {
      * emission, and the process-global cache rotates under live mode). A
      * fallback has no surfaces: null lets the one-tap helper await the
      * per-sentence cache, which is atomic. The pending rides the VM result
-     * only: it is meaningful solely beside its own result's text.
+     * only: it is meaningful solely beside its own result's text. So is the
+     * screen text the sentence was cut from, with [fallback]'s standing in
+     * until there is a result (the same sentence, opened on it): a result's
+     * is gone once its source is edited ([updateOriginalText]).
      *
      * The words' explanations are [fallback]'s (this model holds none: a
      * row's answer lives with its row, and is put into the context where
@@ -593,6 +602,7 @@ class TranslationResultViewModel(scope: CoroutineScope) : ViewModel(scope) {
             wordEnrichment = settledRows?.toEnrichmentMap() ?: fallback?.wordEnrichment,
             pending = ready?.result?.pendingTranslation,
             explanations = fallback?.explanationsAbout(original).orEmpty(),
+            screenText = if (ready != null) ready.result.screenText else fallback?.screenText,
         )
     }
 }

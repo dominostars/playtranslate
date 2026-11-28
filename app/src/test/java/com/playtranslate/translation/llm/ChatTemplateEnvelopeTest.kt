@@ -42,7 +42,7 @@ class ChatTemplateEnvelopeTest {
                 PromptKind.BATCH, PromptKind.ASK_SYSTEM, PromptKind.ASK_WORD -> null
             }
         }
-        LlmPromptTemplates.contextProvider = { _, _ -> "Recent lines:\n- 行くぞ → Let's go.\n\n" }
+        LlmPromptTemplates.contextProvider = { _, _, _ -> "Recent lines:\n- 行くぞ → Let's go.\n\n" }
     }
 
     // ── Envelopes ────────────────────────────────────────────────────────

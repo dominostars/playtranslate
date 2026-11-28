@@ -150,9 +150,10 @@ class PtCloudFrameReader(
             frameId = request.frameId,
             persona = LlmPromptTemplates.overrideProvider(PromptKind.SYSTEM),
             // The ring is keyed by translationCode, as the waterfall's online
-            // backends ask for it; the wire's source is the OCR code.
+            // backends ask for it; the wire's source is the OCR code. A frame
+            // is a whole screen, so it has no screen text of its own to add.
             context = if (sameLanguage) null
-                else LlmPromptTemplates.contextProvider(translationCode, request.targetLang).takeIf { it.isNotBlank() },
+                else LlmPromptTemplates.onlineContext(translationCode, request.targetLang).takeIf { it.isNotBlank() },
             streamTranslations = true,
             filterFurigana = OcrManager.instance.filterFuriganaEnabled,
         )

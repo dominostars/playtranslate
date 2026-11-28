@@ -22,6 +22,13 @@ import kotlinx.coroutines.launch
  */
 data class SentenceAnkiArgs(
     val original: String,
+    /** The screen text [original] was cut from
+     *  ([com.playtranslate.model.TranslationResult.screenText]), which the
+     *  editor's translation fills and a one-tap send's lazy translate are
+     *  made within; null for a capture's whole text, which has none until
+     *  the editor trims it
+     *  ([com.playtranslate.translation.SentenceScreenText.ofCardOriginal]). */
+    val screenText: String?,
     val translation: String,
     val screenshotPath: String?,
     val sourceLangId: SourceLangId,
@@ -84,6 +91,7 @@ fun presentSentenceAnkiReview(
         val opened = route.present(args.screenshotPath) {
             AnkiSentenceEditorPage(
                 original = args.original,
+                screenText = args.screenText,
                 translation = args.translation,
                 wordResults = args.words?.results ?: emptyMap(),
                 surfaceForms = args.words?.surfaces ?: emptyMap(),
@@ -113,6 +121,7 @@ fun launchSentenceAnkiTrampoline(app: Context, displayId: Int, args: SentenceAnk
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
         putExtra(AnkiPermissionActivity.EXTRA_FORWARD_TARGET, AnkiPermissionActivity.TARGET_SENTENCE)
         putExtra(SentenceAnkiReviewActivity.EXTRA_SENTENCE, args.original)
+        args.screenText?.let { putExtra(SentenceAnkiReviewActivity.EXTRA_SCREEN_TEXT, it) }
         putExtra(SentenceAnkiReviewActivity.EXTRA_TRANSLATION, args.translation)
         // A deferred result's translation is blank — carry the pending so
         // the sheet's lazy fill runs the deferred COMPLETION (History rows
@@ -170,6 +179,7 @@ fun launchSentenceOneTap(app: Context, args: SentenceAnkiArgs, onNeedsMapping: (
     ankiOneTapSendScope.launch {
         val sendResult = app.oneTapSendSentence(
             original = args.original,
+            screenText = args.screenText,
             translation = args.translation.takeIf { it.isNotEmpty() },
             wordsPayload = args.words,
             screenshotPath = args.screenshotPath,

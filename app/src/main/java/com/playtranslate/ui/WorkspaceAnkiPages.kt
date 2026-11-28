@@ -27,6 +27,7 @@ import com.playtranslate.R
 import com.playtranslate.audio.AudioSelection
 import com.playtranslate.language.SourceLangId
 import com.playtranslate.themeColor
+import com.playtranslate.translation.SentenceScreenText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -508,6 +509,8 @@ class AnkiSentenceEditorPage(
     private val audioAnchorMs: Long? = null,
     /** The text the Notes box starts with ([SentenceAnkiArgs.notes]). */
     private val notes: String = "",
+    /** The screen text [original] was cut from ([SentenceAnkiArgs.screenText]). */
+    private val screenText: String? = null,
 ) : WorkspacePage {
 
     private var pageScope: CoroutineScope? = null
@@ -639,14 +642,18 @@ class AnkiSentenceEditorPage(
     /** Fetch [sentence]'s translation into the content through
      *  [resolveAnkiTranslation] — [pending] only for the launch sentence of
      *  a deferred capture. applyTranslation drops a result for a sentence
-     *  the user has since edited. No-op once the page is destroyed. */
+     *  the user has since edited. No-op once the page is destroyed. The
+     *  sentence is translated within what the card's Original, as it reads
+     *  now, was cut from ([SentenceScreenText.ofCardOriginal]). */
     private fun launchTranslationFill(
         sentence: String,
         pending: com.playtranslate.model.PendingTranslation?,
     ) {
         val scope = pageScope ?: return
         scope.launch {
-            val outcome = resolveAnkiTranslation(pending, sentence)
+            val outcome = resolveAnkiTranslation(
+                pending, sentence, SentenceScreenText.ofCardOriginal(sentence, original, screenText),
+            )
             contentView?.applyTranslation(sentence, outcome?.text)
         }
     }

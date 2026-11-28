@@ -239,8 +239,12 @@ class WordLookupPipeline(private val scope: CoroutineScope) {
      * treats a cached "" as a HIT (awaitOrStartTranslation), which would
      * poison every lazy Anki translation fill. Blank means a deferred result
      * or an error-path "" ; the eventual real translation writes.
+     *
+     * [screenText] is what the owner's result says its translation was
+     * made within ([com.playtranslate.model.TranslationResult.screenText]):
+     * the cache serves the translation only to who asks for that.
      */
-    fun writeSentenceCache(original: String, translation: String, translationSource: String?) {
+    fun writeSentenceCache(original: String, translation: String, translationSource: String?, screenText: String?) {
         if (translation.isBlank()) return
         val settled = settledLookup
         if (settled == null || settled.text != original) {
@@ -248,6 +252,7 @@ class WordLookupPipeline(private val scope: CoroutineScope) {
                 original = original,
                 translation = translation,
                 translationSource = translationSource,
+                screenText = screenText,
             )
             return
         }
@@ -255,6 +260,7 @@ class WordLookupPipeline(private val scope: CoroutineScope) {
             original = original,
             translation = translation,
             translationSource = translationSource,
+            screenText = screenText,
             wordResults = settled.data.rows.toLegacyMap(),
             surfaceForms = settled.data.surfaces,
             wordEnrichment = settled.data.rows.toEnrichmentMap(),

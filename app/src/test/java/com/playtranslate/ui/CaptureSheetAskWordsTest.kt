@@ -1608,14 +1608,17 @@ class CaptureSheetAskWordsTest {
             LastSentenceCache.clear()
             val o = open(screen, text(2), "Le renard saute.", askHidden = true, wordsHidden = wordsHidden)
             assertEquals("the sentence (Words hidden: $wordsHidden)", text(2), LastSentenceCache.original)
-            assertEquals("its translation (Words hidden: $wordsHidden)", "Le renard saute.", LastSentenceCache.translation)
+            assertEquals(
+                "its translation (Words hidden: $wordsHidden)", "Le renard saute.",
+                LastSentenceCache.translationFor(text(2), null)?.text,
+            )
             close(o)
         }
         for (wordsHidden in listOf(false, true)) {
             LastSentenceCache.clear()
             val o = open(screen, text(3), "", askHidden = true, wordsHidden = wordsHidden)
             assertNull("no sentence (Words hidden: $wordsHidden)", LastSentenceCache.original)
-            assertNull("no translation (Words hidden: $wordsHidden)", LastSentenceCache.translation)
+            assertNull("no translation (Words hidden: $wordsHidden)", LastSentenceCache.translationFor(text(3), null))
             close(o)
         }
     }

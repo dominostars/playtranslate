@@ -146,4 +146,43 @@ class TranslationResultViewModelSentenceContextTest {
         assertEquals("The cat is eating.", vm.sentenceContext(fallback).translation)
         assertNull(vm.sentenceContext(fallback).pending)
     }
+
+    // ── The screen text a sentence was cut from ──────────────────────────
+    //
+    // Like the pending, it is only meaningful beside its own sentence: a
+    // result's own once there is a result, the fallback's until then.
+
+    private val cut = fallback.copy(screenText = "昨日のこと。猫が食べる。")
+
+    @Test
+    fun `until there is a result the fallback's screen text rides with its sentence`() {
+        val vm = TranslationResultViewModel()
+        assertEquals("昨日のこと。猫が食べる。", vm.sentenceContext(cut).screenText)
+        assertNull(vm.sentenceContext(fallback).screenText)
+    }
+
+    @Test
+    fun `a Ready result's own screen text rides, never the fallback's`() {
+        val vm = TranslationResultViewModel()
+        // Another sentence, with none of its own: the fallback's belongs to
+        // the fallback's sentence and must not cross over.
+        vm.displayResult(result("犬が走る。", "The dog runs."), ctx)
+        assertNull(vm.sentenceContext(cut).screenText)
+
+        vm.displayResult(result("犬が走る。", "The dog runs.").copy(screenText = "犬が走る。速い。"), ctx)
+        assertEquals("犬が走る。速い。", vm.sentenceContext(cut).screenText)
+    }
+
+    @Test
+    fun `an edit of the sentence leaves the context with no screen text`() {
+        val vm = TranslationResultViewModel()
+        vm.displayResult(
+            result(cut.original!!, "The cat eats.").copy(screenText = cut.screenText), ctx,
+        )
+        assertEquals(cut.screenText, vm.sentenceContext(cut).screenText)
+
+        vm.updateOriginalText("猫が食べた。", ctx)
+
+        assertNull(vm.sentenceContext(cut).screenText)
+    }
 }

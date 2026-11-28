@@ -32,6 +32,14 @@ data class LensActionContext(
     val surface: String?,
     val entry: DictionaryEntry?,
     val sentence: String?,
+    /** The screen text [sentence] was cut from
+     *  ([com.playtranslate.translation.SentenceScreenText]): what a card or
+     *  a Sentence page opened from here translates the sentence within.
+     *  Null where the sentence was not cut from a screen that held more.
+     *  It has no default, so every host that builds a context says what
+     *  its sentence's is: the lens's own cut, or the screen text of the
+     *  result or page the sentence is read from. */
+    val sentenceScreenText: String?,
     val screenshotPath: String?,
     /** Game-audio ring anchor for the Anki flow: when the sentence's capture
      *  was produced ([com.playtranslate.model.TranslationResult.createdAtMs]).
@@ -218,10 +226,14 @@ internal class SentenceDetailOpener(
         val headword = cur.entry?.headwords?.firstOrNull()
         val reading = cur.reading?.takeIf { it != word }
             ?: headword?.reading?.takeIf { it != headword.written }
-        val cached = LastSentenceCache.takeIf { it.original == sentence }
-        val cachedTranslation = cached?.translation
-        val cachedTranslationSource = cached?.translationSource
-        val cachedWordResults = cached?.wordResults?.takeIf { it.isNotEmpty() }
+        // A translation only as this sentence's own: made within the screen
+        // text it was cut from here, not the same words' from another
+        // screen ([LastSentenceCache.translationFor]).
+        val cached = LastSentenceCache.translationFor(sentence, cur.sentenceScreenText)
+        val cachedTranslation = cached?.text
+        val cachedTranslationSource = cached?.backendDisplayName
+        val cachedWordResults = LastSentenceCache.takeIf { it.original == sentence }
+            ?.wordResults?.takeIf { it.isNotEmpty() }
         // The workspace page's Anki flow wants the ATOMIC words payload
         // (results + surfaces + enrichment) — snapshotted here for the same
         // stomp reason as the fields above.
@@ -245,6 +257,7 @@ internal class SentenceDetailOpener(
                 wordResults = wordsPayload?.results ?: cachedWordResults,
                 surfaceForms = wordsPayload?.surfaces,
                 wordEnrichment = wordsPayload?.enrichment,
+                screenText = cur.sentenceScreenText,
             ).explaining(pageCardTarget(cur.surface, lookupForm, cur.lookupReading), cur.explanation)
             val args = LensDetailArgs(
                 word = word,
@@ -277,6 +290,9 @@ internal class SentenceDetailOpener(
                 putExtra(TranslationResultActivity.EXTRA_TARGET_DISPLAY_ID, displayId)
             }
             putExtra(TranslationResultActivity.EXTRA_SENTENCE_TEXT, sentence)
+            cur.sentenceScreenText?.let {
+                putExtra(TranslationResultActivity.EXTRA_SENTENCE_SCREEN_TEXT, it)
+            }
             putExtra(TranslationResultActivity.EXTRA_SCREENSHOT_PATH, cur.screenshotPath)
             // Word context → the activity surfaces the Sentence/Word toggle.
             // The key rides with the word: the embedded word page resolves
@@ -421,6 +437,8 @@ class SourceLensActions(
         val frequencies: List<FrequencyTag>,
         val screenshotPath: String?,
         val sentence: String?,
+        /** [LensActionContext.sentenceScreenText], [sentence]'s. */
+        val sentenceScreenText: String?,
         val sentenceTranslation: String?,
         /** The sentence's per-word breakdown, snapshotted with the
          *  translation (and for the same reason — see
@@ -471,6 +489,7 @@ class SourceLensActions(
                         screenshotPath = snap.screenshotPath,
                         freqScore = snap.freqScore,
                         sentenceOriginal = snap.sentence,
+                        sentenceScreenText = snap.sentenceScreenText,
                         sentenceTranslation = snap.sentenceTranslation,
                         sentenceWordResults = snap.sentenceWordResults,
                         sourceLangId = Prefs(context).sourceLangId,
@@ -528,6 +547,7 @@ class SourceLensActions(
                     pitch = snap.pitch,
                     frequencies = snap.frequencies,
                     sentenceOriginal = snap.sentence,
+                    sentenceScreenText = snap.sentenceScreenText,
                     sentenceTranslation = snap.sentenceTranslation,
                     wordsPayload = null,
                     screenshotPath = snap.screenshotPath,
@@ -561,8 +581,9 @@ class SourceLensActions(
             context, word, cur.reading, cur.surface, cur.lookupForm ?: word, cur.lookupReading, entry,
         )
         val sentence = cur.sentence
-        val sentenceTranslation = LastSentenceCache
-            .takeIf { it.original == sentence }?.translation
+        val sentenceTranslation = sentence?.let {
+            LastSentenceCache.translationFor(it, cur.sentenceScreenText)?.text
+        }
         // Word breakdown for the editor's Sentence card, snapshotted BEFORE
         // lens.dismiss() like the translation above: dismiss resumes live
         // mode (drag flow), and a fresh capture can rotate the cache before
@@ -581,6 +602,7 @@ class SourceLensActions(
             frequencies = fields.frequencies,
             screenshotPath = cur.screenshotPath,
             sentence = sentence,
+            sentenceScreenText = cur.sentenceScreenText,
             sentenceTranslation = sentenceTranslation,
             sentenceWordResults = sentenceWordResults,
             sourceLangCode = Prefs(context).sourceLangId.code,
@@ -605,6 +627,9 @@ class SourceLensActions(
             }
             snap.sentence?.let {
                 putExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_ORIGINAL, it)
+            }
+            snap.sentenceScreenText?.let {
+                putExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_SCREEN_TEXT, it)
             }
             snap.sentenceTranslation?.let {
                 putExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_TRANSLATION, it)

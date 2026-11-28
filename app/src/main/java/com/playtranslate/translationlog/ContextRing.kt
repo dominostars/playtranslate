@@ -54,12 +54,27 @@ internal class ContextRing {
 
     /** The `{context}` block: "" when nothing qualifies, else a
      *  "\n\n"-terminated block (the [LlmPromptTemplates.TOKEN_CONTEXT]
-     *  contract — empty must render the prompt byte-identical). */
-    fun block(sourceLang: String, targetLang: String, nowMs: Long): String {
+     *  contract — empty must render the prompt byte-identical).
+     *
+     *  [onScreenKey] is the normalized key ([ContextPair.normKey]'s
+     *  normalization) of the screen text the same call carries, or null. A
+     *  pair that text already holds is skipped: right after a capture the
+     *  ring's newest lines ARE that screen, and sending it twice would also
+     *  spend the block's [MAX_PAIRS] on it. Skipped BEFORE the last
+     *  [MAX_PAIRS] are taken, so those go to the lines from before the
+     *  screen. Held means its key occurs in the screen's: a group of the
+     *  screen, or a sentence cut from one. */
+    fun block(
+        sourceLang: String,
+        targetLang: String,
+        nowMs: Long,
+        onScreenKey: String? = null,
+    ): String {
         val snapshot = pairs
         val eligible = snapshot.filter {
             it.sourceLang == sourceLang && it.targetLang == targetLang &&
-                nowMs - it.atMs <= MAX_AGE_MS
+                nowMs - it.atMs <= MAX_AGE_MS &&
+                !(onScreenKey != null && it.normKey.isNotEmpty() && it.normKey in onScreenKey)
         }.takeLast(MAX_PAIRS)
         if (eligible.isEmpty()) return ""
 

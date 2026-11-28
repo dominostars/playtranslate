@@ -509,12 +509,20 @@ class MainActivity :
         explanation: Explanation?,
     ) {
         pauseLiveMode()
+        // The result on show, when the sentence being passed is its own
+        // original: what rides beside a sentence is only meaningful beside
+        // that sentence.
+        val ownResult = (resultVm.result.value as? com.playtranslate.ui.ResultState.Ready)
+            ?.result?.takeIf { it.originalText == sentenceOriginal }
         WordDetailBottomSheet.newInstance(
             word,
             reading = reading,
             surface = surface,
             screenshotPath = screenshotPath,
             sentenceOriginal = sentenceOriginal,
+            // The screen text a dragged sentence was cut from: the sheet's
+            // card translates the sentence within it.
+            sentenceScreenText = ownResult?.screenText,
             sentenceTranslation = sentenceTranslation,
             sentenceWordResults = wordResults,
             lookupForm = lookupForm,
@@ -523,8 +531,7 @@ class MainActivity :
             // A deferred result's pending rides ONLY when the sentence being
             // passed is that result's own original (resolveAnkiTranslation's
             // caller contract) — the sheet's Anki paths then complete it.
-            sentencePending = (resultVm.result.value as? com.playtranslate.ui.ResultState.Ready)
-                ?.result?.takeIf { it.originalText == sentenceOriginal }?.pendingTranslation,
+            sentencePending = ownResult?.pendingTranslation,
         ).show(supportFragmentManager, WordDetailBottomSheet.TAG)
     }
 
@@ -1740,7 +1747,7 @@ class MainActivity :
         // The lookup row was already recorded translation-less at the drag
         // release; the flow attaches the translation to it (see
         // SentenceTranslationFlow for the deferral + failure rules).
-        dragSentenceFlow.show(lineText, screenshotPath)
+        dragSentenceFlow.show(lineText, screenshotPath, intent.getStringExtra(EXTRA_DRAG_SCREEN_TEXT))
     }
 
     /**
@@ -3234,6 +3241,11 @@ class MainActivity :
         const val EXTRA_DRAG_WORD = "extra_drag_word"
         const val EXTRA_DRAG_READING = "extra_drag_reading"
         const val EXTRA_DRAG_SENTENCE_ORIGINAL = "extra_drag_sentence_original"
+        /** The screen text [EXTRA_DRAG_LINE_TEXT] was cut from
+         *  ([com.playtranslate.translation.SentenceScreenText]), which the
+         *  dragged sentence is translated within; absent when the sentence
+         *  was all its screen held. */
+        const val EXTRA_DRAG_SCREEN_TEXT = "extra_drag_screen_text"
         const val EXTRA_DRAG_SENTENCE_TRANSLATION = "extra_drag_sentence_translation"
         const val ACTION_REGION_CAPTURE = "com.playtranslate.ACTION_REGION_CAPTURE"
         /** The capture an [ACTION_REGION_CAPTURE] carries, as the controller

@@ -35,6 +35,7 @@ import com.playtranslate.model.Example
 import com.playtranslate.model.headwordDisplay
 import com.playtranslate.themeColor
 import com.playtranslate.translation.ChineseScriptConverter
+import com.playtranslate.translation.SentenceScreenText
 import com.playtranslate.tts.ttsTextForWord
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -397,6 +398,12 @@ class WordAnkiReviewBinder(
                 )
             }
             contentArgs = cArgs
+            // What a fill translates the card's sentence within, as its
+            // Original reads at the fill: the launch sentence's screen text
+            // as the opener carried it, by the one rule for a card's edits.
+            val launchScreenText = args.getString(ARG_SENTENCE_SCREEN_TEXT)
+            fun screenTextOf(sentence: String): String? =
+                SentenceScreenText.ofCardOriginal(sentence, meaningfulSentence, launchScreenText)
             val contentRoot = LayoutInflater.from(ctx)
                 .inflate(R.layout.fragment_sentence_anki_content, sentenceContainer, false)
                     as LinearLayout
@@ -412,7 +419,7 @@ class WordAnkiReviewBinder(
                 dropNoteOfEditedSentence(args, wordNotesField)
                 // Edited text is NOT the deferred capture's text — never pass
                 // the pending here (resolveAnkiTranslation's caller contract).
-                launchTranslationFill(newOriginal)
+                launchTranslationFill(newOriginal, screenTextOf(newOriginal))
                 launchWordsFill(newOriginal, "")
             }
 
@@ -429,7 +436,7 @@ class WordAnkiReviewBinder(
             // shows).
             if (restoredArgs == null) {
                 if (sentenceTranslation.isBlank()) {
-                    launchTranslationFill(meaningfulSentence, launchPending)
+                    launchTranslationFill(meaningfulSentence, screenTextOf(meaningfulSentence), launchPending)
                 }
                 if (args.getStringArray(ARG_SENTENCE_WORDS).isNullOrEmpty()) {
                     launchWordsFill(meaningfulSentence, word)
@@ -444,7 +451,7 @@ class WordAnkiReviewBinder(
                 val edited = shown != meaningfulSentence
                 val shownTarget = if (edited) "" else word
                 if (SentenceAnkiContentView.translationOf(restoredArgs).isBlank()) {
-                    launchTranslationFill(shown, if (edited) null else launchPending)
+                    launchTranslationFill(shown, screenTextOf(shown), if (edited) null else launchPending)
                 }
                 if (SentenceAnkiContentView.wordsFillOwed(restoredArgs)) {
                     // Saved mid-fill: the restored args owe the words, so resume.
@@ -1288,16 +1295,19 @@ class WordAnkiReviewBinder(
      *  [pending] runs the deferred completion (History rows fill,
      *  idempotently); everything else keeps
      *  [LastSentenceCache.awaitOrStartTranslation]'s coalescing. A null
-     *  outcome surfaces the "Couldn't translate" placeholder. */
+     *  outcome surfaces the "Couldn't translate" placeholder. [screenText]
+     *  is what [sentence] is translated within
+     *  ([SentenceScreenText.ofCardOriginal]), null with none. */
     private fun launchTranslationFill(
         sentence: String,
+        screenText: String?,
         pending: com.playtranslate.model.PendingTranslation? = null,
     ) {
         translationFillCount++
         refreshFillingPendingIndicator()
         scope.launch {
             try {
-                val outcome = resolveAnkiTranslation(pending, sentence)
+                val outcome = resolveAnkiTranslation(pending, sentence, screenText)
                 contentView?.applyTranslation(sentence, outcome?.text)
             } finally {
                 translationFillCount--
@@ -1595,6 +1605,9 @@ class WordAnkiReviewBinder(
         internal const val ARG_FREQ_SCORE      = "freq_score"
         internal const val ARG_IS_COMMON       = "is_common"
         internal const val ARG_SENTENCE_ORIGINAL     = "sentence_original"
+        /** The screen text [ARG_SENTENCE_ORIGINAL] was cut from
+         *  ([SentenceScreenText]); absent where the opener has none. */
+        internal const val ARG_SENTENCE_SCREEN_TEXT  = "sentence_screen_text"
         internal const val ARG_SENTENCE_TRANSLATION  = "sentence_translation"
         internal const val ARG_SENTENCE_PENDING      = "sentence_pending"
         internal const val ARG_SENTENCE_WORDS        = "sentence_words"
@@ -1610,7 +1623,10 @@ class WordAnkiReviewBinder(
          *  read only alongside a sentence; null when the opener keys none.
          *  [notes] is the text both tabs' Notes boxes start with
          *  ([putAnkiNotes]): what the opener's explain question about the
-         *  word brought, "" with none. */
+         *  word brought, "" with none. [sentenceScreenText] is the screen
+         *  text [sentenceOriginal] was cut from ([SentenceScreenText]),
+         *  which the card's translation fills are made within; null, like
+         *  [sentencePending], for an opener whose sentence has none. */
         fun buildArgs(
             word: String,
             reading: String,
@@ -1627,6 +1643,7 @@ class WordAnkiReviewBinder(
             audioAnchorMs: Long? = null,
             target: CardTarget? = null,
             notes: String = "",
+            sentenceScreenText: String? = null,
         ): Bundle = Bundle().apply {
             if (target != null) putCardTarget(target)
             putAnkiNotes(notes)
@@ -1640,6 +1657,11 @@ class WordAnkiReviewBinder(
             if (sentenceOriginal != null) {
                 putString(ARG_SENTENCE_ORIGINAL, sentenceOriginal)
                 putString(ARG_SENTENCE_TRANSLATION, sentenceTranslation ?: "")
+                // Only meaningful alongside its own sentenceOriginal, as
+                // the pending below is.
+                if (sentenceScreenText != null) {
+                    putString(ARG_SENTENCE_SCREEN_TEXT, sentenceScreenText)
+                }
                 // Only meaningful alongside its own sentenceOriginal
                 // (resolveAnkiTranslation's caller contract).
                 if (sentencePending != null) {

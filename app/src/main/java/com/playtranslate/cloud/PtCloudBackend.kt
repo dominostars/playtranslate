@@ -10,6 +10,7 @@ import com.playtranslate.translation.BatchTranslator
 import com.playtranslate.translation.CooldownCause
 import com.playtranslate.translation.CooldownState
 import com.playtranslate.translation.Cooldownable
+import com.playtranslate.translation.ScreenTextTranslator
 import com.playtranslate.translation.SentenceAnswer
 import com.playtranslate.translation.SentenceAnswerer
 import com.playtranslate.translation.SentenceQuestion
@@ -80,7 +81,7 @@ class PtCloudBackend(
     private val client: () -> PtCloudClient = { PtCloudService.client },
     private val config: () -> PtCloudConfig = { PtCloudService.config },
     private val cooldown: () -> CooldownState = { PtCloudService.cooldown },
-) : TranslationBackend, BatchTranslator, SentenceAnswerer, Cooldownable {
+) : TranslationBackend, BatchTranslator, ScreenTextTranslator, SentenceAnswerer, Cooldownable {
 
     override val id = PtCloudService.ID
     override val displayName = PtCloudService.DISPLAY_NAME
@@ -134,6 +135,13 @@ class PtCloudBackend(
     override suspend fun translate(text: String, source: String, target: String): String =
         translateBatch(listOf(text), source, target).single()
 
+    /** [ScreenTextTranslator]: [text] in view of the screen text it was cut
+     *  from. That text joins the recent lines in the call's `context`
+     *  field, which the server writes into its prompt as it stands
+     *  ([translateTexts]). */
+    override suspend fun translate(text: String, source: String, target: String, screenText: String): String =
+        translateTexts(listOf(text), source, target, screenText).single()
+
     /**
      * All or nothing, in the registry's [BatchTranslator] contract. On
      * [Dispatchers.IO] throughout: the key's decryption, the encoding, the
@@ -184,6 +192,18 @@ class PtCloudBackend(
         texts: List<String>,
         source: String,
         target: String,
+    ): List<String> = translateTexts(texts, source, target, screenText = null)
+
+    /** [translateBatch]'s body, for it and for the one sentence that has a
+     *  screen text ([screenText], null for a batch: a capture's groups
+     *  already travel together). The call's `context` is the recent lines
+     *  and then that text
+     *  ([LlmPromptTemplates.onlineContext]). */
+    private suspend fun translateTexts(
+        texts: List<String>,
+        source: String,
+        target: String,
+        screenText: String?,
     ): List<String> = withContext(Dispatchers.IO) {
         if (PtCloudBatches.oversize(texts)) {
             throw StructuralFailureException(
@@ -193,7 +213,7 @@ class PtCloudBackend(
             )
         }
         val persona = LlmPromptTemplates.overrideProvider(PromptKind.SYSTEM)
-        val context = LlmPromptTemplates.contextProvider(source, target).takeIf { it.isNotBlank() }
+        val context = LlmPromptTemplates.onlineContext(source, target, screenText).takeIf { it.isNotBlank() }
         val frameId = FrameReaders.frameId(FRAME_TAG)
         fun request(chunk: List<String>) = TranslateRequest(source, target, chunk, frameId, persona, context)
         fun bodyBytes(chunk: List<String>) = PtCloudClient.translateBody(request(chunk)).size

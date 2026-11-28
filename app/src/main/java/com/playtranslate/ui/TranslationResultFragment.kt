@@ -528,6 +528,8 @@ class TranslationResultFragment : Fragment() {
             putExtra(WordAnkiReviewActivity.EXTRA_FREQ_SCORE, freqScore)
             ready?.screenshotPath?.let { putExtra(WordAnkiReviewActivity.EXTRA_SCREENSHOT_PATH, it) }
             ready?.originalText?.let { putExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_ORIGINAL, it) }
+            // Same result as the sentence extra above: its screen text.
+            ready?.screenText?.let { putExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_SCREEN_TEXT, it) }
             ready?.translatedText?.let { putExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_TRANSLATION, it) }
             audioAnchorMsFor(ready)?.let { putExtra(WordAnkiReviewActivity.EXTRA_AUDIO_ANCHOR_MS, it) }
             // Same result as the sentence extras above, so the pending rides
@@ -627,6 +629,9 @@ class TranslationResultFragment : Fragment() {
             send = {
                 appCtx.oneTapSendSentence(
                     original = original,
+                    // The result's, while the text sent is still the
+                    // result's own.
+                    screenText = result.screenText.takeIf { original == result.originalText },
                     translation = translation,
                     wordsPayload = wordsPayload,
                     screenshotPath = screenshotPath,
@@ -745,6 +750,8 @@ class TranslationResultFragment : Fragment() {
                     pitch = hw?.pitch.orEmpty(),
                     frequencies = hw?.frequencies.orEmpty(),
                     sentenceOriginal = ready_sentence,
+                    // Same result as ready_sentence.
+                    sentenceScreenText = ready?.screenText,
                     sentenceTranslation = ready_translation,
                     wordsPayload = wordsPayload,
                     screenshotPath = screenshotPath,
@@ -838,11 +845,18 @@ class TranslationResultFragment : Fragment() {
                         notes = notes,
                     ).show(childFragmentManager, WordAnkiReviewSheet.TAG)
                 } else {
+                    val shownOriginal = getDisplayedOriginalText()
                     AnkiReviewBottomSheet.newInstance(
-                        getDisplayedOriginalText(), result.translatedText, wordResults,
-                        settledRows?.toSurfaceMap() ?: emptyMap(),
-                        settledRows?.toEnrichmentMap() ?: emptyMap(),
-                        result.screenshotPath, prefs.sourceLangId,
+                        original = shownOriginal,
+                        // The result's, while the text on show is still
+                        // the result's own.
+                        screenText = result.screenText.takeIf { shownOriginal == result.originalText },
+                        translation = result.translatedText,
+                        wordResults = wordResults,
+                        surfaceForms = settledRows?.toSurfaceMap() ?: emptyMap(),
+                        wordEnrichment = settledRows?.toEnrichmentMap() ?: emptyMap(),
+                        screenshotPath = result.screenshotPath,
+                        sourceLangId = prefs.sourceLangId,
                         // Deferred result: the sheet's lazy fill runs the
                         // deferred completion; overlapping with the host
                         // funnel triggered above is fine — the attach is

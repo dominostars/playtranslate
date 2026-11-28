@@ -57,11 +57,14 @@ internal object ChosenServiceTranslation {
      *  with none, fails the whole run, however many of the others were
      *  translated. Landing a blank would put it where the translation on
      *  show has that unit's and take its box off the game screen
-     *  ([com.playtranslate.refillOneShotOverlayData] drops a blank one). */
+     *  ([com.playtranslate.refillOneShotOverlayData] drops a blank one).
+     *  A sentence a lens cut from a screen is run within the screen text
+     *  the result holds for it ([TranslationResult.screenText]), as the
+     *  configured services translated it; no other result has one. */
     suspend fun run(appCtx: Context, backend: TranslationBackend, result: TranslationResult): Outcome =
         try {
             val perUnit = GroupTranslator(appCtx, TranslationCache.shared)
-                .translateWith(backend.id, result.translationUnits, result.langContext)
+                .translateWith(backend.id, result.translationUnits, result.langContext, result.screenText)
             Outcome.Translated(perUnit.map { it.text }, backend.displayName)
         } catch (e: CancellationException) {
             throw e

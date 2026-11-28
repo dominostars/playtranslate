@@ -189,13 +189,23 @@ object TranslationBackendRegistry {
      *
      *  Cancellation propagates: a [CancellationException] from any
      *  backend re-throws so the caller's coroutine reaches its terminal
-     *  Cancelled state without wasted fallback work. */
-    suspend fun translate(text: String, source: String, target: String): WaterfallResult {
+     *  Cancelled state without wasted fallback work.
+     *
+     *  [screenText] is the screen text [text] was cut from
+     *  ([SentenceScreenText]), or null: a backend that can translate in
+     *  view of it is handed it ([ScreenTextTranslator]), and every other
+     *  backend of the pass translates [text] alone, in the same order. */
+    suspend fun translate(
+        text: String,
+        source: String,
+        target: String,
+        screenText: String? = null,
+    ): WaterfallResult {
         val ordered = orderedBackends()
         if (ordered.isEmpty()) {
             throw IllegalStateException("TranslationBackendRegistry has no backends — was init() called?")
         }
-        return singlePass(text, source, target, ordered, chosen = false)
+        return singlePass(text, source, target, ordered, chosen = false, screenText = screenText)
     }
 
     /**
@@ -213,6 +223,7 @@ object TranslationBackendRegistry {
         target: String,
         ordered: List<TranslationBackend>,
         chosen: Boolean,
+        screenText: String? = null,
     ): WaterfallResult {
         // What the chosen service threw, for the caller to tell the user.
         var chosenFailure: Exception? = null
@@ -258,7 +269,15 @@ object TranslationBackendRegistry {
                 // the cooldowns persist): orders this attempt's report.
                 val sentAt = SystemClock.elapsedRealtime()
                 try {
-                    val translated = backend.translate(text, source, target)
+                    // The one fork a screen text makes: which of a
+                    // backend's two calls is made. The pass around it (the
+                    // order, the gates, what a failure does) is the same.
+                    val translated =
+                        if (screenText != null && backend is ScreenTextTranslator) {
+                            backend.translate(text, source, target, screenText)
+                        } else {
+                            backend.translate(text, source, target)
+                        }
                     if (chosen) requireAnswered(text, translated)
                     (backend as? Cooldownable)?.recordSuccess(attemptStartedAt)
                     trail.add("${backend.displayName}[ok]")
@@ -339,6 +358,7 @@ object TranslationBackendRegistry {
         texts: List<String>,
         source: String,
         target: String,
+        screenText: String? = null,
     ): List<WaterfallResult> {
         if (texts.isEmpty()) return emptyList()
         val backend = byId(id)
@@ -348,7 +368,7 @@ object TranslationBackendRegistry {
         val only = listOf(backend)
         try {
             return if (texts.size == 1) {
-                listOf(singlePass(texts[0], source, target, only, chosen = true))
+                listOf(singlePass(texts[0], source, target, only, chosen = true, screenText = screenText))
             } else {
                 // The attempts are the pass's bookkeeping; a chosen run
                 // reports none.

@@ -358,4 +358,35 @@ class WordDetailAnkiContextTest {
         live = live.copy(translation = "I played it best!")
         assertEquals("I played it best!", nested.sentenceContext()?.translation)
     }
+
+    // ── The screen text the sentence was cut from ───────────────────────
+
+    private val screen = "名前\n昨日のこと。一番うまく弾けた！"
+
+    @Test
+    fun `with no host context the launch arguments' screen text is the sentence's`() {
+        assertEquals(screen, WordDetailBinder.pageSentence(null, launch.copy(sentenceScreenText = screen)).screenText)
+        assertNull(WordDetailBinder.pageSentence(null, launch).screenText)
+    }
+
+    @Test
+    fun `the screen text rides only with the source that supplied the sentence`() {
+        val cutLaunch = launch.copy(sentenceScreenText = screen)
+        // The host answers: its sentence's screen text, or none, never the
+        // launch arguments'.
+        val host = SentenceContext(original = "一番うまく弾けた！", translation = null, wordResults = null)
+        assertNull(WordDetailBinder.pageSentence(host, cutLaunch).screenText)
+        assertEquals("host's", WordDetailBinder.pageSentence(host.copy(screenText = "host's"), cutLaunch).screenText)
+    }
+
+    @Test
+    fun `a word's review is handed its sentence's screen text`() {
+        val sentence = WordDetailBinder.pageSentence(null, launch.copy(sentenceScreenText = screen))
+        val review = WordDetailBinder.wordAnkiArgs(
+            sentence, launch.target, word = "弾ける", reading = "はじける", pos = "", definition = "",
+            screenshotPath = null, freqScore = 0, isCommon = false, sourceLangId = SourceLangId.JA,
+        )
+        assertEquals("一番うまく弾けた！", review.sentenceOriginal)
+        assertEquals(screen, review.sentenceScreenText)
+    }
 }

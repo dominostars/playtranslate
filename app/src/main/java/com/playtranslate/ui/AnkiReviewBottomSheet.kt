@@ -24,6 +24,7 @@ import com.playtranslate.applyDialogEdgeToEdge
 import com.playtranslate.audio.AudioSelection
 import com.playtranslate.fullScreenDialogTheme
 import com.playtranslate.language.SourceLangId
+import com.playtranslate.translation.SentenceScreenText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -265,13 +266,20 @@ class AnkiReviewBottomSheet : DialogFragment() {
      *  null keeps [LastSentenceCache.awaitOrStartTranslation]'s coalescing.
      *  Failures are contained (null → applyTranslation renders the error
      *  variant without clobbering user edits), and applyTranslation drops
-     *  a result for a sentence the user has since edited. */
+     *  a result for a sentence the user has since edited. The sentence is
+     *  translated within what the card's Original, as it reads now, was
+     *  cut from ([SentenceScreenText.ofCardOriginal]): the launch
+     *  sentence's screen text, as the arguments carry it. */
     private fun launchTranslationFill(
         sentence: String,
         pending: com.playtranslate.model.PendingTranslation?,
     ) {
+        val args = requireArguments()
+        val screenText = SentenceScreenText.ofCardOriginal(
+            sentence, args.getString(ARG_ORIGINAL), args.getString(ARG_SCREEN_TEXT),
+        )
         viewLifecycleOwner.lifecycleScope.launch {
-            val outcome = resolveAnkiTranslation(pending, sentence)
+            val outcome = resolveAnkiTranslation(pending, sentence, screenText)
             contentView?.applyTranslation(sentence, outcome?.text)
         }
     }
@@ -375,6 +383,8 @@ class AnkiReviewBottomSheet : DialogFragment() {
         private const val STATE_CONTENT_ARGS = "sentence_content_args"
 
         private const val ARG_ORIGINAL        = "original"
+        /** The screen text [ARG_ORIGINAL] was cut from; absent with none. */
+        internal const val ARG_SCREEN_TEXT    = "screen_text"
         private const val ARG_TRANSLATION     = "translation"
         private const val ARG_WORDS           = "words"
         private const val ARG_READINGS        = "readings"
@@ -396,6 +406,10 @@ class AnkiReviewBottomSheet : DialogFragment() {
          * Anki permission trampoline on the capture overlay), which would pair
          * one sentence's words with another's enrichment. Callers pass the same
          * snapshot their word rows came from.
+         *
+         * [screenText] is the screen text [original] was cut from
+         * ([SentenceAnkiArgs.screenText]); null, like [pendingTranslation],
+         * for an opener whose sentence has none.
          */
         fun newInstance(
             original: String,
@@ -411,6 +425,7 @@ class AnkiReviewBottomSheet : DialogFragment() {
              *  was answered about the sentence where the sheet is opened
              *  from ([sentenceCardNote]), "" with none. */
             notes: String = "",
+            screenText: String? = null,
         ): AnkiReviewBottomSheet {
             return AnkiReviewBottomSheet().apply {
                 val wordKeys = wordResults.keys.toTypedArray()
@@ -418,6 +433,7 @@ class AnkiReviewBottomSheet : DialogFragment() {
                 arguments = Bundle().apply {
                     putAnkiNotes(notes)
                     putString(ARG_ORIGINAL, original)
+                    if (screenText != null) putString(ARG_SCREEN_TEXT, screenText)
                     putString(ARG_TRANSLATION, translation)
                     // The launching result's deferred payload — the lazy fill
                     // completes it (rows + card in one batch) instead of

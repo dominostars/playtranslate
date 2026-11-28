@@ -82,7 +82,8 @@ class GeminiBackend(
     private val usageTracker: UsageTracker,
     private val cooldownState: CooldownState,
     private val client: OkHttpClient = defaultClient(),
-) : TranslationBackend, BatchTranslator, PromptCompleter, ModelLister, KeyValidator, Cooldownable {
+) : TranslationBackend, BatchTranslator, ScreenTextTranslator, PromptCompleter, ModelLister, KeyValidator,
+    Cooldownable {
 
     override val requiresInternet: Boolean = true
     override val isDegradedFallback: Boolean = false
@@ -139,11 +140,19 @@ class GeminiBackend(
     override fun isSetUpFor(source: String, target: String): Boolean =
         !keyProvider().isNullOrBlank()
 
-    override suspend fun translate(text: String, source: String, target: String): String {
+    override suspend fun translate(text: String, source: String, target: String): String =
+        translateText(text, source, target, screenText = null)
+
+    /** [ScreenTextTranslator]: [text] in view of the screen text it was cut
+     *  from, which joins the recent lines in the prompt's `{context}`. */
+    override suspend fun translate(text: String, source: String, target: String, screenText: String): String =
+        translateText(text, source, target, screenText)
+
+    private suspend fun translateText(text: String, source: String, target: String, screenText: String?): String {
         val system = QwenChatTemplate.systemPrompt(source, target)
         // Online backend: {context} is affordable here (server-side prefill)
         // and is gated off for the on-device tiers. See TOKEN_CONTEXT.
-        val user = QwenChatTemplate.userMessage(text, source, target, includeContext = true)
+        val user = QwenChatTemplate.userMessage(text, source, target, includeContext = true, screenText = screenText)
         return cleanLlmOutput(exchange(system, user, textCall))
     }
 

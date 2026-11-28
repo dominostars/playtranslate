@@ -178,6 +178,7 @@ class AnkiReviewSheetWordsFillTest {
     ) {
         LastSentenceCache.setFromTranslationResult(
             sentence, translation, null,
+            screenText = null,
             wordResults = mapOf(*words),
             surfaceForms = emptyMap(),
             wordEnrichment = emptyMap(),

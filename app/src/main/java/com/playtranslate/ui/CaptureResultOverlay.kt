@@ -2339,7 +2339,7 @@ class CaptureResultOverlay(
      *  lens's Anki card and open-detail tap read the cache, and fetch the
      *  words themselves when it has none, as they do on the results pages. */
     private fun writeSentenceCache(result: TranslationResult) = wordLookups.writeSentenceCache(
-        result.originalText, result.translatedText, result.backendDisplayName,
+        result.originalText, result.translatedText, result.backendDisplayName, result.screenText,
     )
 
     /** A result is on show, not a status: [lastResult] survives a status,
@@ -2733,8 +2733,9 @@ class CaptureResultOverlay(
                         s.reading,
                         s.surface,
                         s.entry,
-                        lastResult?.originalText,
-                        lastResult?.screenshotPath,
+                        sentence = lastResult?.originalText,
+                        sentenceScreenText = lastResult?.screenText,
+                        screenshotPath = lastResult?.screenshotPath,
                         audioAnchorMs = lastResult?.createdAtMs?.takeIf { it > 0 },
                         entries = s.entries,
                         lookupForm = s.lookupForm,
@@ -2748,8 +2749,9 @@ class CaptureResultOverlay(
                 resolved.reading,
                 resolved.surface,
                 resolved.entry,
-                lastResult?.originalText,
-                lastResult?.screenshotPath,
+                sentence = lastResult?.originalText,
+                sentenceScreenText = lastResult?.screenText,
+                screenshotPath = lastResult?.screenshotPath,
                 audioAnchorMs = lastResult?.createdAtMs?.takeIf { it > 0 },
                 entries = resolved.entries,
                 lookupForm = resolved.lookupForm,
@@ -2799,6 +2801,7 @@ class CaptureResultOverlay(
                 surface = row.surface.ifEmpty { null },
                 entry = null,
                 sentence = result.originalText,
+                sentenceScreenText = result.screenText,
                 screenshotPath = result.screenshotPath,
                 audioAnchorMs = result.createdAtMs.takeIf { it > 0 },
                 lookupForm = row.lookupForm,
@@ -2953,6 +2956,7 @@ class CaptureResultOverlay(
      *  locked snapshot (see [SentenceAnkiArgs]). */
     private fun sentenceAnkiArgs(result: TranslationResult) = SentenceAnkiArgs(
         original = result.originalText,
+        screenText = result.screenText,
         translation = result.translatedText,
         screenshotPath = result.screenshotPath,
         sourceLangId = prefs.sourceLangId,
@@ -3070,6 +3074,10 @@ class CaptureResultOverlay(
             // Nor is it the capture's groups: the edited text is translated,
             // and translated again, as one text.
             groupTexts = null,
+            // Nor a sentence cut from a screen: the edit is translated by
+            // itself, as the result pages' edit is
+            // ([TranslationResultViewModel.updateOriginalText]).
+            screenText = null,
             // The edit re-translates the NEW source itself (below) — a surviving
             // pending would let a later reveal clobber it with the OLD source's
             // translation.

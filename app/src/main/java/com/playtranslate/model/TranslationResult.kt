@@ -193,6 +193,15 @@ data class TranslationResult(
      *  edit of the source clears it with the provenance: the groups are no
      *  longer what is on show. */
     val groupTexts: List<String>? = null,
+    /** The screen text [originalText] was cut from
+     *  ([com.playtranslate.translation.SentenceScreenText]): what this
+     *  result's one text is translated within, by the page's own
+     *  translation, a service the user picks for it and a card made from
+     *  it. Non-null only for a sentence a lens cut out of a screen that
+     *  held more; null for a capture (its groups travel together), a
+     *  selection, a History row. An edit of the source clears it with the
+     *  groups: the edited text is not what was cut from that screen. */
+    val screenText: String? = null,
 ) {
     /** The texts this result's translation is made from, one translation
      *  each: its groups ([groupTexts]), else the whole original. */

@@ -39,6 +39,7 @@ class WordAnkiReviewActivity : AppCompatActivity() {
         val freqScore = intent.getIntExtra(EXTRA_FREQ_SCORE, 0)
         val screenshotPath = intent.getStringExtra(EXTRA_SCREENSHOT_PATH)
         val sentenceOriginal = intent.getStringExtra(EXTRA_SENTENCE_ORIGINAL)
+        val sentenceScreenText = intent.getStringExtra(EXTRA_SENTENCE_SCREEN_TEXT)
         val sentenceTranslation = intent.getStringExtra(EXTRA_SENTENCE_TRANSLATION)
         @Suppress("DEPRECATION")
         val sentencePending = intent.getSerializableExtra(EXTRA_SENTENCE_PENDING)
@@ -53,7 +54,7 @@ class WordAnkiReviewActivity : AppCompatActivity() {
         ) LastSentenceCache.wordResults else null
 
         showReviewSheet(word, reading, pos, definition, freqScore, screenshotPath,
-            sentenceOriginal, sentenceTranslation, cachedWordResults, sourceLangId,
+            sentenceOriginal, sentenceScreenText, sentenceTranslation, cachedWordResults, sourceLangId,
             sentencePending, audioAnchorMs,
             // The card's own word, when the opener keyed one ([putCardTarget]
             // on the launch extras), and the note it starts with
@@ -65,7 +66,7 @@ class WordAnkiReviewActivity : AppCompatActivity() {
     private fun showReviewSheet(
         word: String, reading: String, pos: String,
         definition: String, freqScore: Int, screenshotPath: String?,
-        sentenceOriginal: String?, sentenceTranslation: String?,
+        sentenceOriginal: String?, sentenceScreenText: String?, sentenceTranslation: String?,
         sentenceWordResults: Map<String, Triple<String, String, Int>>? = null,
         sourceLangId: SourceLangId = SourceLangId.JA,
         sentencePending: com.playtranslate.model.PendingTranslation? = null,
@@ -77,6 +78,7 @@ class WordAnkiReviewActivity : AppCompatActivity() {
             word, reading, pos, definition, screenshotPath,
             freqScore = freqScore,
             sentenceOriginal = sentenceOriginal,
+            sentenceScreenText = sentenceScreenText,
             sentenceTranslation = sentenceTranslation,
             sentenceWordResults = sentenceWordResults,
             sourceLangId = sourceLangId,
@@ -113,6 +115,10 @@ class WordAnkiReviewActivity : AppCompatActivity() {
         const val EXTRA_SCREENSHOT_PATH = "extra_screenshot_path"
         const val EXTRA_FREQ_SCORE = "extra_freq_score"
         const val EXTRA_SENTENCE_ORIGINAL = "extra_sentence_original"
+        /** The screen text [EXTRA_SENTENCE_ORIGINAL] was cut from
+         *  ([com.playtranslate.translation.SentenceScreenText]); absent
+         *  where the launcher's sentence has none. */
+        const val EXTRA_SENTENCE_SCREEN_TEXT = "extra_sentence_screen_text"
         const val EXTRA_SENTENCE_TRANSLATION = "extra_sentence_translation"
         const val EXTRA_SENTENCE_PENDING = "extra_sentence_pending"
         const val EXTRA_SOURCE_LANG = "extra_source_lang"

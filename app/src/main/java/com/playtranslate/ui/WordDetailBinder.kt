@@ -109,6 +109,11 @@ class WordDetailBinder(
         val sentenceTranslation: String? = null,
         val sentenceWordResults: Map<String, Triple<String, String, Int>>? = null,
         val sentencePending: com.playtranslate.model.PendingTranslation? = null,
+        /** The screen text [sentenceOriginal] was cut from
+         *  ([SentenceContext.screenText]), for an opener with no live
+         *  context of its own to hand the page; one of the launch
+         *  sentence's fields, like the four above. */
+        val sentenceScreenText: String? = null,
         /** Toolbar-less hosting (the embedded Sentence/Word tab, the
          *  workspace page): the headword scrolls with the content instead of
          *  shrinking into a toolbar slot the host doesn't render. */
@@ -162,6 +167,10 @@ class WordDetailBinder(
         val freqScore: Int,
         val isCommon: Boolean,
         val sentenceOriginal: String?,
+        /** The screen text [sentenceOriginal] was cut from
+         *  ([SentenceContext.screenText]), which the review's translation
+         *  fills are made within. */
+        val sentenceScreenText: String?,
         val sentenceTranslation: String?,
         val sentenceWordResults: Map<String, Triple<String, String, Int>>?,
         val sourceLangId: SourceLangId,
@@ -343,6 +352,9 @@ class WordDetailBinder(
                 wordResults = host?.wordResults ?: args?.sentenceWordResults,
                 pending = if (host != null) host.pending else args?.sentencePending,
                 explanations = carried,
+                // As the pending: its own sentence's, from whichever side
+                // the sentence is. A host with no sentence has none.
+                screenText = if (host != null) host.screenText else args?.sentenceScreenText,
             )
             val own = args?.target ?: return sentence
             if (asked == null) return sentence
@@ -383,6 +395,7 @@ class WordDetailBinder(
             freqScore = freqScore,
             isCommon = isCommon,
             sentenceOriginal = sentence.original,
+            sentenceScreenText = sentence.screenText,
             sentenceTranslation = sentence.translation,
             sentenceWordResults = sentence.wordResults,
             sourceLangId = sourceLangId,
@@ -1018,6 +1031,7 @@ class WordDetailBinder(
                     pitch = hw.pitch,
                     frequencies = hw.frequencies,
                     sentenceOriginal = sentence.original,
+                    sentenceScreenText = sentence.screenText,
                     sentenceTranslation = sentence.translation,
                     wordsPayload = sentenceWordsPayload,
                     screenshotPath = screenshotPath,
@@ -1173,6 +1187,7 @@ class WordDetailBinder(
                     frequencies = fields.frequencies,
                     // No sentence: a word card, whatever mode is preferred.
                     sentenceOriginal = null,
+                    sentenceScreenText = null,
                     sentenceTranslation = null,
                     wordsPayload = null,
                     screenshotPath = null,

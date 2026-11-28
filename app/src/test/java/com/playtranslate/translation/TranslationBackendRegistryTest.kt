@@ -1,5 +1,6 @@
 package com.playtranslate.translation
 
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,6 +30,67 @@ class TranslationBackendRegistryTest {
 
     @After fun tearDown() {
         TranslationBackendRegistry.close()
+    }
+
+    // ── A sentence's screen text ([ScreenTextTranslator]) ───────────────
+
+    @Test fun `a screen text goes to a backend that takes one, by that call`() = runBlocking {
+        val llm = FakeScreenTextBackend(id = "llm", priority = 10)
+        TranslationBackendRegistry.init(listOf(llm))
+
+        val result = TranslationBackendRegistry.translate("彼は来た。", "ja", "en", screenText = "昨日のこと。彼は来た。")
+
+        assertEquals("translated-by-llm", result.text)
+        assertEquals(listOf("彼は来た。" to "昨日のこと。彼は来た。"), llm.inView.toList())
+        assertTrue("never both calls for one text", llm.alone.isEmpty())
+    }
+
+    @Test fun `with no screen text the same backend gets the plain call`() = runBlocking {
+        val llm = FakeScreenTextBackend(id = "llm", priority = 10)
+        TranslationBackendRegistry.init(listOf(llm))
+
+        TranslationBackendRegistry.translate("彼は来た。", "ja", "en")
+
+        assertEquals(listOf("彼は来た。"), llm.alone.toList())
+        assertTrue(llm.inView.isEmpty())
+    }
+
+    @Test fun `a backend that takes none translates the sentence alone, in its own place in the order`() = runBlocking {
+        val plain = FakeOnlineBackend(id = "plain", priority = 10, response = "plain")
+        val llm = FakeScreenTextBackend(id = "llm", priority = 20)
+        TranslationBackendRegistry.init(listOf(plain, llm))
+
+        val result = TranslationBackendRegistry.translate("彼は来た。", "ja", "en", screenText = "昨日のこと。彼は来た。")
+
+        // A screen text reorders nothing: the first usable backend answers.
+        assertEquals("plain", result.text)
+        assertEquals(1, plain.translateCalls.get())
+        assertTrue(llm.inView.isEmpty() && llm.alone.isEmpty())
+    }
+
+    @Test fun `a failure of the call with a screen text falls through as any failure does`() = runBlocking {
+        val failing = FakeScreenTextBackend(id = "llm", priority = 10, exception = IOException("synthetic failure"))
+        val next = FakeOnlineBackend(id = "next", priority = 20, response = "next")
+        TranslationBackendRegistry.init(listOf(failing, next))
+
+        val result = TranslationBackendRegistry.translate("彼は来た。", "ja", "en", screenText = "昨日のこと。彼は来た。")
+
+        assertEquals("next", result.text)
+        assertEquals("asked once, with the screen text", 1, failing.inView.size)
+        assertTrue("and not again without it", failing.alone.isEmpty())
+    }
+
+    @Test fun `a picked service's one text carries its screen text, and several texts carry none`() = runBlocking {
+        val llm = FakeScreenTextBackend(id = "llm", priority = 10)
+        TranslationBackendRegistry.init(listOf(llm))
+
+        TranslationBackendRegistry.translateWith("llm", listOf("彼は来た。"), "ja", "en", screenText = "昨日のこと。彼は来た。")
+        assertEquals(listOf("彼は来た。" to "昨日のこと。彼は来た。"), llm.inView.toList())
+
+        // Several texts are a capture's groups, sent together.
+        TranslationBackendRegistry.translateWith("llm", listOf("一", "二"), "ja", "en", screenText = "昨日のこと。")
+        assertEquals(setOf("一", "二"), llm.alone.toSet())
+        assertEquals(1, llm.inView.size)
     }
 
     @Test fun `addOnlineBackend registers after init and setOrder places it`() = runBlocking {

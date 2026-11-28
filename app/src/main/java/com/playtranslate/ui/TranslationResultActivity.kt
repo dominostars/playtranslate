@@ -213,6 +213,11 @@ class TranslationResultActivity :
             surface = surface,
             screenshotPath = screenshotPath,
             sentenceOriginal = sentenceOriginal,
+            // The result on show's, when the sentence passed is its own
+            // (this activity's live context answers first all the same:
+            // [currentSentenceContext]).
+            sentenceScreenText = (vm.result.value as? ResultState.Ready)
+                ?.result?.takeIf { it.originalText == sentenceOriginal }?.screenText,
             sentenceTranslation = sentenceTranslation,
             sentenceWordResults = wordResults,
             lookupForm = lookupForm,
@@ -557,7 +562,9 @@ class TranslationResultActivity :
                     intent.getStringExtra(EXTRA_DRAG_SENTENCE_TRANSLATION_SOURCE)?.takeIf { it.isNotEmpty() },
                 )
             }
-        sentenceFlow.show(sentenceText, screenshotPath, cached)
+        sentenceFlow.show(
+            sentenceText, screenshotPath, intent.getStringExtra(EXTRA_SENTENCE_SCREEN_TEXT), cached,
+        )
     }
 
     private fun applyTheme() {
@@ -655,6 +662,13 @@ class TranslationResultActivity :
              *  legacy/full-display, the safe default for shared-in images. */
             const val EXTRA_SCREENSHOT_INCLUDES_SYSTEM_UI = "screenshot_includes_system_ui"
         const val EXTRA_SENTENCE_TEXT = "extra_sentence_text"
+        /** The screen text [EXTRA_SENTENCE_TEXT] was cut from
+         *  ([com.playtranslate.translation.SentenceScreenText]): what the
+         *  sentence is translated within, here and on a card made from
+         *  here. Written by the lens's open ([SentenceDetailOpener]);
+         *  absent for a History row and for a sentence that was all its
+         *  screen held. */
+        const val EXTRA_SENTENCE_SCREEN_TEXT = "extra_sentence_screen_text"
         /** Display the drag originated on. Routes the override + screenshot
          *  processing back to the same display the icon (and pre-captured
          *  bitmap) live on, instead of the multi-display "primary" which
@@ -689,7 +703,8 @@ class TranslationResultActivity :
 
         /**
          * The sentence a launch [intent] opens this screen with, as a
-         * context: its text ([EXTRA_SENTENCE_TEXT]), the [translation] and
+         * context: its text ([EXTRA_SENTENCE_TEXT]), the screen text it was
+         * cut from ([EXTRA_SENTENCE_SCREEN_TEXT]), the [translation] and
          * [wordResults] the launch seeded, and the answer the opener's row
          * held about the launch word ([EXTRA_DRAG_EXPLANATION]), under
          * that word as the embedded page names its own ([pageCardTarget],
@@ -707,6 +722,7 @@ class TranslationResultActivity :
                 original = intent.getStringExtra(EXTRA_SENTENCE_TEXT),
                 translation = translation,
                 wordResults = wordResults,
+                screenText = intent.getStringExtra(EXTRA_SENTENCE_SCREEN_TEXT),
             )
             val lookupForm = intent.getStringExtra(EXTRA_DRAG_LOOKUP_FORM) ?: return launch
             return launch.explaining(

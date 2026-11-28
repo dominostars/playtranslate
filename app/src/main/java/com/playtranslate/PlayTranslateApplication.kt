@@ -139,9 +139,9 @@ class PlayTranslateApplication : Application() {
         // force-inits the recorder (no context can exist before a first
         // commit anyway); called from backend threads — contextBlockFor is
         // thread-safe and returns "" whenever the feature is off.
-        com.playtranslate.translation.llm.LlmPromptTemplates.contextProvider = { source, target ->
+        com.playtranslate.translation.llm.LlmPromptTemplates.contextProvider = { source, target, screenText ->
             CaptureService.instance?.translationLogRecorderIfInitialized
-                ?.contextBlockFor(source, target) ?: ""
+                ?.contextBlockFor(source, target, screenText) ?: ""
         }
         // PlayTranslate Cloud's composition root (its settings, its one
         // client and its persisted cooldown): before the registry, whose

@@ -319,7 +319,7 @@ class PtCloudBackendTest {
         // on the caller's thread, which the registry's per-text retry would
         // otherwise hold once per text.
         val threads = Collections.synchronizedList(mutableListOf<String>())
-        LlmPromptTemplates.contextProvider = { _, _ -> threads += Thread.currentThread().name; "" }
+        LlmPromptTemplates.contextProvider = { _, _, _ -> threads += Thread.currentThread().name; "" }
         val caller = Thread.currentThread().name
         runBlocking { backend(server { t, _ -> 200 to echo(t) }).translateBatch(listOf("一", "二"), "ja", "en") }
         val thread = threads.single()
@@ -392,7 +392,7 @@ class PtCloudBackendTest {
         val persona = "p".repeat(30_000)
         val context = "c".repeat(30_000)
         LlmPromptTemplates.overrideProvider = { if (it == PromptKind.SYSTEM) persona else null }
-        LlmPromptTemplates.contextProvider = { _, _ -> context }
+        LlmPromptTemplates.contextProvider = { _, _, _ -> context }
         val texts = List(3) { i -> "$i".repeat(2_000) }
 
         val out = runBlocking { backend(server { t, _ -> 200 to echo(t) }).translateBatch(texts, "ja", "en") }
@@ -848,7 +848,7 @@ class PtCloudBackendTest {
 
     @Test fun `the call is a JSON POST to v1 translate with the key, the codes as given, and frame_id on the wire`() {
         LlmPromptTemplates.overrideProvider = { if (it == PromptKind.SYSTEM) PERSONA else null }
-        LlmPromptTemplates.contextProvider = { s, t -> "ctx $s>$t\n\n" }
+        LlmPromptTemplates.contextProvider = { s, t, _ -> "ctx $s>$t\n\n" }
         runBlocking { backend(server { t, _ -> 200 to echo(t) }).translateBatch(listOf("一", "二"), "zh", "pt-BR") }
 
         val request = seen.single()
@@ -870,8 +870,38 @@ class PtCloudBackendTest {
         assertEquals("ctx zh>pt-BR\n\n", body["context"]!!.jsonPrimitive.content)
     }
 
+    @Test fun `one sentence's screen text follows the recent lines in the call's context, and a batch has none`() {
+        LlmPromptTemplates.contextProvider = { _, _, _ -> "RECENT\n\n" }
+        val backend = backend(server { t, _ -> 200 to echo(t) })
+
+        val out = runBlocking { backend.translate("彼は来た。", "ja", "en", "昨日のこと。彼は来た。") }
+
+        assertEquals("EN:彼は来た。", out)
+        // The sentence alone is what is translated; its screen is context.
+        assertEquals(listOf("彼は来た。"), textsOf(seen.single()))
+        val context = json(seen.single())["context"]!!.jsonPrimitive.content
+        assertTrue(context, context.startsWith("RECENT\n\n"))
+        assertTrue(context, context.endsWith("昨日のこと。彼は来た。\n\n"))
+
+        seen.clear()
+        runBlocking { backend.translateBatch(listOf("一", "二"), "ja", "en") }
+        assertEquals("RECENT\n\n", json(seen.single())["context"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `a screen text is sent with the recent lines off, and the plain call sends none`() {
+        val backend = backend(server { t, _ -> 200 to echo(t) })
+
+        runBlocking { backend.translate("彼は来た。", "ja", "en", "昨日のこと。彼は来た。") }
+        val context = json(seen.single())["context"]!!.jsonPrimitive.content
+        assertTrue(context, context.endsWith("昨日のこと。彼は来た。\n\n"))
+
+        seen.clear()
+        runBlocking { backend.translate("彼は来た。", "ja", "en") }
+        assertNull(json(seen.single())["context"])
+    }
+
     @Test fun `no persona override and a blank context leave both keys out`() {
-        LlmPromptTemplates.contextProvider = { _, _ -> " \n" }
+        LlmPromptTemplates.contextProvider = { _, _, _ -> " \n" }
         runBlocking { backend(server { t, _ -> 200 to echo(t) }).translateBatch(listOf("一", "二"), "ja", "en") }
         assertEquals(setOf("source", "target", "texts", "frame_id"), json(seen.single()).keys)
     }

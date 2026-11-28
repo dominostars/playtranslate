@@ -358,6 +358,7 @@ internal class DetachedPage(
         val settled = content.settledLookups()
         return SentenceAnkiArgs(
             original = result.originalText,
+            screenText = result.screenText,
             translation = result.translatedText,
             screenshotPath = result.screenshotPath,
             sourceLangId = prefs.sourceLangId,
@@ -426,7 +427,9 @@ internal class DetachedPage(
                 val result = content.currentReady()
                 return LensActionContext(
                     u.word, u.reading, u.surface, u.entry,
-                    result?.originalText, result?.screenshotPath,
+                    sentence = result?.originalText,
+                    sentenceScreenText = result?.screenText,
+                    screenshotPath = result?.screenshotPath,
                     audioAnchorMs = result?.createdAtMs?.takeIf { it > 0 },
                     entries = u.entries,
                     lookupForm = u.lookupForm,

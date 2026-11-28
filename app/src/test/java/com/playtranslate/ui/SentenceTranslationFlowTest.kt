@@ -60,6 +60,8 @@ class SentenceTranslationFlowTest {
         val calls = mutableListOf<String>()
         /** The pair each call was asked to translate under. */
         val pairs = mutableListOf<Pair<SourceLangId, String>>()
+        /** The screen text each call was handed, null with none. */
+        val screenTexts = mutableListOf<String?>()
         val lookups = mutableListOf<List<Any?>>()
         val rows = mutableListOf<List<Any?>>()
 
@@ -70,10 +72,11 @@ class SentenceTranslationFlowTest {
             gate().also { it.complete(SentenceTranslationFlow.Outcome(text, note, backend)) }
 
         override suspend fun translate(
-            text: String, sourceLangId: SourceLangId, targetLang: String,
+            text: String, sourceLangId: SourceLangId, targetLang: String, screenText: String?,
         ): SentenceTranslationFlow.Outcome {
             calls += text
             pairs += sourceLangId to targetLang
+            screenTexts += screenText
             val g = gates.removeFirstOrNull() ?: error("no gate queued for '$text'")
             return g.await()
         }
@@ -128,7 +131,7 @@ class SentenceTranslationFlowTest {
     @Test
     fun `cached translation binds Ready with no backend call`() {
         val b = FakeBackend()
-        flow(b).show("こんにちは", "/shot.jpg", SentenceTranslationFlow.Cached("Hello", "Lens"))
+        flow(b).show("こんにちは", "/shot.jpg", null, SentenceTranslationFlow.Cached("Hello", "Lens"))
         idle()
         val r = ready()
         assertEquals("Hello", r.translatedText)
@@ -144,7 +147,7 @@ class SentenceTranslationFlowTest {
         prefs.translationHistoryEnabled = true
         prefs.llmContextEnabled = false
         val b = FakeBackend()
-        flow(b).show("こんにちは", null)
+        flow(b).show("こんにちは", null, null)
         idle()
         val r = ready()
         assertEquals("", r.translatedText)
@@ -162,7 +165,7 @@ class SentenceTranslationFlowTest {
     fun `placeholder then outcome with the by-key attach under the captured pair`() {
         val b = FakeBackend()
         val gate = b.gate()
-        flow(b).show("こんにちは", null)
+        flow(b).show("こんにちは", null, null)
         assertTrue(vm.result.value is ResultState.Translating)
         assertEquals(listOf("こんにちは"), b.calls)
         // ONE pair snapshot: a target change mid-flight relabels neither the
@@ -187,7 +190,7 @@ class SentenceTranslationFlowTest {
         prefs.hideTranslationSection = true
         val b = FakeBackend()
         val f = flow(b)
-        f.show("こんにちは", null)
+        f.show("こんにちは", null, null)
         idle()
         val deferred = ready()
         val lookupSourceId = deferred.langContext.sourceLangId
@@ -216,7 +219,7 @@ class SentenceTranslationFlowTest {
         prefs.llmContextEnabled = false
         val b = FakeBackend()
         val gate = b.gate()
-        flow(b).show("こんにちは", null)
+        flow(b).show("こんにちは", null, null)
         // Both features enabled while the (slow, online) call is in flight.
         prefs.translationHistoryEnabled = true
         prefs.llmContextEnabled = true
@@ -229,7 +232,7 @@ class SentenceTranslationFlowTest {
         // (the recorder ANDs them with the prefs at attach time).
         val b2 = FakeBackend()
         b2.ready("Hallo")
-        flow(b2).show("こんばんは", null)
+        flow(b2).show("こんばんは", null, null)
         idle()
         assertEquals(listOf(true, true), b2.lookups.single().let { listOf(it[5], it[6]) })
     }
@@ -238,7 +241,7 @@ class SentenceTranslationFlowTest {
     fun `backend failure lands the failed marker instead of a stuck placeholder`() {
         val b = FakeBackend()
         val gate = b.gate()
-        flow(b).show("こんにちは", null)
+        flow(b).show("こんにちは", null, null)
         gate.completeExceptionally(IllegalStateException("boom"))
         idle()
         assertEquals(SentenceTranslationFlow.FAILED_TRANSLATION, ready().translatedText)
@@ -247,7 +250,7 @@ class SentenceTranslationFlowTest {
 
     @Test
     fun `no backend lands the failed marker`() {
-        flow(null).show("こんにちは", null)
+        flow(null).show("こんにちは", null, null)
         idle()
         assertEquals(SentenceTranslationFlow.FAILED_TRANSLATION, ready().translatedText)
     }
@@ -258,8 +261,8 @@ class SentenceTranslationFlowTest {
         val first = b.gate()
         val second = b.gate()
         val f = flow(b)
-        f.show("一", null)
-        f.show("二", null)
+        f.show("一", null, null)
+        f.show("二", null, null)
         first.complete(SentenceTranslationFlow.Outcome("one", null, null))
         idle()
         assertEquals("二", (vm.result.value as ResultState.Translating).originalText)
@@ -279,7 +282,7 @@ class SentenceTranslationFlowTest {
         prefs.llmContextEnabled = true
         val b = FakeBackend()
         val f = flow(b)
-        f.show("こんにちは", null)
+        f.show("こんにちは", null, null)
         idle()
         val pending = ready().pendingTranslation!!
         val gate = b.gate()
@@ -314,7 +317,7 @@ class SentenceTranslationFlowTest {
 
         prefs.hideTranslationSection = true
         flow(null).apply {
-            show("こんにちは", null)
+            show("こんにちは", null, null)
             idle()
             assertTrue("sentence-shaped: handled by keeping the pending", completeDeferred())
         }
@@ -326,7 +329,7 @@ class SentenceTranslationFlowTest {
         prefs.hideTranslationSection = true
         val b = FakeBackend()
         val f = flow(b)
-        f.show("こんにちは", null)
+        f.show("こんにちは", null, null)
         idle()
         val gate = b.gate()
         f.completeDeferred()
@@ -341,14 +344,14 @@ class SentenceTranslationFlowTest {
     fun `history row attaches to the exact row only when the pair matches`() {
         val b = FakeBackend()
         b.ready("Hello")
-        flow(b, SentenceTranslationFlow.HistoryRow(42L, sourceCode, null, "en")).show("こんにちは", null)
+        flow(b, SentenceTranslationFlow.HistoryRow(42L, sourceCode, null, "en")).show("こんにちは", null, null)
         idle()
         assertEquals(listOf(42L, "こんにちは", "Hello", sourceCode, "en", "DeepL", true), b.rows.single())
         assertTrue(b.lookups.isEmpty())
 
         val b2 = FakeBackend()
         b2.ready("Hallo")
-        flow(b2, SentenceTranslationFlow.HistoryRow(42L, sourceCode, null, "de")).show("こんにちは", null)
+        flow(b2, SentenceTranslationFlow.HistoryRow(42L, sourceCode, null, "de")).show("こんにちは", null, null)
         idle()
         assertTrue("cross-pair result stays display-only", b2.rows.isEmpty())
         assertTrue(b2.lookups.isEmpty())
@@ -364,7 +367,7 @@ class SentenceTranslationFlowTest {
         prefs.sourceLang = SourceLangId.ZH_HANT.code
         val b = FakeBackend()
         b.ready("Hello")
-        flow(b, SentenceTranslationFlow.HistoryRow(42L, "zh", SourceLangId.ZH, "en")).show("這是一個句子", null)
+        flow(b, SentenceTranslationFlow.HistoryRow(42L, "zh", SourceLangId.ZH, "en")).show("這是一個句子", null, null)
         idle()
         assertTrue("the Simplified row keeps its translation slot", b.rows.isEmpty())
         assertTrue(b.lookups.isEmpty())
@@ -372,7 +375,7 @@ class SentenceTranslationFlowTest {
 
         val b2 = FakeBackend()
         b2.ready("Hello")
-        flow(b2, SentenceTranslationFlow.HistoryRow(42L, "zh", null, "en")).show("這是一個句子", null)
+        flow(b2, SentenceTranslationFlow.HistoryRow(42L, "zh", null, "en")).show("這是一個句子", null, null)
         idle()
         assertEquals(1, b2.rows.size)
     }
@@ -380,5 +383,90 @@ class SentenceTranslationFlowTest {
     private fun clearPrefs() {
         ctx.getSharedPreferences("playtranslate_prefs", Context.MODE_PRIVATE)
             .edit().clear().commit()
+    }
+
+    // ── The screen text a sentence was cut from ──────────────────────────
+
+    private val screen = "名前\n昨日のこと。こんにちは。また明日。"
+
+    @Test
+    fun `a sentence shown with its screen text is translated within it and its result carries it`() {
+        val b = FakeBackend()
+        b.ready("Hello")
+        flow(b).show("こんにちは。", null, screen)
+        idle()
+        assertEquals(listOf<String?>(screen), b.screenTexts)
+        assertEquals(screen, ready().screenText)
+    }
+
+    @Test
+    fun `a sentence's translation is cached as made within its screen text`() {
+        // The lens seeds a card and a page from the one-sentence cache only
+        // with a translation made within the same screen text
+        // ([LastSentenceCache.translationFor]); the result's write says
+        // which it was.
+        LastSentenceCache.clear()
+        val b = FakeBackend()
+        b.ready("Hello")
+        flow(b).show("こんにちは。", null, screen)
+        idle()
+        assertEquals("Hello", LastSentenceCache.translationFor("こんにちは。", screen)?.text)
+        assertNull("not a translation of the sentence alone", LastSentenceCache.translationFor("こんにちは。", null))
+    }
+
+    @Test
+    fun `a sentence shown with no screen text is translated alone and its result carries none`() {
+        // A History row, a sentence that was all its screen held: whatever
+        // the same words were once shown with.
+        val b = FakeBackend()
+        b.ready("Hello")
+        b.ready("Hello")
+        val f = flow(b)
+        f.show("こんにちは。", null, screen)
+        idle()
+        f.show("こんにちは。", null, null)
+        idle()
+        assertEquals(listOf(screen, null), b.screenTexts)
+        assertNull(ready().screenText)
+    }
+
+    @Test
+    fun `a translation the opener already holds still leaves the screen text on the result`() {
+        // Not translated here, but a service picked for the result and a
+        // card made from it read the result's.
+        val b = FakeBackend()
+        flow(b).show("こんにちは。", null, screen, SentenceTranslationFlow.Cached("Hello", "Lens"))
+        idle()
+        assertTrue(b.calls.isEmpty())
+        assertEquals(screen, ready().screenText)
+    }
+
+    @Test
+    fun `a deferred sentence keeps its screen text for the completion`() {
+        prefs.hideTranslationSection = true
+        val b = FakeBackend()
+        val f = flow(b)
+        f.show("こんにちは。", null, screen)
+        idle()
+        assertTrue("deferred: nothing translated yet", b.calls.isEmpty())
+        assertEquals(screen, ready().screenText)
+
+        b.ready("Hello")
+        assertTrue(f.completeDeferred())
+        idle()
+        assertEquals(listOf<String?>(screen), b.screenTexts)
+        assertEquals("Hello", ready().translatedText)
+        assertEquals("a landed completion keeps the result's screen text", screen, ready().screenText)
+    }
+
+    @Test
+    fun `an edit of the result's source drops its screen text`() {
+        val b = FakeBackend()
+        b.ready("Hello")
+        flow(b).show("こんにちは。", null, screen)
+        idle()
+        vm.updateOriginalText("こんばんは。", ctx)
+        idle()
+        assertNull(ready().screenText)
     }
 }

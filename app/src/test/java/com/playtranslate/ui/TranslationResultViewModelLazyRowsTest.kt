@@ -180,13 +180,13 @@ class TranslationResultViewModelLazyRowsTest {
         // Rows never requested (a hidden Words card): the translation half is
         // cached anyway, so the drag lens's open-in-app is served from it.
         assertEquals(text, LastSentenceCache.original)
-        assertEquals(shown.translatedText, LastSentenceCache.translation)
+        assertEquals(shown.translatedText, LastSentenceCache.translationFor(text, null)?.text)
         assertNull("no rows settled, so no words are cached", LastSentenceCache.wordResults)
 
         vm.requestWordRows(ctx)
         awaitState { it is WordLookupsState.Settled }
         assertEquals(text, LastSentenceCache.original)
-        assertEquals(shown.translatedText, LastSentenceCache.translation)
+        assertEquals(shown.translatedText, LastSentenceCache.translationFor(text, null)?.text)
         assertNotNull("the settle writes the words half", LastSentenceCache.wordResults)
     }
 

@@ -82,15 +82,24 @@ object LastSentenceCache {
 
     var original: String? = null
         private set
-    var translation: String? = null
-        private set
 
-    /** Display name of the backend that produced [translation], surfaced as
-     *  "Translated by …" on the drag-flow cached path so the lens → sentence
-     *  tab transition keeps the same bottom label. Null when the writer
-     *  doesn't track backend identity (e.g. legacy paths). */
-    var translationSource: String? = null
-        private set
+    /**
+     * [original]'s translation as the cache holds it: its text, the display
+     * name of the backend that made it ("Translated by …" on the drag-flow
+     * cached path, so the lens → sentence tab transition keeps the same
+     * bottom label; null when the writer doesn't track it), and the screen
+     * text it was made WITHIN
+     * ([com.playtranslate.translation.SentenceScreenText]; null when it was
+     * made of the sentence alone, or of a capture's groups together).
+     *
+     * A translation is of a sentence within a screen text, not of the
+     * sentence's words: the same words cut from another screen, or
+     * translated alone, are another translation. So there is no reading
+     * this without saying which is wanted ([translationFor]), and no
+     * writing it without saying which it is.
+     */
+    private class CachedTranslation(val text: String, val source: String?, val screenText: String?)
+    private var cachedTranslation: CachedTranslation? = null
     var wordResults: Map<String, Triple<String, String, Int>>? = null
         private set
     /** Maps display-word → surface form as it appears in the sentence (e.g. 分かる → 分からない). */
@@ -110,7 +119,19 @@ object LastSentenceCache {
 
     private data class Pending<T>(val sentence: String, val job: Deferred<T>)
 
-    private var translationPending: Pending<TranslationOutcome?>? = null
+    /** A translation in flight: of [sentence] within [screenText]
+     *  ([CachedTranslation]), which is what a second asker must want to
+     *  join it. */
+    private class PendingTranslation(
+        val sentence: String,
+        val screenText: String?,
+        val job: Deferred<TranslationOutcome?>,
+    ) {
+        fun isOf(sentence: String, screenText: String?) =
+            this.sentence == sentence && this.screenText == screenText
+    }
+
+    private var translationPending: PendingTranslation? = null
     private var wordsPending: Pending<WordsPayload>? = null
 
     /** Result of a single sentence translation, including which backend
@@ -172,11 +193,23 @@ object LastSentenceCache {
         )
     }
 
+    /**
+     * The translation the cache holds of [sentence] within [screenText]
+     * (null: of the sentence alone); null when it holds none, or one of
+     * another sentence, or one of this sentence made within another screen
+     * text or within none ([CachedTranslation]). The one way to read the
+     * cached translation, for the callers that seed a page or a card with
+     * it instead of translating.
+     */
+    fun translationFor(sentence: String, screenText: String?): TranslationOutcome? = synchronized(lock) {
+        cachedTranslation?.takeIf { original == sentence && it.screenText == screenText }
+            ?.let { TranslationOutcome(it.text, it.source) }
+    }
+
     fun clear() {
         synchronized(lock) {
             original = null
-            translation = null
-            translationSource = null
+            cachedTranslation = null
             wordResults = null
             surfaceForms = null
             wordEnrichment = null
@@ -193,11 +226,15 @@ object LastSentenceCache {
      * after a full capture → translate → tokenize pass completes. Keeps
      * the five fields in sync without going through the
      * await-or-start helpers (which are wired for the on-demand path).
+     * [screenText] is what [translation] was made within
+     * ([com.playtranslate.model.TranslationResult.screenText]): null for a
+     * capture's.
      */
     fun setFromTranslationResult(
         original: String?,
         translation: String?,
         translationSource: String?,
+        screenText: String?,
         wordResults: Map<String, Triple<String, String, Int>>?,
         surfaceForms: Map<String, String>?,
         wordEnrichment: Map<String, WordEnrichment>?,
@@ -208,8 +245,7 @@ object LastSentenceCache {
                 evictPendingForOtherSentence(original)
             }
             this.original = original
-            this.translation = translation
-            this.translationSource = translationSource
+            this.cachedTranslation = translation?.let { CachedTranslation(it, translationSource, screenText) }
             this.wordResults = wordResults
             this.surfaceForms = surfaceForms
             this.wordEnrichment = wordEnrichment
@@ -229,22 +265,31 @@ object LastSentenceCache {
      *
      * Callers must never pass a blank [translation]: [awaitOrStartTranslation]
      * treats any cached translation as a hit, so a cached "" would be served
-     * instead of translating.
+     * instead of translating. [screenText] is what [translation] was made
+     * within, as in [setFromTranslationResult].
      */
-    fun setTranslation(original: String, translation: String, translationSource: String?) {
+    fun setTranslation(original: String, translation: String, translationSource: String?, screenText: String?) {
         synchronized(lock) {
             ensureSentenceLocked(original)
-            this.translation = translation
-            this.translationSource = translationSource
+            cachedTranslation = CachedTranslation(translation, translationSource, screenText)
         }
     }
 
     // ── Public helpers ───────────────────────────────────────────────
 
     /**
-     * Returns the translation for [sentence], either from the cache or
-     * by invoking [translate]. Coalesces with any in-flight request for
-     * the same sentence. Returns null if [translate] throws.
+     * Returns the translation of [sentence] within [screenText] (null: of
+     * the sentence alone), either from the cache or by invoking
+     * [translate], which must translate it within that same text.
+     * Coalesces with any in-flight request for the same sentence within
+     * the same screen text. Returns null if [translate] throws.
+     *
+     * A translation the cache holds of the same sentence within another
+     * screen text, or within none, is not this one ([CachedTranslation]):
+     * it is a miss, and the new translation takes its place. One in flight
+     * for another screen text is left to finish for whoever awaits it. The
+     * word maps are the sentence's whatever it is translated within, and
+     * stay.
      *
      * Caller scope is not used — the work runs on [cacheScope] so
      * caller cancellation cancels its `.await()` without killing the
@@ -252,18 +297,19 @@ object LastSentenceCache {
      */
     suspend fun awaitOrStartTranslation(
         sentence: String,
+        screenText: String?,
         translate: suspend (String) -> TranslationOutcome,
     ): TranslationOutcome? {
         val deferred: Deferred<TranslationOutcome?> = synchronized(lock) {
             ensureSentenceLocked(sentence)
-            translationPending?.takeIf { it.sentence == sentence }?.let {
+            translationPending?.takeIf { it.isOf(sentence, screenText) }?.let {
                 Log.d(TAG, "joining in-flight translation for '${sentence.preview()}'")
                 return@synchronized it.job
             }
-            translation?.let { cached ->
+            cachedTranslation?.takeIf { it.screenText == screenText }?.let { cached ->
                 Log.d(TAG, "cache hit translation for '${sentence.preview()}'")
                 return@synchronized CompletableDeferred(
-                    TranslationOutcome(cached, translationSource)
+                    TranslationOutcome(cached.text, cached.source)
                 )
             }
             Log.d(TAG, "starting translation for '${sentence.preview()}'")
@@ -278,19 +324,20 @@ object LastSentenceCache {
                 }
                 synchronized(lock) {
                     if (original == sentence && outcome != null) {
-                        translation = outcome.text
-                        translationSource = outcome.backendDisplayName
+                        cachedTranslation = CachedTranslation(outcome.text, outcome.backendDisplayName, screenText)
                         Log.d(TAG, "cache write translation for '${sentence.preview()}'")
                     } else if (original != sentence) {
                         Log.d(TAG, "stale-discard translation for '${sentence.preview()}'")
                     }
-                    if (translationPending?.sentence == sentence) {
+                    // Only this request's own slot: a request for the same
+                    // sentence within another screen text may hold it now.
+                    if (translationPending?.isOf(sentence, screenText) == true) {
                         translationPending = null
                     }
                 }
                 outcome
             }
-            translationPending = Pending(sentence, job)
+            translationPending = PendingTranslation(sentence, screenText, job)
             job
         }
         return try {
@@ -401,8 +448,7 @@ object LastSentenceCache {
         if (original == sentence) return
         val prev = original
         evictPendingForOtherSentence(sentence)
-        translation = null
-        translationSource = null
+        cachedTranslation = null
         wordResults = null
         surfaceForms = null
         wordEnrichment = null

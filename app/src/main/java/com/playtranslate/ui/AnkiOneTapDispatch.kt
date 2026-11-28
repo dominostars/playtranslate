@@ -191,6 +191,10 @@ fun oneTapResultToast(appCtx: Context, result: AnkiSendResult, mode: CardMode) {
  *   "never ran" sentinel, and callers reading `translatedText` straight
  *   off a result (the word-detail context chain) pass it through
  *   un-normalized, so the sink must treat both spellings as unresolved
+ * @param screenText    the screen text [original] was cut from
+ *   ([com.playtranslate.translation.SentenceScreenText]), as the launching
+ *   surface carried it beside the sentence; null where it has none. What
+ *   the lazy translate is made within. No default: every caller says which
  * @param pendingTranslation the result's deferred-translation payload, when
  *   the launching surface had one — routes the lazy translate through the
  *   deferred completion (see [ankiTranslationFor]) so the capture's History
@@ -212,6 +216,7 @@ fun oneTapResultToast(appCtx: Context, result: AnkiSendResult, mode: CardMode) {
  */
 suspend fun Context.oneTapSendSentence(
     original: String,
+    screenText: String?,
     translation: String?,
     wordsPayload: LastSentenceCache.WordsPayload?,
     screenshotPath: String?,
@@ -233,7 +238,7 @@ suspend fun Context.oneTapSendSentence(
         // back to the empty string — the card will land without a
         // translation field rather than failing the send (the null outcome
         // is resolveAnkiTranslation's contained-failure signal).
-        val outcome = resolveAnkiTranslation(pendingTranslation, original)
+        val outcome = resolveAnkiTranslation(pendingTranslation, original, screenText)
         outcome?.text.orEmpty()
     }
 
@@ -403,6 +408,8 @@ suspend fun Context.oneTapSendWord(
  * has no use for it. A null [entry] is a word no dictionary lists: its
  * word card has the Definition [fallbackDefinition] gives it, and its
  * sentence card marks it through an [CardTarget.unlisted] [target].
+ * [sentenceScreenText] is the screen text [sentenceOriginal] was cut from
+ * ([oneTapSendSentence]'s), null where the caller has none.
  */
 suspend fun Context.oneTapSend(
     word: String,
@@ -415,6 +422,7 @@ suspend fun Context.oneTapSend(
     pitch: List<Int>,
     frequencies: List<FrequencyTag>,
     sentenceOriginal: String?,
+    sentenceScreenText: String?,
     sentenceTranslation: String?,
     wordsPayload: LastSentenceCache.WordsPayload?,
     screenshotPath: String?,
@@ -442,6 +450,7 @@ suspend fun Context.oneTapSend(
     } else {
         oneTapSendSentence(
             original = sentenceOriginal!!,
+            screenText = sentenceScreenText,
             translation = sentenceTranslation,
             wordsPayload = wordsPayload,
             screenshotPath = screenshotPath,
@@ -464,7 +473,10 @@ suspend fun Context.oneTapSend(
  * launching surface may already be dismissed, so no funnel of its own will
  * run). Everything else (no pending; a sentence-shape pending, whose
  * deliberate-row attach rules live in the launching activity's funnel)
- * keeps the plain on-demand translate.
+ * keeps the plain on-demand translate, within [screenText] where the
+ * sentence was cut from a screen that held more
+ * ([com.playtranslate.translation.SentenceScreenText]). A capture's
+ * completion takes none: its groups are sent together.
  *
  * Throws when no service is alive or the completion produced nothing —
  * [resolveAnkiTranslation] contains the throw as a null outcome (the
@@ -473,6 +485,7 @@ suspend fun Context.oneTapSend(
 internal suspend fun ankiTranslationFor(
     pending: PendingTranslation?,
     text: String,
+    screenText: String?,
 ): LastSentenceCache.TranslationOutcome {
     val svc = CaptureService.instance ?: error("CaptureService unavailable")
     if (pending != null && pending.isCapture) {
@@ -483,14 +496,14 @@ internal suspend fun ankiTranslationFor(
             joined, perGroup.mapNotNull { it.backendDisplayName }.firstOrNull(),
         )
     }
-    val gt = svc.translateOnce(text)
+    val gt = svc.translateOnce(text, screenText)
     return LastSentenceCache.TranslationOutcome(gt.text, gt.backendDisplayName)
 }
 
 /**
  * Resolve the Anki flows' lazy sentence translation. A capture pending
  * NEVER goes through the sentence-text cache gate: [LastSentenceCache] is
- * keyed by text alone, so a warm entry written by a non-attaching path (the
+ * keyed by what was translated, not by who asked, so a warm entry written by a non-attaching path (the
  * word sheet's fill, an earlier same-text lookup) would return before the
  * lambda runs — skipping [CaptureService.completeDeferredTranslation] and
  * leaving the capture's null History rows exactly as this routing exists to
@@ -503,14 +516,24 @@ internal suspend fun ankiTranslationFor(
  * original text — a capture completion translates the pending's group
  * texts, so pairing it with any other [text] (an edited sentence, a
  * different line) would return content that doesn't match.
+ *
+ * [screenText] is the screen text [text] is translated within, where the
+ * caller's sentence has one (a sentence a lens cut from a screen, a card's
+ * Original by [com.playtranslate.translation.SentenceScreenText.ofCardOriginal]);
+ * null otherwise. It has no default, so that no caller translates a
+ * looked-up sentence alone by leaving it out. The cache answers for the
+ * two together: a translation it holds of [text] is served only when it
+ * was made within this same screen text
+ * ([LastSentenceCache.awaitOrStartTranslation]).
  */
 internal suspend fun resolveAnkiTranslation(
     pending: PendingTranslation?,
     text: String,
+    screenText: String?,
 ): LastSentenceCache.TranslationOutcome? {
     return if (pending != null && pending.isCapture) {
         try {
-            ankiTranslationFor(pending, text)
+            ankiTranslationFor(pending, text, screenText)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -518,6 +541,6 @@ internal suspend fun resolveAnkiTranslation(
             null
         }
     } else {
-        LastSentenceCache.awaitOrStartTranslation(text) { ankiTranslationFor(pending, it) }
+        LastSentenceCache.awaitOrStartTranslation(text, screenText) { ankiTranslationFor(pending, it, screenText) }
     }
 }

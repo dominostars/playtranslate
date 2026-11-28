@@ -38,9 +38,20 @@ object QwenChatTemplate {
      * `includeContext = true`), while [userBlock] reaches it for MNN (on-device:
      * always false). Hence the un-defaulted parameter; see
      * [LlmPromptTemplates.TOKEN_CONTEXT] for why on-device must not pay it.
+     *
+     * [screenText] is the screen text [text] was cut from, for the cloud
+     * backends' call for one such sentence
+     * ([com.playtranslate.translation.ScreenTextTranslator]); [userBlock]
+     * never passes one.
      */
-    fun userMessage(text: String, source: String, target: String, includeContext: Boolean): String =
-        LlmPromptTemplates.translationUserMessage(text, source, target, includeContext)
+    fun userMessage(
+        text: String,
+        source: String,
+        target: String,
+        includeContext: Boolean,
+        screenText: String? = null,
+    ): String =
+        LlmPromptTemplates.translationUserMessage(text, source, target, includeContext, screenText)
 
     /**
      * The system prompt with the full `<|im_start|>system\n…<|im_end|>\n`

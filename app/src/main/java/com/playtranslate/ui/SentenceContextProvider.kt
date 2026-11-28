@@ -48,6 +48,13 @@ data class SentenceContext(
      *  travel only with it: a context put together for another text takes
      *  none of them along ([explanationsAbout]). */
     val explanations: Map<CardTarget, Explanation> = emptyMap(),
+    /** The screen text [original] was cut from
+     *  ([com.playtranslate.translation.SentenceScreenText]), where it was
+     *  cut from one that held more: what a card made here translates the
+     *  sentence within. Like [pending], it is only meaningful beside its
+     *  own [original]: whoever puts a context together for another text
+     *  (a result whose source was edited) leaves it out. */
+    val screenText: String? = null,
 )
 
 /**

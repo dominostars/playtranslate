@@ -173,11 +173,20 @@ class WordAnkiReviewSheet : DialogFragment() {
             audioAnchorMs: Long? = null,
             target: CardTarget? = null,
             notes: String = "",
+            /** [WordAnkiReviewBinder.buildArgs]'s. */
+            sentenceScreenText: String? = null,
         ) = WordAnkiReviewSheet().apply {
             arguments = WordAnkiReviewBinder.buildArgs(
                 word, reading, pos, definition, screenshotPath,
-                freqScore, isCommon, sentenceOriginal, sentenceTranslation,
-                sentenceWordResults, sourceLangId, sentencePending, audioAnchorMs,
+                freqScore = freqScore,
+                isCommon = isCommon,
+                sentenceOriginal = sentenceOriginal,
+                sentenceScreenText = sentenceScreenText,
+                sentenceTranslation = sentenceTranslation,
+                sentenceWordResults = sentenceWordResults,
+                sourceLangId = sourceLangId,
+                sentencePending = sentencePending,
+                audioAnchorMs = audioAnchorMs,
                 target = target,
                 notes = notes,
             )

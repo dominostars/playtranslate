@@ -40,6 +40,7 @@ class WordDetailBottomSheet : DialogFragment() {
         private const val ARG_SENTENCE_ORIGINAL     = "sentence_original"
         private const val ARG_SENTENCE_TRANSLATION  = "sentence_translation"
         private const val ARG_SENTENCE_PENDING      = "sentence_pending"
+        private const val ARG_SENTENCE_SCREEN_TEXT  = "sentence_screen_text"
         private const val ARG_SENTENCE_WORDS        = "sentence_words"
         private const val ARG_SENTENCE_READINGS     = "sentence_readings"
         private const val ARG_SENTENCE_MEANINGS     = "sentence_meanings"
@@ -68,6 +69,9 @@ class WordDetailBottomSheet : DialogFragment() {
          *  reads back as [WordDetailBinder.Args] defaults it, under [word]
          *  and [reading], exactly like a bundle from before the key existed.
          *  [explanation] is [WordDetailBinder.Args.explanation].
+         *  [sentenceScreenText] is the screen text [sentenceOriginal] was
+         *  cut from ([WordDetailBinder.Args.sentenceScreenText]); null,
+         *  like [sentencePending], for an opener whose sentence has none.
          *  [ownSentence] keeps the host activity's live sentence out of
          *  the sheet ([ownsSentence]). */
         fun newInstance(
@@ -84,6 +88,7 @@ class WordDetailBottomSheet : DialogFragment() {
             lookupReading: String? = null,
             explanation: Explanation? = null,
             ownSentence: Boolean = false,
+            sentenceScreenText: String? = null,
         ) = WordDetailBottomSheet().apply {
                 arguments = Bundle().apply {
                     putString(ARG_WORD, word)
@@ -99,6 +104,11 @@ class WordDetailBottomSheet : DialogFragment() {
                     if (sentenceOriginal != null) {
                         putString(ARG_SENTENCE_ORIGINAL, sentenceOriginal)
                         putString(ARG_SENTENCE_TRANSLATION, sentenceTranslation ?: "")
+                        // Only meaningful alongside its own sentenceOriginal,
+                        // as the pending below is.
+                        if (sentenceScreenText != null) {
+                            putString(ARG_SENTENCE_SCREEN_TEXT, sentenceScreenText)
+                        }
                         // Only meaningful alongside its own sentenceOriginal
                         // (resolveAnkiTranslation's caller contract).
                         if (sentencePending != null) {
@@ -144,6 +154,7 @@ class WordDetailBottomSheet : DialogFragment() {
                 sentenceTranslation = bundle.getString(ARG_SENTENCE_TRANSLATION),
                 sentenceWordResults = sentenceWordResults,
                 sentencePending = sentencePending,
+                sentenceScreenText = bundle.getString(ARG_SENTENCE_SCREEN_TEXT),
                 embedded = bundle.getBoolean(ARG_EMBEDDED, false),
                 explanation = bundle.getExplanation(ARG_EXPLANATION),
             )
@@ -190,6 +201,7 @@ class WordDetailBottomSheet : DialogFragment() {
             surface = surface,
             screenshotPath = parent?.screenshotPath,
             sentenceOriginal = parent?.sentenceOriginal,
+            sentenceScreenText = parent?.sentenceScreenText,
             sentenceTranslation = parent?.sentenceTranslation,
             sentenceWordResults = parent?.sentenceWordResults,
             sentencePending = parent?.sentencePending,
@@ -333,6 +345,7 @@ class WordDetailBottomSheet : DialogFragment() {
                 freqScore = args.freqScore,
                 isCommon = args.isCommon,
                 sentenceOriginal = args.sentenceOriginal,
+                sentenceScreenText = args.sentenceScreenText,
                 sentenceTranslation = args.sentenceTranslation,
                 sentenceWordResults = args.sentenceWordResults,
                 sourceLangId = args.sourceLangId,

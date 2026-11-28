@@ -67,6 +67,39 @@ internal class FakeDegradedBackend(
     }
 }
 
+/** Online backend that takes a sentence's screen text
+ *  ([ScreenTextTranslator]), recording which of its two calls each text
+ *  arrived by. With an [exception] both calls throw it. */
+internal class FakeScreenTextBackend(
+    override val id: BackendId,
+    override val priority: Int,
+    override val displayName: String = "fake-$id",
+    override val status: BackendStatus = BackendStatus.Hidden,
+    private val response: String = "translated-by-$id",
+    private val exception: Exception? = null,
+) : TranslationBackend, ScreenTextTranslator {
+    override val requiresInternet: Boolean = true
+    override val isDegradedFallback: Boolean = false
+
+    /** The texts that arrived by the plain call. */
+    val alone = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+    /** Each call that carried a screen text: the text, then the screen text. */
+    val inView = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+
+    override fun isUsable(source: String, target: String): Boolean = true
+    override suspend fun translate(text: String, source: String, target: String): String {
+        alone += text
+        exception?.let { throw it }
+        return response
+    }
+    override suspend fun translate(text: String, source: String, target: String, screenText: String): String {
+        inView += text to screenText
+        exception?.let { throw it }
+        return response
+    }
+}
+
 /** Online [BatchTranslator] whose batch call throws [batchException]
  *  and whose per-text call succeeds, for pinning what the registry does
  *  after a failed batch: retry per-text on this backend, or move on. */

@@ -233,7 +233,7 @@ class PtCloudFrameReaderTest {
     }
 
     @Test fun `a same-language pair asks the server to skip translation and sends no context`() = runBlocking {
-        LlmPromptTemplates.contextProvider = { _, _ -> "Recent dialogue:\nA: hi\n\n" }
+        LlmPromptTemplates.contextProvider = { _, _, _ -> "Recent dialogue:\nA: hi\n\n" }
         for ((src, target, wire) in listOf(
             Triple(SourceLangId.JA, "ja", "ja"),
             // Traditional Chinese translates as "zh": a "zh" target is the
@@ -257,7 +257,7 @@ class PtCloudFrameReaderTest {
     }
 
     @Test fun `a lines-only read sends the same-language pair and no context`() = runBlocking {
-        LlmPromptTemplates.contextProvider = { _, _ -> "Recent dialogue:\nA: hi\n\n" }
+        LlmPromptTemplates.contextProvider = { _, _, _ -> "Recent dialogue:\nA: hi\n\n" }
         val lines = reader(streaming(listOf(part1, PtCloudTestSupport.part2("skipped", "[]"))))
             .readLines(bitmap, SourceLangId.ZH_HANT, "id")
         val meta = sentMeta()
@@ -271,7 +271,7 @@ class PtCloudFrameReaderTest {
     }
 
     @Test fun `with the translation switch off the request is same-language and carries no context`() = runBlocking {
-        LlmPromptTemplates.contextProvider = { _, _ -> "Recent dialogue:\nA: hi\n\n" }
+        LlmPromptTemplates.contextProvider = { _, _, _ -> "Recent dialogue:\nA: hi\n\n" }
         val reading = reader(streaming(listOf(part1, PtCloudTestSupport.part2("skipped", "[]"))), translate = false)
             .read(bitmap, request(SourceLangId.JA, "en"))
         val meta = sentMeta()
@@ -306,7 +306,7 @@ class PtCloudFrameReaderTest {
     @Test fun `persona and context go out when the user has them, keyed by the translation pair`() = runBlocking {
         val asked = mutableListOf<Pair<String, String>>()
         LlmPromptTemplates.overrideProvider = { kind -> if (kind == PromptKind.SYSTEM) "You translate {source}." else null }
-        LlmPromptTemplates.contextProvider = { s, t -> asked += s to t; "Recent dialogue:\nA: hi\n\n" }
+        LlmPromptTemplates.contextProvider = { s, t, _ -> asked += s to t; "Recent dialogue:\nA: hi\n\n" }
         reader(streaming(listOf(part1, PtCloudTestSupport.part2()))).read(bitmap, request(SourceLangId.ZH_HANT, "en")).settled()
         val meta = sentMeta()
         assertEquals("You translate {source}.", meta.str("persona"))
@@ -319,7 +319,7 @@ class PtCloudFrameReaderTest {
     @Test fun `no persona override and a blank context send neither`() = runBlocking {
         for (context in listOf("", "  \n")) {
             calls.clear()
-            LlmPromptTemplates.contextProvider = { _, _ -> context }
+            LlmPromptTemplates.contextProvider = { _, _, _ -> context }
             reader(streaming(listOf(part1, PtCloudTestSupport.part2()))).read(bitmap, request()).settled()
             val meta = sentMeta()
             // stream_translations and filter_furigana are always sent.

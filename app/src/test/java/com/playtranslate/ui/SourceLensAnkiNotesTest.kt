@@ -77,7 +77,9 @@ class SourceLensAnkiNotesTest {
     )
 
     private fun context(word: String, e: DictionaryEntry) = LensActionContext(
-        word, null, null, e, sentence.text, null, lookupForm = word, lookupReading = null,
+        word, null, null, e,
+        sentence = sentence.text, sentenceScreenText = null, screenshotPath = null,
+        lookupForm = word, lookupReading = null,
     )
 
     private var reply = CompletableDeferred<String>()
@@ -238,7 +240,7 @@ class SourceLensAnkiNotesTest {
             WorkspaceRoute.PushInto(host),
             eat = LensActionContext(
                 "食べる", reading = "たべる", surface = "食べた", entry = eatEntry,
-                sentence = sentence.text, screenshotPath = null,
+                sentence = sentence.text, sentenceScreenText = null, screenshotPath = null,
                 lookupForm = "たべる", lookupReading = "たべ",
             ),
         )
@@ -300,7 +302,7 @@ class SourceLensAnkiNotesTest {
             WorkspaceRoute.PushInto(host),
             eat = LensActionContext(
                 "食べる", reading = "たべる", surface = "食べた", entry = eatEntry,
-                sentence = sentence.text, screenshotPath = null, audioAnchorMs = 42L,
+                sentence = sentence.text, sentenceScreenText = null, screenshotPath = null, audioAnchorMs = 42L,
                 lookupForm = "たべる", lookupReading = "たべ",
             ),
         )
@@ -372,5 +374,156 @@ class SourceLensAnkiNotesTest {
         tap("猫", DefAction.reference(1, "子猫", null))
         assertEquals(1, opens)
         assertEquals(2, links.size)
+    }
+
+    // ── The screen text a row's sentence was cut from ───────────────────
+    //
+    // Whatever a row's actions open translates the row's sentence within
+    // the screen text the lens's owner put in the row's context: it rides
+    // every route beside the sentence, and a row with none hands none on.
+
+    private val screen = "名前\n昨日のこと。猫が魚を食べた。また明日。"
+
+    /** 食べる as the lens's owner says it was cut: with [screenText]. */
+    private fun eatCut(screenText: String?) = LensActionContext(
+        "食べる", reading = "たべる", surface = "食べた", entry = eatEntry,
+        sentence = sentence.text, sentenceScreenText = screenText, screenshotPath = null,
+        lookupForm = "たべる", lookupReading = "たべ",
+    )
+
+    private fun pushingHost(pushed: MutableList<WorkspacePage>) = Proxy.newProxyInstance(
+        WorkspaceHost::class.java.classLoader, arrayOf(WorkspaceHost::class.java),
+    ) { _, method, args ->
+        if (method.name == "push") pushed += args[0] as WorkspacePage
+        null
+    } as WorkspaceHost
+
+    @Test
+    fun `the review a row's Anki button opens is handed the row's sentence and its screen text, by the trampoline's extras`() {
+        show(WorkspaceRoute.None, eat = eatCut(screen))
+
+        tap("食べる", DefAction.TRAILING)
+        val review = shadowOf(app as Application).nextStartedActivity
+        assertEquals(sentence.text, review?.getStringExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_ORIGINAL))
+        assertEquals(screen, review?.getStringExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_SCREEN_TEXT))
+    }
+
+    @Test
+    fun `a row whose sentence has no screen text opens its review with none, whatever its neighbour holds`() {
+        show(WorkspaceRoute.None, eat = eatCut(screen))
+
+        tap("猫", DefAction.TRAILING)
+        val review = shadowOf(app as Application).nextStartedActivity
+        assertEquals(sentence.text, review?.getStringExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_ORIGINAL))
+        assertEquals(false, review!!.hasExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_SCREEN_TEXT))
+    }
+
+    @Test
+    fun `with the permission held the workspace's editor page is opened with the screen text`() {
+        shadowOf(app as Application).grantPermissions(AnkiManager.PERMISSION)
+        val pushed = mutableListOf<WorkspacePage>()
+        show(WorkspaceRoute.PushInto(pushingHost(pushed)), eat = eatCut(screen))
+
+        tap("食べる", DefAction.TRAILING)
+
+        val editor = pushed.single() as AnkiEditorPage
+        val args = AnkiEditorPage::class.java.getDeclaredField("args").apply { isAccessible = true }
+            .get(editor) as Bundle
+        assertEquals(sentence.text, args.getString(WordAnkiReviewBinder.ARG_SENTENCE_ORIGINAL))
+        assertEquals(screen, args.getString(WordAnkiReviewBinder.ARG_SENTENCE_SCREEN_TEXT))
+    }
+
+    @Test
+    fun `the page a row's open tap presents holds the screen text in its sentence's context`() {
+        val pushed = mutableListOf<WorkspacePage>()
+        show(WorkspaceRoute.PushInto(pushingHost(pushed)), eat = eatCut(screen))
+
+        pastDebounce()
+        tap("食べる", DefAction.OPEN)
+
+        val context = (pushed.single() as WorkspaceWordDetailPage).sentenceContext()!!
+        assertEquals(sentence.text, context.original)
+        assertEquals(screen, context.screenText)
+    }
+
+    @Test
+    fun `the results screen a row's open tap launches is handed the screen text`() {
+        show(WorkspaceRoute.None, eat = eatCut(screen))
+
+        pastDebounce()
+        tap("食べる", DefAction.OPEN)
+
+        val launched = shadowOf(app as Application).nextStartedActivity
+        assertEquals(TranslationResultActivity::class.java.name, launched?.component?.className)
+        assertEquals(sentence.text, launched?.getStringExtra(TranslationResultActivity.EXTRA_SENTENCE_TEXT))
+        assertEquals(screen, launched?.getStringExtra(TranslationResultActivity.EXTRA_SENTENCE_SCREEN_TEXT))
+    }
+
+    // ── A translation the cache holds, as a row's own or not ────────────
+    //
+    // A row's actions seed what they open with the cached translation only
+    // when it is the row's sentence's own: made within the screen text
+    // the row's sentence was cut from, not the same words' from elsewhere.
+
+    @Test
+    fun `a row's review starts with a cached translation made within the row's screen text`() {
+        LastSentenceCache.setTranslation(sentence.text, "The cat ate the fish.", "Test", screen)
+        try {
+            show(WorkspaceRoute.None, eat = eatCut(screen))
+
+            tap("食べる", DefAction.TRAILING)
+
+            val review = shadowOf(app as Application).nextStartedActivity
+            assertEquals("The cat ate the fish.", review?.getStringExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_TRANSLATION))
+        } finally {
+            LastSentenceCache.clear()
+        }
+    }
+
+    @Test
+    fun `a cached translation of the same words made alone is not the row's, for its review or for its page`() {
+        LastSentenceCache.setTranslation(sentence.text, "made of the words alone", "Test", null)
+        try {
+            show(WorkspaceRoute.None, eat = eatCut(screen))
+
+            tap("食べる", DefAction.TRAILING)
+            val review = shadowOf(app as Application).nextStartedActivity
+            assertEquals(sentence.text, review?.getStringExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_ORIGINAL))
+            assertEquals(false, review!!.hasExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_TRANSLATION))
+        } finally {
+            LastSentenceCache.clear()
+        }
+    }
+
+    @Test
+    fun `the results screen a row's open tap launches is seeded with the cached translation only when it is the row's own`() {
+        try {
+            LastSentenceCache.setTranslation(sentence.text, "made on another screen", "Test", "別の画面。猫が魚を食べた")
+            show(WorkspaceRoute.None, eat = eatCut(screen))
+            pastDebounce()
+            tap("食べる", DefAction.OPEN)
+            val other = shadowOf(app as Application).nextStartedActivity
+            assertEquals(sentence.text, other?.getStringExtra(TranslationResultActivity.EXTRA_SENTENCE_TEXT))
+            assertEquals(false, other!!.hasExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_TRANSLATION))
+        } finally {
+            LastSentenceCache.clear()
+        }
+    }
+
+    @Test
+    fun `the results screen is seeded with a cached translation made within the row's screen text`() {
+        try {
+            LastSentenceCache.setTranslation(sentence.text, "The cat ate the fish.", "Test", screen)
+            show(WorkspaceRoute.None, eat = eatCut(screen))
+            pastDebounce()
+            tap("食べる", DefAction.OPEN)
+            val launched = shadowOf(app as Application).nextStartedActivity
+            assertEquals(
+                "The cat ate the fish.",
+                launched?.getStringExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_TRANSLATION),
+            )
+        } finally {
+            LastSentenceCache.clear()
+        }
     }
 }

@@ -230,6 +230,7 @@ class WorkspaceWordDetailPage(
                             freqScore = args.freqScore,
                             isCommon = args.isCommon,
                             sentenceOriginal = args.sentenceOriginal,
+                            sentenceScreenText = args.sentenceScreenText,
                             sentenceTranslation = args.sentenceTranslation,
                             sentenceWordResults = args.sentenceWordResults,
                             sourceLangId = args.sourceLangId,
@@ -332,6 +333,9 @@ class WorkspaceWordDetailPage(
             }
             args.sentenceOriginal?.let {
                 putExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_ORIGINAL, it)
+            }
+            args.sentenceScreenText?.let {
+                putExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_SCREEN_TEXT, it)
             }
             args.sentenceTranslation?.let {
                 putExtra(WordAnkiReviewActivity.EXTRA_SENTENCE_TRANSLATION, it)

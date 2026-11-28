@@ -21,6 +21,7 @@ import com.playtranslate.OcrManager
 import com.playtranslate.overlay.OverlayHost
 import com.playtranslate.Prefs
 import com.playtranslate.translation.ChineseScriptConverter
+import com.playtranslate.translation.SentenceScreenText
 import com.playtranslate.language.DefinitionResolver
 import com.playtranslate.language.DefinitionResult
 import com.playtranslate.language.InflectedForm
@@ -126,7 +127,12 @@ class DragLookupController(
      *  [screenshotPath] and, like it, deliberately not cleared on lens
      *  dismissal — each new drag overwrites it. */
     private var dragCapturedAtMs: Long? = null
-    private var currentSentence: String? = null
+    /** The sentence the lens is on, as [resolveToken] cut it, with the
+     *  screen text around it ([SentenceScreenText.around]). One value, so
+     *  that what a card or a Sentence page is handed as the sentence's
+     *  screen text is never another cut's. */
+    private class CutSentence(val text: String, val screenText: String?)
+    private var currentSentence: CutSentence? = null
     private var lastSentSentence: String? = null
     private var wordLookupJob: Job? = null
 
@@ -173,8 +179,12 @@ class DragLookupController(
         // lens) is a no-op.
         currentSecondary = { i ->
             currentSecondaryPopups.getOrNull(i)?.let { p ->
+                val cut = currentSentence
                 LensActionContext(
-                    p.word, p.reading, p.surface, p.entry, currentSentence, screenshotPath,
+                    p.word, p.reading, p.surface, p.entry,
+                    sentence = cut?.text,
+                    sentenceScreenText = cut?.screenText,
+                    screenshotPath = screenshotPath,
                     audioAnchorMs = dragCapturedAtMs,
                     entries = p.entries,
                     lookupForm = p.lookupForm,
@@ -183,8 +193,12 @@ class DragLookupController(
             }
         },
     ) {
+        val cut = currentSentence
         LensActionContext(
-            lastWord, lastReading, lastSurface, currentEntry, currentSentence, screenshotPath,
+            lastWord, lastReading, lastSurface, currentEntry,
+            sentence = cut?.text,
+            sentenceScreenText = cut?.screenText,
+            screenshotPath = screenshotPath,
             audioAnchorMs = dragCapturedAtMs,
             entries = currentEntries,
             lookupForm = lastLookupForm,
@@ -1115,11 +1129,12 @@ class DragLookupController(
         currentResolution = resolved
         secondaryLoading = false
         var sentenceToRecord: String? = null
-        currentSentence?.let { sent ->
+        currentSentence?.let { cut ->
+            val sent = cut.text
             if (sent != lastSentSentence) {
                 lastSentSentence = sent
                 sentenceToRecord = sent
-                if (sendsLineToApp) sendLineToMainApp(sent)
+                if (sendsLineToApp) sendLineToMainApp(cut)
             }
         }
         val shown = withContext(Dispatchers.Main) {
@@ -1627,7 +1642,10 @@ class DragLookupController(
         // sendLineToMainApp) live in onDragEnd, NOT here.
         val groupText = hitLine.groupText
         val sentence = extractSentence(groupText, hitLine.text, matchedSurface, matchedIdx)
-        currentSentence = sentence
+        // The cut leaves the rest of the screen behind, and a sentence
+        // translated by itself (its card, its Sentence page) reads worse
+        // for it: the text around it goes with the sentence from here.
+        currentSentence = CutSentence(sentence, screenTextAround(sentence, hitLine))
         prefetchWordLookups(sentence)
 
         // The secondary sections: the multi-word expression containing the
@@ -1823,7 +1841,7 @@ class DragLookupController(
         // cut out of the line's group, under the pair it resolved with (the
         // settings', read as [resolveToken] reads them), and each unit's own
         // word, reading and the form it was found as.
-        val sentence = currentSentence?.let { askSentence(it, Prefs(context).langContext()) }
+        val sentence = currentSentence?.let { askSentence(it.text, Prefs(context).langContext()) }
         // Every row offers Anki, the word with no entry too: its card goes
         // with no definition ([SourceLensActions]).
         fun section(p: PopupData) = LensSection(
@@ -2075,6 +2093,18 @@ class DragLookupController(
         return groupText.substring(sentenceStart, sentenceEnd).trim()
     }
 
+    /**
+     * The text of the screen [sentence] was just cut from, around it
+     * ([SentenceScreenText.aroundGroupOf]): the groups of [ocrLines] in
+     * reading order (each line carries its group's index and whole text),
+     * [hitLine]'s among them. Null when the sentence is all the screen
+     * holds. Pure, so idempotent on dwell, as the prefetch beside it is.
+     */
+    private fun screenTextAround(sentence: String, hitLine: OcrManager.OcrLine): String? =
+        SentenceScreenText.aroundGroupOf(
+            (ocrLines ?: return null).map { it.groupIndex to it.groupText }, hitLine.groupIndex, sentence,
+        )
+
     private fun prefetchWordLookups(sentence: String) {
         // Fire-and-forget; the cache owns the in-flight Deferred and
         // the staleness gate. Cancelling the previous job is no longer
@@ -2106,13 +2136,15 @@ class DragLookupController(
         )
     }
 
-    private fun sendLineToMainApp(lineText: String) {
+    private fun sendLineToMainApp(cut: CutSentence) {
         if (Prefs.isSingleScreen(context)) return  // only in dual-screen mode
         if (!MainActivity.isInForeground) return    // don't foreground the app
         val intent = Intent(context, MainActivity::class.java).apply {
             action = MainActivity.ACTION_DRAG_SENTENCE
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(MainActivity.EXTRA_DRAG_LINE_TEXT, lineText)
+            putExtra(MainActivity.EXTRA_DRAG_LINE_TEXT, cut.text)
+            // The app translates the sentence: within the screen it is on.
+            putExtra(MainActivity.EXTRA_DRAG_SCREEN_TEXT, cut.screenText)
             putExtra(MainActivity.EXTRA_DRAG_SCREENSHOT_PATH, screenshotPath)
         }
         context.startActivity(intent)

@@ -60,7 +60,7 @@ class LlmPromptTemplatesTest {
 
     @Test
     fun `context block is inserted once, before the instruction`() {
-        LlmPromptTemplates.contextProvider = { _, _ ->
+        LlmPromptTemplates.contextProvider = { _, _, _ ->
             "Recent dialogue for context:\n- 行くぞ → Let's go.\n\n"
         }
         assertEquals(
@@ -72,7 +72,7 @@ class LlmPromptTemplatesTest {
 
     @Test
     fun `context content is literal - dollars and tokens are not re-expanded`() {
-        LlmPromptTemplates.contextProvider = { _, _ -> "Price {text} \$100 \\n:\n\n" }
+        LlmPromptTemplates.contextProvider = { _, _, _ -> "Price {text} \$100 \\n:\n\n" }
         val out = LlmPromptTemplates.translationUserMessage("hi", "ja", "en", includeContext = true)
         assertTrue(out.startsWith("Price {text} \$100 \\n:\n\n"))
         // The template's own {text} still resolved to the payload exactly once.
@@ -81,7 +81,7 @@ class LlmPromptTemplatesTest {
 
     @Test
     fun `batch user message carries context too - the toggle must alter every ONLINE LLM path`() {
-        LlmPromptTemplates.contextProvider = { _, _ ->
+        LlmPromptTemplates.contextProvider = { _, _, _ ->
             "Recent dialogue lines, for context only:\n- 行くぞ → Let's go.\n\n"
         }
         assertEquals(
@@ -93,11 +93,105 @@ class LlmPromptTemplatesTest {
 
     @Test
     fun `resetOverrides clears the context provider`() {
-        LlmPromptTemplates.contextProvider = { _, _ -> "SHOULD NOT APPEAR\n\n" }
+        LlmPromptTemplates.contextProvider = { _, _, _ -> "SHOULD NOT APPEAR\n\n" }
         LlmPromptTemplates.resetOverrides()
         assertEquals(
             "Please translate the following Japanese text into English:\n\nこんにちは",
             LlmPromptTemplates.translationUserMessage("こんにちは", "ja", "en", includeContext = true),
+        )
+    }
+
+    // ── The on-screen half of {context} ─────────────────────────────────
+    //
+    // A test-only Translation prompt throughout: what is pinned is where the
+    // screen text stands and what it is made of, never how a prompt reads.
+
+    private fun testPrompt() {
+        LlmPromptTemplates.overrideProvider = { kind ->
+            if (kind == PromptKind.TRANSLATION) "{context}ASK {text}" else null
+        }
+    }
+
+    @Test
+    fun `a sentence's screen text stands after the recent lines and before the instruction`() {
+        testPrompt()
+        LlmPromptTemplates.contextProvider = { _, _, _ -> "RECENT\n\n" }
+        val out = LlmPromptTemplates.translationUserMessage(
+            "彼は来た。", "ja", "en", includeContext = true, screenText = "昨日のこと。彼は来た。",
+        )
+        assertTrue("the recent lines lead", out.startsWith("RECENT\n\n"))
+        // The screen text whole, a blank line, then the instruction and the
+        // one sentence it asks for.
+        assertTrue(out, out.endsWith("昨日のこと。彼は来た。\n\nASK 彼は来た。"))
+        assertTrue(
+            "the screen text comes after the recent lines",
+            out.indexOf("昨日のこと。") > out.indexOf("RECENT"),
+        )
+    }
+
+    @Test
+    fun `a screen text needs no recent lines - it does not wait for the switch`() {
+        testPrompt()
+        val out = LlmPromptTemplates.translationUserMessage(
+            "彼は来た。", "ja", "en", includeContext = true, screenText = "昨日のこと。彼は来た。",
+        )
+        assertTrue(out, out.endsWith("昨日のこと。彼は来た。\n\nASK 彼は来た。"))
+    }
+
+    @Test
+    fun `with no screen text the prompt is the one it was`() {
+        LlmPromptTemplates.contextProvider = { _, _, _ -> "RECENT\n\n" }
+        val plain = LlmPromptTemplates.translationUserMessage("こんにちは", "ja", "en", includeContext = true)
+        for (none in listOf(null, "", "  ")) {
+            assertEquals(
+                plain,
+                LlmPromptTemplates.translationUserMessage(
+                    "こんにちは", "ja", "en", includeContext = true, screenText = none,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `screen text is literal - dollars and tokens are not re-expanded`() {
+        testPrompt()
+        val screen = "Price {text} \$100 {context} \\n"
+        val out = LlmPromptTemplates.translationUserMessage(
+            "hi", "ja", "en", includeContext = true, screenText = screen,
+        )
+        assertTrue(out, out.endsWith("$screen\n\nASK hi"))
+    }
+
+    @Test
+    fun `the recent lines are asked with the screen text, to leave out what it holds`() {
+        val asked = ArrayList<String?>()
+        LlmPromptTemplates.contextProvider = { _, _, screenText -> asked += screenText; "" }
+        LlmPromptTemplates.translationUserMessage("a", "ja", "en", includeContext = true, screenText = "SCREEN")
+        LlmPromptTemplates.translationUserMessage("a", "ja", "en", includeContext = true)
+        assertEquals(listOf("SCREEN", null), asked)
+    }
+
+    @Test
+    fun `a batch has no screen text - its recent lines are asked with none`() {
+        val asked = ArrayList<String?>()
+        LlmPromptTemplates.contextProvider = { _, _, screenText -> asked += screenText; "" }
+        LlmPromptTemplates.batchUserMessage(listOf("a", "b"), "ja", "en", includeContext = true)
+        assertEquals(listOf<String?>(null), asked)
+    }
+
+    @Test
+    fun `onlineContext is the two blocks in order, and nothing when there is neither`() {
+        assertEquals("", LlmPromptTemplates.onlineContext("ja", "en"))
+        LlmPromptTemplates.contextProvider = { _, _, _ -> "RECENT\n\n" }
+        assertEquals("RECENT\n\n", LlmPromptTemplates.onlineContext("ja", "en"))
+        val both = LlmPromptTemplates.onlineContext("ja", "en", "SCREEN")
+        assertTrue(both, both.startsWith("RECENT\n\n"))
+        assertTrue(both, both.endsWith("SCREEN\n\n"))
+        // What a prompt's {context} resolves to is this value.
+        testPrompt()
+        assertEquals(
+            both + "ASK a",
+            LlmPromptTemplates.translationUserMessage("a", "ja", "en", includeContext = true, screenText = "SCREEN"),
         )
     }
 

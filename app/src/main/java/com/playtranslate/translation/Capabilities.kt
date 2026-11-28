@@ -147,6 +147,29 @@ interface BatchTranslator {
 }
 
 /**
+ * Backends that can translate one text IN VIEW OF the screen text it was
+ * cut from ([SentenceScreenText]): the online LLMs, whose prompt has a
+ * place for it (`{context}`,
+ * [com.playtranslate.translation.llm.LlmPromptTemplates.onlineContext]).
+ * The registry's single-text pass smart-casts to this when the call has a
+ * screen text and makes the plain [TranslationBackend.translate] call
+ * otherwise, so a backend without it translates the sentence alone, as
+ * every backend did before.
+ *
+ * Not for the on-device LLMs: the text would land in the user turn, which
+ * they prefill on every call
+ * ([com.playtranslate.translation.llm.LlmPromptTemplates.TOKEN_CONTEXT]).
+ *
+ * **Contract.** As [TranslationBackend.translate]: the translation of
+ * [text] ALONE comes back ([screenText] holds [text] and is never
+ * translated itself), any failure throws, and a [CancellationException]
+ * is re-thrown unwrapped.
+ */
+interface ScreenTextTranslator {
+    suspend fun translate(text: String, source: String, target: String, screenText: String): String
+}
+
+/**
  * Thrown by [BatchTranslator] implementations when the remote response
  * could not be parsed in the expected shape, when the returned list
  * length does not match the request, or when a structural input

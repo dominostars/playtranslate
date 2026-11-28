@@ -53,6 +53,12 @@ data class GroupTranslation(
  * The cache is thread-safe, so a surface calls from any dispatcher (the
  * service from its Main scope, the tools from Default); a reader's state is
  * collected on the caller's dispatcher, so [onProgress] callbacks run there.
+ *
+ * A text translated by itself ([translateOnce], a picked service's one text
+ * in [translateWith]) is translated in view of the screen text its caller
+ * hands in beside it ([SentenceScreenText]), where it has one. This class
+ * keeps none: what a sentence was cut from is its caller's to carry. Groups
+ * never take one: they are sent together.
  */
 class GroupTranslator(
     private val context: Context,
@@ -539,9 +545,12 @@ class GroupTranslator(
             .map { it.copy(text = target.localize(it.text)) }
     }
 
-    /** On-demand translation for a single text string (used by edit overlay, drag-sentence, etc.). */
-    suspend fun translateOnce(text: String): GroupTranslation =
-        translateOnce(text, snapshotTranslationTarget())
+    /** On-demand translation for a single text string (used by edit overlay,
+     *  drag-sentence, etc.). [screenText] is the screen text [text] was cut
+     *  from ([SentenceScreenText]), which its caller carried here beside it;
+     *  null for a text that was not cut from a screen, or was all of it. */
+    suspend fun translateOnce(text: String, screenText: String? = null): GroupTranslation =
+        translateOnce(text, snapshotTranslationTarget(), screenText)
 
     /** [translateOnce] under an EXPLICIT pair — the caller's snapshot, not
      *  the prefs at call time — so a deliberate sentence translated after a
@@ -552,11 +561,16 @@ class GroupTranslator(
         text: String,
         sourceLangId: SourceLangId,
         targetLang: String,
+        screenText: String? = null,
     ): GroupTranslation =
-        translateOnce(text, snapshotTranslationTarget(sourceLangId).copy(target = targetLang))
+        translateOnce(text, snapshotTranslationTarget(sourceLangId).copy(target = targetLang), screenText)
 
-    private suspend fun translateOnce(text: String, target: TranslationTarget): GroupTranslation {
-        val outcome = translate(text, target)
+    private suspend fun translateOnce(
+        text: String,
+        target: TranslationTarget,
+        screenText: String?,
+    ): GroupTranslation {
+        val outcome = translate(text, target, screenText)
         onDegraded(outcome.kind)
         return GroupTranslation(target.localize(outcome.text), outcome.note, outcome.backendDisplayName)
     }
@@ -582,11 +596,19 @@ class GroupTranslator(
      * which moves who the waterfall would ask first, so the cache's routing
      * identity is reconciled when it ends, as after any change the user
      * makes to the services ([reconcileBackendPreference]).
+     *
+     * [screenText] is the screen text the result's one text was cut from
+     * ([com.playtranslate.model.TranslationResult.screenText]); the picked
+     * service then gets what the configured ones got. Only a result of one
+     * text has one, and only one text is translated within it
+     * ([TranslationBackendRegistry.translateWith]): a capture's groups are
+     * sent together.
      */
     suspend fun translateWith(
         id: BackendId,
         texts: List<String>,
         langContext: TranslationLangContext,
+        screenText: String? = null,
     ): List<GroupTranslation> {
         val target = TranslationTarget(
             source = SourceLanguageProfiles[langContext.sourceLangId].translationCode,
@@ -596,7 +618,9 @@ class GroupTranslator(
             sourceId = langContext.sourceLangId,
         )
         try {
-            return TranslationBackendRegistry.translateWith(id, texts, target.source, target.target).map {
+            return TranslationBackendRegistry.translateWith(
+                id, texts, target.source, target.target, screenText?.also(::logScreenText),
+            ).map {
                 GroupTranslation(target.localize(it.text), note = null, backendDisplayName = it.backend.displayName)
             }
         } finally {
@@ -660,7 +684,11 @@ class GroupTranslator(
      * [translateGroupsSeparately] — online backends can then reclaim the
      * cache slot on recovery.
      */
-    private suspend fun translate(text: String, target: TranslationTarget): TranslateOutcome {
+    private suspend fun translate(
+        text: String,
+        target: TranslationTarget,
+        screenText: String? = null,
+    ): TranslateOutcome {
         // OCR-only bypass: when source and target language are the same, skip
         // translation entirely. This is the universal choke point — every
         // single-text translation path (translateOnce callers: edit overlay,
@@ -672,8 +700,18 @@ class GroupTranslator(
         }
 
         reconcileCache(target)
-        val result = TranslationBackendRegistry.translate(text, target.source, target.target)
+        // One text by itself: in view of the screen its caller says it was
+        // cut from. After the bypass above, which sends nothing.
+        val result = TranslationBackendRegistry.translate(
+            text, target.source, target.target, screenText?.also(::logScreenText),
+        )
         return result.toOutcome(target.source, target.target)
+    }
+
+    /** The one sign on a device that a call was handed a screen text: its
+     *  length, never the text. */
+    private fun logScreenText(screenText: String) {
+        Log.d(TAG, "one text with ${screenText.length} chars of screen text")
     }
 
     /**

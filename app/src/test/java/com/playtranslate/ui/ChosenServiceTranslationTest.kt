@@ -140,4 +140,40 @@ class ChosenServiceTranslationTest {
         assertEquals("Picked", outcome.serviceName)
         assertNull(outcome.failure)
     }
+
+    // ── A sentence result's screen text ─────────────────────────────────
+
+    /** A sentence a lens cut from a screen, as its page holds it. */
+    private fun sentence(screenText: String?) = TranslationResult(
+        originalText = "彼は来た。",
+        segments = listOf(TextSegment("彼は来た。")),
+        translatedText = "old",
+        timestamp = "",
+        backendDisplayName = "Lingva",
+        langContext = TranslationLangContext(SourceLangId.JA, "en", ChineseScriptVariant.SIMPLIFIED),
+        screenText = screenText,
+    )
+
+    @Test fun `a sentence result's one text is run within the result's screen text`() {
+        val backend = com.playtranslate.translation.FakeScreenTextBackend(id = "picked", priority = 10, displayName = "Picked")
+
+        val outcome = run(backend, sentence("昨日のこと。彼は来た。")) as Outcome.Translated
+
+        assertEquals(listOf("彼は来た。" to "昨日のこと。彼は来た。"), backend.inView.toList())
+        assertEquals(emptyList<String>(), backend.alone.toList())
+        assertEquals(1, outcome.perUnit.size)
+    }
+
+    @Test fun `a result with no screen text is run alone, a capture of the same one text included`() {
+        val backend = com.playtranslate.translation.FakeScreenTextBackend(id = "picked", priority = 10, displayName = "Picked")
+        // The same words were run within a screen a moment ago.
+        run(backend, sentence("昨日のこと。彼は来た。"))
+        backend.inView.clear()
+
+        run(backend, sentence(null))
+        run(backend, capture("彼は来た。"))
+
+        assertEquals(emptyList<Pair<String, String>>(), backend.inView.toList())
+        assertEquals(listOf("彼は来た。", "彼は来た。"), backend.alone.toList())
+    }
 }

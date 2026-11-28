@@ -109,7 +109,7 @@ class WorkspaceSentencePage(
         val cached = args.sentenceContext.translation
             ?.takeIf { it.isNotBlank() }
             ?.let { SentenceTranslationFlow.Cached(it, args.cachedTranslationSource) }
-        flow?.show(args.sentence, args.screenshotPath, cached)
+        flow?.show(args.sentence, args.screenshotPath, args.sentenceContext.screenText, cached)
     }
 
     /** The nested word page's Anki card reads THIS page's live sentence
@@ -185,7 +185,12 @@ class WorkspaceSentencePage(
             val unit = resolved.word
             val secondaries = resolved.secondaries()
             fun context(u: SourceWordLookup.Resolved) = LensActionContext(
-                u.word, u.reading, u.surface, u.entry, args.sentence, args.screenshotPath,
+                u.word, u.reading, u.surface, u.entry,
+                sentence = args.sentence,
+                // The opener's snapshot is of that sentence
+                // ([LensDetailArgs.sentenceContext]): its screen text.
+                sentenceScreenText = args.sentenceContext.screenText,
+                screenshotPath = args.screenshotPath,
                 audioAnchorMs = args.audioAnchorMs,
                 entries = u.entries,
                 lookupForm = u.lookupForm,
@@ -275,6 +280,7 @@ class WorkspaceSentencePage(
         val settled = content?.settledLookups()
         return SentenceAnkiArgs(
             original = result.originalText,
+            screenText = result.screenText,
             translation = result.translatedText,
             screenshotPath = result.screenshotPath,
             sourceLangId = Prefs(ctx).sourceLangId,

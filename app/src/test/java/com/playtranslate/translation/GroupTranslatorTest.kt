@@ -368,4 +368,93 @@ class GroupTranslatorTest {
         assertEquals(true, thrown is ChosenServiceFailedException)
         assertEquals(cause, thrown?.cause)
     }
+
+    // ── A sentence's screen text ────────────────────────────────────────
+    //
+    // The translator keeps none: a text is translated within the screen
+    // text its caller hands in beside it, and alone without one.
+
+    private val screen = "昨日のこと。彼は来た。"
+
+    @Test fun `translateOnce translates a text within the screen text its caller hands in`() = runBlocking {
+        val llm = FakeScreenTextBackend(id = "llm", priority = 10, response = "in view")
+        TranslationBackendRegistry.init(listOf(llm))
+        val translator = GroupTranslator(ctx, TranslationCache.shared)
+
+        assertEquals("in view", translator.translateOnce("彼は来た。", screen).text)
+
+        assertEquals(listOf("彼は来た。" to screen), llm.inView.toList())
+        assertEquals(emptyList<String>(), llm.alone.toList())
+    }
+
+    @Test fun `the same text from a caller with no screen text is translated alone`() = runBlocking {
+        // A selection from another app, a History row, an edit: the words
+        // of a sentence that was translated within its screen a moment
+        // ago, on this translator and on another over the same cache.
+        // Nothing of that screen reaches the service again.
+        val llm = FakeScreenTextBackend(id = "llm", priority = 10)
+        TranslationBackendRegistry.init(listOf(llm))
+        val translator = GroupTranslator(ctx, TranslationCache.shared)
+        translator.translateOnce("彼は来た。", screen)
+
+        translator.translateOnce("彼は来た。")
+        GroupTranslator(ctx, TranslationCache.shared).translateOnce("彼は来た。")
+        translator.translateOnce("彼は来た。", SourceLangId.JA, "en")
+
+        assertEquals("only the first call carried it", listOf("彼は来た。" to screen), llm.inView.toList())
+        assertEquals(listOf("彼は来た。", "彼は来た。", "彼は来た。"), llm.alone.toList())
+    }
+
+    @Test fun `translateOnce under an explicit pair takes the screen text too`() = runBlocking {
+        val llm = FakeScreenTextBackend(id = "llm", priority = 10)
+        TranslationBackendRegistry.init(listOf(llm))
+        val translator = GroupTranslator(ctx, TranslationCache.shared)
+
+        translator.translateOnce("彼は来た。", SourceLangId.JA, "en", screen)
+
+        assertEquals(listOf("彼は来た。" to screen), llm.inView.toList())
+    }
+
+    @Test fun `a same-language text sends nothing, screen text or not`() = runBlocking {
+        val llm = FakeScreenTextBackend(id = "llm", priority = 10)
+        TranslationBackendRegistry.init(listOf(llm))
+        val translator = GroupTranslator(ctx, TranslationCache.shared)
+
+        val out = translator.translateOnce("彼は来た。", SourceLangId.JA, "ja", screen)
+
+        assertEquals("彼は来た。", out.text)
+        assertEquals(emptyList<Pair<String, String>>(), llm.inView.toList())
+        assertEquals(emptyList<String>(), llm.alone.toList())
+    }
+
+    @Test fun `a capture's groups carry no screen text, one group or several`() = runBlocking {
+        val llm = FakeScreenTextBackend(id = "llm", priority = 10)
+        TranslationBackendRegistry.init(listOf(llm))
+        val translator = GroupTranslator(ctx, TranslationCache.shared)
+        // The same text was translated within its screen a moment ago.
+        translator.translateOnce("彼は来た。", screen)
+        llm.inView.clear()
+
+        translator.translateGroupsSeparately(listOf("彼は来た。"))
+        TranslationCache.shared.resetForTest()
+        translator.translateGroupsSeparately(listOf("彼は来た。", "別の文。"))
+
+        assertEquals(emptyList<Pair<String, String>>(), llm.inView.toList())
+        assertEquals(setOf("彼は来た。", "別の文。"), llm.alone.toSet())
+    }
+
+    @Test fun `a picked service's one text is translated within the screen text handed in, and alone without`() = runBlocking {
+        val llm = FakeScreenTextBackend(id = "llm", priority = 10)
+        TranslationBackendRegistry.init(listOf(llm))
+        val translator = GroupTranslator(ctx, TranslationCache.shared)
+
+        translator.translateWith("llm", listOf("彼は来た。"), jaToEn, screen)
+        assertEquals(listOf("彼は来た。" to screen), llm.inView.toList())
+
+        // The same one text as a result with no screen text of its own (a
+        // capture of one group): alone.
+        translator.translateWith("llm", listOf("彼は来た。"), jaToEn)
+        assertEquals(1, llm.inView.size)
+        assertEquals(listOf("彼は来た。"), llm.alone.toList())
+    }
 }

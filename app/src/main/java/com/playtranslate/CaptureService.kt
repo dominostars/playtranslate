@@ -4009,15 +4009,18 @@ class CaptureService : Service() {
     }
 
     /** On-demand translation for a single text string (used by edit overlay,
-     *  drag-sentence, etc.): [GroupTranslator.translateOnce]. */
-    internal suspend fun translateOnce(text: String): GroupTranslation = translator.translateOnce(text)
+     *  drag-sentence, etc.), in view of [screenText] where its caller carried
+     *  one beside it: [GroupTranslator.translateOnce]. */
+    internal suspend fun translateOnce(text: String, screenText: String? = null): GroupTranslation =
+        translator.translateOnce(text, screenText)
 
     /** [translateOnce] under an EXPLICIT pair ([GroupTranslator.translateOnce]). */
     internal suspend fun translateOnce(
         text: String,
         sourceLangId: SourceLangId,
         targetLang: String,
-    ): GroupTranslation = translator.translateOnce(text, sourceLangId, targetLang)
+        screenText: String? = null,
+    ): GroupTranslation = translator.translateOnce(text, sourceLangId, targetLang, screenText)
 
     /**
      * Run the machine translation a deferred capture skipped ([PendingTranslation])

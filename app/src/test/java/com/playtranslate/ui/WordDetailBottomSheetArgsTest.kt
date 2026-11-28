@@ -226,4 +226,41 @@ class WordDetailBottomSheetArgsTest {
         val args = roundTrip(WordDetailBottomSheet.newInstance(word = "明日", reading = "あす"))
         assertEquals("明日" to "あす", args.lookupForm to args.lookupReading)
     }
+
+    // ── The screen text a sheet's sentence was cut from ─────────────────
+
+    @Test
+    fun `a sheet's sentence keeps the screen text it was cut from, and so does a sheet nested in it`() {
+        val screen = "名前\n昨日のこと。一番うまく弾けた！"
+        val parent = roundTrip(
+            WordDetailBottomSheet.newInstance(
+                word = "弾ける", sentenceOriginal = "一番うまく弾けた！", sentenceScreenText = screen,
+            ),
+        )
+        assertEquals(screen, parent.sentenceScreenText)
+        val nested = roundTrip(
+            WordDetailBottomSheet.nestedInstance(parent, "弾く", "ひく", "弾けた", "弾く", "ひく"),
+        )
+        assertEquals("一番うまく弾けた！", nested.sentenceOriginal)
+        assertEquals(screen, nested.sentenceScreenText)
+
+        // It is one of a sentence's fields: with no sentence there is none.
+        assertEquals(null, roundTrip(WordDetailBottomSheet.newInstance(word = "弾ける", sentenceScreenText = screen)).sentenceScreenText)
+        assertEquals(null, roundTrip(WordDetailBottomSheet.newInstance(word = "弾ける", sentenceOriginal = "一番うまく弾けた！")).sentenceScreenText)
+    }
+
+    @Test
+    fun `the detail screen's launch sentence holds the screen text its opener wrote beside it`() {
+        val launch = android.content.Intent().apply {
+            putExtra(TranslationResultActivity.EXTRA_SENTENCE_TEXT, "彼は来た。")
+            putExtra(TranslationResultActivity.EXTRA_SENTENCE_SCREEN_TEXT, "昨日のこと。彼は来た。")
+        }
+        val context = TranslationResultActivity.launchSentenceContext(launch, null, null)
+        assertEquals("彼は来た。", context.original)
+        assertEquals("昨日のこと。彼は来た。", context.screenText)
+
+        // A History row's launch writes none.
+        launch.removeExtra(TranslationResultActivity.EXTRA_SENTENCE_SCREEN_TEXT)
+        assertEquals(null, TranslationResultActivity.launchSentenceContext(launch, null, null).screenText)
+    }
 }

@@ -37,7 +37,7 @@ class ContextGateTest {
     }
 
     private fun loadContext() {
-        LlmPromptTemplates.contextProvider = { _, _ -> ctx }
+        LlmPromptTemplates.contextProvider = { _, _, _ -> ctx }
     }
 
     private fun assertNoContext(where: String, prompt: String) {
@@ -104,6 +104,22 @@ class ContextGateTest {
         loadContext()
         assertEquals("<|im_start|>user\nTranslate こんにちは.<|im_end|>\n<|im_start|>assistant\n",
             QwenChatTemplate.userBlock("こんにちは", "ja", "en"))
+    }
+
+    @Test
+    fun `a screen text in hand is not carried on-device either`() {
+        // The on-device builders take no screen text at all (userBlock has no
+        // such parameter); this pins the one function below them, which does.
+        loadContext()
+        val out = LlmPromptTemplates.translationUserMessage(
+            "こんにちは", "ja", "en", includeContext = false, screenText = "画面の文章。こんにちは",
+        )
+        assertNoContext("translationUserMessage(includeContext = false)", out)
+        assertFalse("on-device carried the screen text", out.contains("画面の文章"))
+        assertEquals(
+            LlmPromptTemplates.translationUserMessage("こんにちは", "ja", "en", includeContext = false),
+            out,
+        )
     }
 
     // ── Online: the gate is a gate, not an off-switch ────────────────────
