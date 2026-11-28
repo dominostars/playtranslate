@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import androidx.core.view.isVisible
 import com.google.android.material.appbar.MaterialToolbar
 import com.playtranslate.Prefs
 import com.playtranslate.R
@@ -18,7 +17,8 @@ import com.playtranslate.ask.AskPresetEdit
  * [AskPresetEditorView]'s; this is the toolbar over it: the title, the back
  * arrow, which leaves without saving, and for a question that exists the
  * Delete at the toolbar's end, which asks first in an alert over this
- * page.
+ * page. The small Save that takes Delete's place while the keyboard is up
+ * is in the toolbar too; the editor shows one of the two.
  *
  * What is edited travels in the intent as plain strings ([intent]), so an
  * activity rebuilt under the editor (a rotation) still knows.
@@ -33,14 +33,13 @@ class AskPresetEditorActivity : SettingsSubPageActivity() {
             createRequest = intent.getStringExtra(EXTRA_CREATE_REQUEST),
         )
         findViewById<MaterialToolbar>(R.id.toolbar).title = getString(request.editorTitleRes())
+        val delete = findViewById<View>(R.id.btnAskPresetDelete)
         val editor = AskPresetEditorView(
             findViewById(R.id.askPresetEditor), this, Prefs(this), request,
+            barSave = findViewById(R.id.btnNavSave), barDelete = delete,
         ) { finish() }
-        findViewById<View>(R.id.btnAskPresetDelete).apply {
-            isVisible = editor.canDelete
-            setOnClickListener {
-                editor.confirmDelete(OverlayAlert.Builder(this@AskPresetEditorActivity)) { it.show() }
-            }
+        delete.setOnClickListener {
+            editor.confirmDelete(OverlayAlert.Builder(this)) { it.show() }
         }
     }
 

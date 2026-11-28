@@ -79,8 +79,12 @@ class AskPresetEditorViewTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
+    /** The shell's two bar controls are bare views here: what the editor
+     *  does with them is not what this pins. */
     private fun editor(request: AskPresetEdit) =
-        AskPresetEditorView(body, activity, prefs, request) { done++ }
+        AskPresetEditorView(
+            body, activity, prefs, request, barSave = View(activity), barDelete = View(activity),
+        ) { done++ }
 
     private val save: View get() = body.findViewById(R.id.btnAskPresetSave)
 

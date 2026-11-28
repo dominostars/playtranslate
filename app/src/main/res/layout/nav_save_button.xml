@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Save at the end of a navigation bar, where a page's Save goes while its
+     keyboard is up (SaveBarSwap): a small one, the bottom strip's own
+     filled accent button cut down to the bar. One look for every bar that
+     shows it: the prompt editor's toolbar, the saved-question editor's
+     toolbar, and that editor's header in the floating workspace over a
+     game, whose plain LayoutInflater drops app: attributes on framework
+     tags. So the class is named in full, which any inflater builds and
+     which reads its own attributes.
+
+     48dp tall with 8dp held clear above and below: the rectangle drawn is
+     32dp, and a touch reaches the whole 48dp. Its label is bold, in the
+     plain family so that bold is the ordinary one: the button's own
+     medium face made bold comes out heavier. Gone until a keyboard comes;
+     whoever shows it places it in its bar. -->
+<com.google.android.material.button.MaterialButton
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/btnNavSave"
+    android:layout_width="wrap_content"
+    android:layout_height="48dp"
+    android:insetTop="8dp"
+    android:insetBottom="8dp"
+    android:minWidth="0dp"
+    android:minHeight="0dp"
+    android:paddingHorizontal="16dp"
+    android:text="@string/btn_save"
+    android:textAllCaps="false"
+    android:textSize="13sp"
+    android:fontFamily="sans-serif"
+    android:textStyle="bold"
+    android:visibility="gone"
+    app:cornerRadius="10dp" />

@@ -2265,6 +2265,13 @@
          text field with the built-in default template (nothing is saved
          until Save). -->
     <string name="llm_prompt_reset">Reset</string>
+    <!-- Title of the confirm dialog shown when Reset (llm_prompt_reset) is
+         pressed on the prompt editor while the text field holds edits that
+         have not been saved. -->
+    <string name="llm_prompt_reset_confirm_title">Reset this prompt?</string>
+    <!-- Body of the same dialog. Its confirm button is llm_prompt_reset;
+         Cancel returns to the editor with the edits kept. -->
+    <string name="llm_prompt_reset_confirm_message">Your edits will be replaced with the built-in prompt.</string>
     <!-- Group header above the keyword legend under the prompt editor's
          text field (rendered uppercase by the header style). -->
     <string name="llm_prompt_keywords_header">Keywords</string>

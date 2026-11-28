@@ -2,8 +2,9 @@
 <!-- The saved-question editor as a settings page (AskPresetEditorActivity):
      the toolbar, then the page body both of the editor's shells share
      (ask_preset_editor.xml). The toolbar's title is set in code (a new
-     question or an existing one), and its Delete is shown in code, for an
-     existing one only. -->
+     question or an existing one), and its end control is shown in code:
+     Delete, for an existing question only, or Save while the keyboard is
+     up. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -34,6 +35,16 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/ask_question_editor_delete"
             android:visibility="gone" />
+
+        <!-- Save while the keyboard is up, when the strip at the bottom is
+             gone: in Delete's place, its edge on the field card's. The
+             editor shows one of the two (AskPresetEditorView). -->
+        <include
+            layout="@layout/nav_save_button"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_gravity="end"
+            android:layout_marginEnd="@dimen/pt_section_h_padding" />
 
     </com.google.android.material.appbar.MaterialToolbar>
 

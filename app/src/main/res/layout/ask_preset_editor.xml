@@ -9,7 +9,8 @@
      the card, the scroll and the Save button are classes named in full,
      which any inflater builds and which read their own attributes. Leaving without
      saving is the bar above's back button, and Delete is in that bar too:
-     each shell puts them there. -->
+     each shell puts them there, with the small Save that stands in for
+     this page's strip while the keyboard is up (nav_save_button.xml). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/askPresetEditor"
@@ -97,30 +98,39 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="?attr/ptDivider" />
-
     <!-- Save bar: the prompt editor's own (activity_llm_prompt_editor.xml),
          the same button with the same attributes in the same strip, so the
          two pages' Save are one size. Change the strip's height or its
-         margins in both files. -->
-    <FrameLayout
+         margins in both files. The hairline and the strip are one group
+         because they go together while the keyboard is up, when Save is
+         in the bar above (SaveBarSwap). -->
+    <LinearLayout
+        android:id="@+id/askPresetSaveBar"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginVertical="4dp">
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnAskPresetSave"
+        <View
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:text="@string/btn_save"
-            android:textAllCaps="false"
-            android:textSize="15sp"
-            app:cornerRadius="12dp" />
+            android:layout_height="1dp"
+            android:background="?attr/ptDivider" />
 
-    </FrameLayout>
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginVertical="4dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAskPresetSave"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:text="@string/btn_save"
+                android:textAllCaps="false"
+                android:textSize="15sp"
+                app:cornerRadius="12dp" />
+
+        </FrameLayout>
+    </LinearLayout>
 
 </LinearLayout>

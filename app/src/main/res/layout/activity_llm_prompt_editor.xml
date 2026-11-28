@@ -16,7 +16,19 @@
         android:background="?attr/ptSurface"
         app:navigationIcon="@drawable/ic_arrow_back"
         app:navigationIconTint="?attr/ptText"
-        app:titleTextColor="?attr/ptText" />
+        app:titleTextColor="?attr/ptText">
+
+        <!-- Save while the keyboard is up, when the strip at the bottom is
+             gone (SaveBarSwap): at the toolbar's end, where Reset is
+             otherwise, its edge on the field card's. -->
+        <include
+            layout="@layout/nav_save_button"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_gravity="end"
+            android:layout_marginEnd="@dimen/pt_section_h_padding" />
+
+    </com.google.android.material.appbar.MaterialToolbar>
 
     <View
         android:layout_width="match_parent"
@@ -95,32 +107,42 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="?attr/ptDivider" />
-
     <!-- Save bar: activity_llm_backend_settings' shape, minus the progress
          overlay (validation here is local and synchronous), and slimmer: a
          shorter button with less space above and below it, since these
          pages are typed in with a keyboard up, mostly in landscape. The
          saved-question editor's bar (ask_preset_editor.xml) is this one:
-         change the strip's height or its margins in both files. -->
-    <FrameLayout
+         change the strip's height or its margins in both files. The
+         hairline and the strip are one group because they go together
+         while the keyboard is up, when Save is in the toolbar
+         (SaveBarSwap). -->
+    <LinearLayout
+        android:id="@+id/saveBar"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginVertical="4dp">
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnSave"
+        <View
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:text="@string/deepl_settings_save"
-            android:textAllCaps="false"
-            android:textSize="15sp"
-            app:cornerRadius="12dp" />
+            android:layout_height="1dp"
+            android:background="?attr/ptDivider" />
 
-    </FrameLayout>
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginVertical="4dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSave"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:text="@string/deepl_settings_save"
+                android:textAllCaps="false"
+                android:textSize="15sp"
+                app:cornerRadius="12dp" />
+
+        </FrameLayout>
+    </LinearLayout>
 
 </LinearLayout>

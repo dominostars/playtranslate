@@ -132,6 +132,13 @@ class OverlayWorkspace(
      *  ([WorkspaceHost.setHeaderEndView]), swapped by [updateHeader] like
      *  [currentHeaderView]; it sits beside the title, which stays. */
     private var currentHeaderEndView: View? = null
+
+    /** The end control changed width (the saved-question editor swaps a
+     *  trash can for a Save): the title makes room again. */
+    private val headerEndWidthWatch =
+        View.OnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) syncTitleClearance()
+        }
     val modalLayer = FrameLayout(ctx)
     private val focusRing = FocusRingView(ctx)
 
@@ -220,9 +227,11 @@ class OverlayWorkspace(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER,
             ).apply {
-                // Keep a long title clear of the chevron well on either side.
-                leftMargin = dp(56f)
-                rightMargin = dp(56f)
+                // Keep a long title clear of the chevron well on either
+                // side; [syncTitleClearance] widens both for an end control
+                // wider than the well.
+                leftMargin = dp(TITLE_SIDE_DP)
+                rightMargin = dp(TITLE_SIDE_DP)
             },
         )
         card.addView(
@@ -418,21 +427,27 @@ class OverlayWorkspace(
             }
             currentHeaderView = custom
         }
-        // The end slot the same way: the back button's twin on the other
-        // side (absolute RIGHT, as the back button is absolute LEFT), in
-        // the well the title's margins already keep clear.
+        // The end slot the same way: opposite the back button (absolute
+        // RIGHT, as the back button is absolute LEFT), as tall as it and at
+        // the control's own width, which the title keeps clear of.
         val end = top.headerEndView
         if (currentHeaderEndView !== end) {
-            currentHeaderEndView?.let { headerFrame.removeView(it) }
+            currentHeaderEndView?.let {
+                it.removeOnLayoutChangeListener(headerEndWidthWatch)
+                headerFrame.removeView(it)
+            }
             end?.let {
                 (it.parent as? ViewGroup)?.removeView(it)
                 headerFrame.addView(
                     it,
-                    FrameLayout.LayoutParams(dp(48f), dp(48f), Gravity.RIGHT or Gravity.CENTER_VERTICAL)
-                        .apply { rightMargin = dp(4f) },
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, dp(48f), Gravity.RIGHT or Gravity.CENTER_VERTICAL,
+                    ).apply { rightMargin = dp(HEADER_END_INSET_DP) },
                 )
+                it.addOnLayoutChangeListener(headerEndWidthWatch)
             }
             currentHeaderEndView = end
+            syncTitleClearance()
         }
         titleView.visibility = if (custom != null) View.GONE else View.VISIBLE
         titleView.text = top.page.title(ctx)
@@ -442,6 +457,23 @@ class OverlayWorkspace(
         leftIcon.setImageResource(if (atRoot) R.drawable.ic_close else R.drawable.ic_arrow_back)
         backBtn.contentDescription =
             ctx.getString(if (atRoot) R.string.cd_close else R.string.cd_back)
+    }
+
+    /** The title's room: clear of the back button's well on the left and
+     *  of the end control on the right, however wide that is now, and the
+     *  same on both sides, so the title stays centred and a long one ends
+     *  in an ellipsis before the control instead of running under it. */
+    private fun syncTitleClearance() {
+        val endWidth = currentHeaderEndView?.width ?: 0
+        val side = maxOf(
+            dp(TITLE_SIDE_DP),
+            if (endWidth > 0) endWidth + dp(HEADER_END_INSET_DP) + dp(TITLE_END_GAP_DP) else 0,
+        )
+        val lp = titleView.layoutParams as FrameLayout.LayoutParams
+        if (lp.leftMargin == side && lp.rightMargin == side) return
+        lp.leftMargin = side
+        lp.rightMargin = side
+        titleView.layoutParams = lp
     }
 
     /** Modal → page.onBack → pop (dismiss at depth 1) — the workspace mirror
@@ -912,6 +944,18 @@ class OverlayWorkspace(
         const val CARD_RADIUS_MULT = 1.5f
         const val CARD_ELEVATION_DP = 12f
         const val HEADER_H_DP = 44f
+
+        /** The title's margin on each side, at the least: the back
+         *  button's well. */
+        const val TITLE_SIDE_DP = 56f
+
+        /** A page's end control sits this far in from the card's edge, as
+         *  the back button does on its side. */
+        const val HEADER_END_INSET_DP = 4f
+
+        /** Between the title and an end control wider than the well. */
+        const val TITLE_END_GAP_DP = 8f
+
         const val SCRIM_ALPHA = 0x80
         /** Live pages kept on the back stack (see [push]'s retirement rule). */
         const val MAX_STACK_DEPTH = 6

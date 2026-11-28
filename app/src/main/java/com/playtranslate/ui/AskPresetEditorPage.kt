@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import com.playtranslate.Prefs
 import com.playtranslate.R
@@ -24,7 +25,8 @@ import com.playtranslate.themeColor
  * ([AskPresetEditorActivity]); this is the workspace's side of it: the
  * header's title, Delete at the header's end for a question that exists
  * ([WorkspaceHost.setHeaderEndView]), which asks first in an alert of the
- * workspace's, the keyboard for its two fields
+ * workspace's, the small Save that takes Delete's place while the keyboard
+ * is up ([endBox]), the keyboard for its two fields
  * ([ImeFocusWatcher]), the controller's targets, and Back, which leaves a
  * field before it leaves the page.
  *
@@ -43,23 +45,23 @@ class AskPresetEditorPage(private val request: AskPresetEdit) : WorkspacePage {
     override fun onCreateView(ctx: Context, parent: ViewGroup, host: WorkspaceHost): View {
         val view = LayoutInflater.from(ctx).inflate(R.layout.ask_preset_editor, parent, false)
         pageView = view
-        val e = AskPresetEditorView(view, ctx, Prefs(ctx), request) {
+        val delete = deleteButton(ctx) {
+            // Out of a field first, so the alert is not asked over a
+            // keyboard; then in the workspace's own modal layer, as its
+            // pages' alerts are.
+            leaveField()
+            editor?.confirmDelete(host.alert()) { it.showInParent(host.modalLayer) }
+        }
+        val end = endBox(ctx, delete)
+        editor = AskPresetEditorView(
+            view, ctx, Prefs(ctx), request,
+            barSave = end.findViewById(R.id.btnNavSave), barDelete = delete,
+        ) {
             // Out of a field first: its keyboard goes with its focus.
             leaveField()
             host.pop()
         }
-        editor = e
-        if (e.canDelete) {
-            host.setHeaderEndView(
-                deleteButton(ctx) {
-                    // Out of a field first, so the alert is not asked over
-                    // a keyboard; then in the workspace's own modal layer,
-                    // as its pages' alerts are.
-                    leaveField()
-                    e.confirmDelete(host.alert()) { it.showInParent(host.modalLayer) }
-                },
-            )
-        }
+        host.setHeaderEndView(end)
         imeWatcher = ImeFocusWatcher(view, host).also { it.attach() }
         return view
     }
@@ -82,6 +84,35 @@ class AskPresetEditorPage(private val request: AskPresetEdit) : WorkspacePage {
         val focused = pageView?.findFocus() as? EditText ?: return false
         focused.clearFocus()
         return true
+    }
+
+    /**
+     * What this page keeps at the header's end: [delete], and the small
+     * Save of every bar (nav_save_button.xml). The editor shows one of the
+     * two, or neither, and the workspace lays the box out at whatever
+     * width that is.
+     *
+     * One box, handed to the header ONCE, and the two swapped inside it:
+     * never a second [WorkspaceHost.setHeaderEndView] per swap. The
+     * keyboard closes as this page pops itself on Save, and the header
+     * gives a late call to the page on top, which by then is the one
+     * underneath.
+     */
+    private fun endBox(ctx: Context, delete: View): View {
+        val density = ctx.resources.displayMetrics.density
+        val square = (HEADER_BUTTON_DP * density).toInt()
+        return LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(delete, LinearLayout.LayoutParams(square, square))
+            val save = LayoutInflater.from(ctx).inflate(R.layout.nav_save_button, this, false)
+            // The header sets its end control 4dp in, for a button whose
+            // glyph has room around it. Save is filled to its edge: this
+            // puts that edge on the field card's below.
+            (save.layoutParams as LinearLayout.LayoutParams).rightMargin =
+                ctx.resources.getDimensionPixelSize(R.dimen.pt_section_h_padding) -
+                    (HEADER_END_INSET_DP * density).toInt()
+            addView(save)
+        }
     }
 
     /** The header's Delete: a trash can in the danger colour, the size and
@@ -116,5 +147,12 @@ class AskPresetEditorPage(private val request: AskPresetEdit) : WorkspacePage {
     private companion object {
         /** Around the 24dp glyph in the header's 48dp button. */
         const val ICON_INSET_DP = 12f
+
+        /** A header button's square, the workspace's own back button's. */
+        const val HEADER_BUTTON_DP = 48f
+
+        /** How far in from the card's edge the workspace sets a header's
+         *  end control ([WorkspaceHost.setHeaderEndView]). */
+        const val HEADER_END_INSET_DP = 4f
     }
 }

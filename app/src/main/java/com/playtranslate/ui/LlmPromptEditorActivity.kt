@@ -9,6 +9,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.addCallback
+import androidx.core.view.isVisible
 import com.google.android.material.appbar.MaterialToolbar
 import com.playtranslate.Prefs
 import com.playtranslate.R
@@ -29,6 +30,12 @@ import com.playtranslate.translation.llm.PromptValidation
  * fatal issues block the save, advisory issues offer a warning-colored
  * "Save anyway". Leaving with unsaved edits asks before discarding;
  * nothing is ever persisted on back.
+ *
+ * Save is a strip across the bottom, and while the keyboard is up a small
+ * one at the toolbar's end, where Reset is otherwise ([SaveBarSwap]). The
+ * two take turns in one place, and Reset throws typed text away for good,
+ * so Reset asks first when there are edits that are not saved
+ * ([onReset]).
  */
 class LlmPromptEditorActivity : SettingsSubPageActivity() {
 
@@ -53,7 +60,7 @@ class LlmPromptEditorActivity : SettingsSubPageActivity() {
         toolbar.inflateMenu(R.menu.menu_llm_prompt_editor)
         toolbar.setOnMenuItemClickListener { item ->
             if (item.itemId != R.id.action_reset) return@setOnMenuItemClickListener false
-            etPrompt.setText(kind.default)
+            onReset()
             true
         }
 
@@ -63,6 +70,13 @@ class LlmPromptEditorActivity : SettingsSubPageActivity() {
         populateLegend(findViewById(R.id.legendContainer))
 
         findViewById<View>(R.id.btnSave).setOnClickListener { onSave() }
+        val navSave = findViewById<View>(R.id.btnNavSave)
+        navSave.setOnClickListener { onSave() }
+        val reset = toolbar.menu.findItem(R.id.action_reset)
+        SaveBarSwap(etPrompt, findViewById(R.id.saveBar)) { keyboardUp ->
+            navSave.isVisible = keyboardUp
+            reset.isVisible = !keyboardUp
+        }
     }
 
     private fun titleRes(kind: PromptKind): Int = when (kind) {
@@ -115,6 +129,27 @@ class LlmPromptEditorActivity : SettingsSubPageActivity() {
                 themeColor(R.attr.ptDanger),
                 themeColor(R.attr.ptAccentOn),
             ) { finish() }
+            .addCancelButton(getString(R.string.btn_cancel))
+            .show()
+    }
+
+    /** Reset: the field gets the built-in prompt back; nothing is saved
+     *  until Save. Edits that are not saved are gone with it, so with
+     *  such edits it asks first. Without them it acts at once: what the
+     *  page opened with is still saved. */
+    private fun onReset() {
+        if (!hasUnsavedChanges() || etPrompt.text.toString() == kind.default) {
+            etPrompt.setText(kind.default)
+            return
+        }
+        OverlayAlert.Builder(this)
+            .setTitle(getString(R.string.llm_prompt_reset_confirm_title))
+            .setMessage(getString(R.string.llm_prompt_reset_confirm_message))
+            .addButton(
+                getString(R.string.llm_prompt_reset),
+                themeColor(R.attr.ptDanger),
+                themeColor(R.attr.ptAccentOn),
+            ) { etPrompt.setText(kind.default) }
             .addCancelButton(getString(R.string.btn_cancel))
             .show()
     }

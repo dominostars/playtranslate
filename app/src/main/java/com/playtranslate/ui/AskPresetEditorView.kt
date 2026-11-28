@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import androidx.annotation.StringRes
+import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.playtranslate.Prefs
 import com.playtranslate.R
@@ -31,6 +32,13 @@ internal fun AskPresetEdit.editorTitleRes(): Int =
  * that exists Delete ([canDelete], [confirmDelete]). Everything they do
  * is here, so the two cannot differ.
  *
+ * While the keyboard is up the Save bar goes, and Save is a small button
+ * at the end of the shell's bar, where Delete is otherwise ([SaveBarSwap]).
+ * The shell makes that button ([barSave], nav_save_button.xml) and its
+ * Delete ([barDelete]) and puts both at its bar's end; which of the two
+ * shows is decided here, and [barSave] is this page's Save in all it
+ * does. Delete's press stays the shell's, which shows the alert.
+ *
  * [request] says what is edited: an existing question, whose fields start
  * with its texts, or a new one. Save is offered while both fields hold
  * text, and keeps them trimmed. Delete asks first, in an alert the shell
@@ -52,6 +60,12 @@ internal class AskPresetEditorView(
     private val ctx: Context,
     private val prefs: Prefs,
     private val request: AskPresetEdit,
+    /** Save at the end of the shell's bar: shown while the keyboard is up,
+     *  for the Save bar that is gone then. */
+    private val barSave: View,
+    /** Delete at the end of the shell's bar: shown while the keyboard is
+     *  down, for a question that exists. */
+    private val barDelete: View,
     /** The page is done with: saved or deleted. */
     private val onDone: () -> Unit,
 ) {
@@ -93,7 +107,12 @@ internal class AskPresetEditorView(
         titleField.doAfterTextChanged { syncSave() }
         questionField.doAfterTextChanged { syncSave() }
         saveButton.setOnClickListener { save() }
+        barSave.setOnClickListener { save() }
         syncSave()
+        SaveBarSwap(root, root.findViewById(R.id.askPresetSaveBar)) { keyboardUp ->
+            barSave.isVisible = keyboardUp
+            barDelete.isVisible = !keyboardUp && canDelete
+        }
     }
 
     /**
@@ -147,8 +166,11 @@ internal class AskPresetEditorView(
     }
 
     /** Save is offered while there is a question to save: a title and its
-     *  wording. Otherwise disabled, in the button's own disabled look. */
+     *  wording. Otherwise disabled, in the button's own disabled look, in
+     *  both of its places. */
     private fun syncSave() {
-        saveButton.isEnabled = titleField.text.isNotBlank() && questionField.text.isNotBlank()
+        val offered = titleField.text.isNotBlank() && questionField.text.isNotBlank()
+        saveButton.isEnabled = offered
+        barSave.isEnabled = offered
     }
 }

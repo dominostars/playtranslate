@@ -116,9 +116,15 @@ interface WorkspaceHost {
     fun setHeaderView(view: View?)
 
     /** Put one control at the header's end, opposite the back button and
-     *  beside the title, which stays (the saved-question editor's Delete).
-     *  The workspace sizes and places it as it does its own back button, a
-     *  48dp square, so the view carries no LayoutParams of its own.
+     *  beside the title, which stays (the saved-question editor's Delete,
+     *  and its Save while the keyboard is up). The workspace places it as
+     *  it does its own back button and makes it as tall, 48dp, at the
+     *  view's own width, so the view carries no LayoutParams of its own:
+     *  a 48dp square to match the back button, or wider, and the title
+     *  keeps clear of it as its width changes. A page that shows different
+     *  controls here at different times hands over one view and swaps
+     *  inside it: a call made after [WorkspacePage.onCreateView] lands on
+     *  whichever page is on top then.
      *  Callable during [WorkspacePage.onCreateView] like [setHeaderView];
      *  per-page, restored on pop. Null clears it. A host with no header of
      *  its own to put it in shows none, the default. */
