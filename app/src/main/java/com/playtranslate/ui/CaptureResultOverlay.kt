@@ -3950,7 +3950,13 @@ class CaptureResultOverlay(
             }
             // Definitions while parked: the D-pad and A drive the words (the
             // boxes are all that is on screen); expanded, the nav owns them.
-            if (sliverMode && layer.onKey(ev)) return true
+            // A ring left on the strip's hint from another mode goes with the
+            // first key the words take: it says A opens the sheet, and A is
+            // the words' now.
+            if (sliverMode && layer.onKey(ev)) {
+                nav?.clearCursor()
+                return true
+            }
             if (nav == null && holdsKeysForDefinitions && ControllerKeys.isBack(ev.keyCode)) {
                 when (ev.action) {
                     KeyEvent.ACTION_DOWN -> if (ev.repeatCount == 0) backDownSeen = true

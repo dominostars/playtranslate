@@ -516,6 +516,42 @@ class CaptureDefinitionsRoutingTest {
         assertTrue(parked(o))
     }
 
+    @Test fun `parked in another mode the D-pad rings the strip and leaves it parked, and the ring goes once Definitions gives the words the controller`() {
+        val o = create(controller = true)
+        bind(o, top)
+        assertFalse(parked(o))
+        CaptureResultOverlay::class.java.getDeclaredMethod("collapseToSliver")
+            .apply { isAccessible = true }.invoke(o)
+        idleLong()
+        assertTrue("precondition: the Translations sheet parks", parked(o))
+        val nav: CaptureSheetControllerNav = o.field("nav")
+
+        for (code in listOf(
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+        )) {
+            key(o, code)
+            idleLong()
+            assertTrue("key $code leaves the sheet parked", parked(o))
+            assertEquals(
+                "key $code: the cursor is on the strip",
+                CaptureSheetControllerNav.Item.Sliver, nav.field<Any?>("cursor"),
+            )
+        }
+
+        // The pill's step into Definitions, still parked: the words box,
+        // and the next press is theirs.
+        o.selectOverlayMode(OverlayMode.DEFINITIONS)
+        settleWords(o)
+        assertTrue(parked(o))
+        key(o, KeyEvent.KEYCODE_DPAD_RIGHT)
+
+        assertEquals("the words took the press", 0, cursor(o))
+        assertNull("so the strip's ring, which says A opens the sheet, is gone", nav.field<Any?>("cursor"))
+        assertTrue(parked(o))
+        assertTrue(dismissals.isEmpty())
+    }
+
     @Test fun `expanded, the D-pad is not the words'`() {
         prefs.captureOverlayMode = OverlayMode.DEFINITIONS
         val o = create()

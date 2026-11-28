@@ -26,7 +26,9 @@ import org.robolectric.RobolectricTestRunner
  *    auto-repeats do neither, so a hold can't ring-then-expand by itself);
  *  - B while ringed dismisses on that ONE press (the ring is not a rung of
  *    the back ladder);
- *  - dpad while ringed expands outright, as it always did;
+ *  - the dpad, in every direction, rings the strip as a first A does and
+ *    never expands: not as the first press, not held, not on a ringed
+ *    strip; one A after it expands;
  *  - a press during the park animation, before the strip's hint has faded
  *    in, keeps the cursor and paints the ring once the host has a rect.
  * The host's side — dropping the cursor on every exit from the park — lives
@@ -181,15 +183,84 @@ class CaptureSheetControllerNavTest {
         assertEquals(0, host.expandCalls)
     }
 
+    private val dpad = listOf(
+        KeyEvent.KEYCODE_DPAD_UP,
+        KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_LEFT,
+        KeyEvent.KEYCODE_DPAD_RIGHT,
+    )
+
     @Test
-    fun dpadWhileRinged_expands() {
+    fun firstDpad_inAnyDirection_ringsTheStrip_withoutExpanding() {
+        for (code in dpad) {
+            val host = FakeHost()
+            val nav = CaptureSheetControllerNav(ctx, host)
+            press(nav, code)
+            assertEquals("key $code", 0, host.expandCalls)
+            assertEquals("key $code", host.strip, host.ring)
+            assertNull("the strip rings unclipped, like the pill", host.ringClip)
+        }
+    }
+
+    @Test
+    fun dpadWhileRinged_inAnyDirection_neitherExpandsNorDropsTheRing() {
+        for (first in listOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_UP)) {
+            val host = FakeHost()
+            val nav = CaptureSheetControllerNav(ctx, host)
+            press(nav, first)
+            for (code in dpad) {
+                press(nav, code)
+                assertEquals("key $code after $first", 0, host.expandCalls)
+                assertEquals("key $code after $first", host.strip, host.ring)
+            }
+        }
+    }
+
+    @Test
+    fun heldDpad_autoRepeats_ringOnce_neverExpand() {
         val host = FakeHost()
         val nav = CaptureSheetControllerNav(ctx, host)
-        host.onExpand = { nav.clearCursor() }
-        press(nav, KeyEvent.KEYCODE_BUTTON_A)
+        nav.handleKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP))
+        repeatDown(nav, KeyEvent.KEYCODE_DPAD_UP, 1)
+        repeatDown(nav, KeyEvent.KEYCODE_DPAD_UP, 2)
+        nav.handleKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP))
+        assertEquals(0, host.expandCalls)
+        assertEquals(host.strip, host.ring)
+    }
+
+    @Test
+    fun oneA_afterADpadRing_expands() {
+        for (code in dpad) {
+            val host = FakeHost()
+            val nav = CaptureSheetControllerNav(ctx, host)
+            host.onExpand = { nav.clearCursor() }
+            press(nav, code)
+            press(nav, KeyEvent.KEYCODE_BUTTON_A)
+            assertEquals("key $code", 1, host.expandCalls)
+            assertNull("key $code", host.ring)
+        }
+    }
+
+    @Test
+    fun bAfterADpadRing_dismissesOnOnePress() {
+        val host = FakeHost()
+        val nav = CaptureSheetControllerNav(ctx, host)
         press(nav, KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals(1, host.expandCalls)
-        assertNull(host.ring)
+        press(nav, KeyEvent.KEYCODE_BUTTON_B)
+        assertEquals(1, host.backCalls)
+        assertEquals(0, host.expandCalls)
+    }
+
+    @Test
+    fun dpadDuringParkAnimation_keepsCursor_ringsOnceStripLands() {
+        val host = FakeHost().apply { stripAtRest = false }
+        val nav = CaptureSheetControllerNav(ctx, host)
+        press(nav, KeyEvent.KEYCODE_DPAD_UP)
+        assertNull("no rect yet, so no ring yet", host.ring)
+        assertEquals(0, host.expandCalls)
+        host.stripAtRest = true
+        nav.syncRing()   // the pre-draw hook
+        assertEquals(host.strip, host.ring)
     }
 
     @Test

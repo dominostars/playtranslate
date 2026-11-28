@@ -107,8 +107,8 @@ interface CaptureSheetNavHost {
 
     /** The parked strip's hint row while the sheet rests in its sliver: false
      *  while expanded, and while the row is still fading in through the park
-     *  animation. A on the parked sheet rings this; a second A expands (see
-     *  [CaptureSheetControllerNav.handleKey]). */
+     *  animation. The first dpad or A press on the parked sheet rings this;
+     *  A on the ring expands (see [CaptureSheetControllerNav.handleKey]). */
     fun sliverRect(out: Rect): Boolean
 
     /** Left stick: move the panel's top edge by [dyPx] (positive = grow) —
@@ -141,16 +141,16 @@ interface CaptureSheetNavHost {
  * host's ladder), dpad moves a VIRTUAL cursor across the grabber pill, the
  * buttons, the targets drawn inside a view (the Words rows of a definitions
  * document, each its own item at its own rect) and the source words, A
- * activates (the pill parks to the sliver; on the parked sheet a first A
- * rings the strip and a second expands it; a target inside a view activates
- * itself and never clicks the view), the right stick scrolls, and the left
- * stick drags the sheet's edge like the grabber. An open popover is modal: a
- * header's ⋯ menu makes its rows the only targets, the size slider takes none
- * (B closes either). Virtual, so no Android view ever gains focus: words and
- * a document's rows aren't views, the ring is custom anyway, and real focus
- * would paint stock highlights next to it. Actions are collected afresh on
- * every keypress, so the cursor is matched to them by equality (the same
- * view, and an equal target inside it), never by reference.
+ * activates (the pill parks to the sliver; on the parked sheet a first dpad
+ * or A press rings the strip and A then expands it; a target inside a view
+ * activates itself and never clicks the view), the right stick scrolls, and
+ * the left stick drags the sheet's edge like the grabber. An open popover is
+ * modal: a header's ⋯ menu makes its rows the only targets, the size slider
+ * takes none (B closes either). Virtual, so no Android view ever gains focus:
+ * words and a document's rows aren't views, the ring is custom anyway, and
+ * real focus would paint stock highlights next to it. Actions are collected
+ * afresh on every keypress, so the cursor is matched to them by equality (the
+ * same view, and an equal target inside it), never by reference.
  * Created only while the sheet window is focusable (controller attached);
  * all input arrives through the root's dispatchKeyEvent / onGenericMotionEvent.
  */
@@ -174,8 +174,8 @@ class CaptureSheetControllerNav(
         data class Word(val index: Int) : Item
         /** The grabber pill above the sheet — A parks the sheet to its sliver. */
         object Handle : Item
-        /** The parked sheet itself — reached only by A while slivered, never
-         *  a spatial candidate; a second A expands it. */
+        /** The parked sheet itself — reached by the first dpad or A press
+         *  while slivered, never a spatial candidate; A on it expands it. */
         object Sliver : Item
     }
 
@@ -223,15 +223,21 @@ class CaptureSheetControllerNav(
         if (dir == null && !activate) return false
 
         when {
-            // Slivered: dpad re-expands outright (the tap-expand mirror); A is
-            // two-step — the first rings the parked strip, the second expands
-            // it. B is deliberately NOT part of the two-step: the back path
-            // above never spends a press on un-ringing, so a ringed sliver
-            // still dismisses on ONE B. The repeat gate is load-bearing: a
-            // held A auto-repeats, and without it the hold would ring and
-            // then expand through its first repeat.
+            // Slivered: the first press, any dpad direction or A, rings the
+            // parked strip's hint and does nothing else, as a first press
+            // does everywhere else; only A on the ringed hint expands (the
+            // tap-expand mirror), and the dpad on it does nothing, so a
+            // direction key never brings the sheet up over the game. B is
+            // deliberately NOT part of the two-step: the back path above
+            // never spends a press on un-ringing, so a ringed sliver still
+            // dismisses on ONE B. The repeat gate is load-bearing: a held A
+            // auto-repeats, and without it the hold would ring and then
+            // expand through its first repeat.
             host.inSliver -> if (ev.repeatCount == 0) {
-                if (dir != null || cursor == Item.Sliver) host.expandFromSliver() else selectSliver()
+                when {
+                    cursor != Item.Sliver -> selectSliver()
+                    activate -> host.expandFromSliver()
+                }
             }
             // A popover with nothing to drive (the size slider): swallow nav
             // keys so framework focus search can't wander into a button and
@@ -388,10 +394,10 @@ class CaptureSheetControllerNav(
         setCursor(cands[idx].first, cands[idx].second)
     }
 
-    /** A on the parked sheet: ring the strip. The cursor is set even while
-     *  the strip's hint is still fading in (a press during the park
-     *  animation): [syncRing] paints the ring once the host has a
-     *  [CaptureSheetNavHost.sliverRect], and the second A expands either way.
+    /** The first dpad or A press on the parked sheet: ring the strip. The
+     *  cursor is set even while the strip's hint is still fading in (a press
+     *  during the park animation): [syncRing] paints the ring once the host
+     *  has a [CaptureSheetNavHost.sliverRect], and A then expands either way.
      *  The host drops this cursor on every path out of the park — expand,
      *  tap, drag, stick pull — so it never outlives the sliver. */
     private fun selectSliver() {
