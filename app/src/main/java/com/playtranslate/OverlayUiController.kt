@@ -3213,9 +3213,10 @@ class OverlayUiController(
         val wasShowing = floatingMenu != null
         // A capture started right after (e.g. live mode's first clean frame on
         // "auto translate") must not catch the menu's lingering dim/"Drag
-        // finger" hint in the shot. Guaranteed structurally: the removal's
-        // WindowChurnGate ghost arms OverlayState.uncompositedGhost until its
-        // alpha-0 composites, so that capture waits instead of fast-pathing.
+        // finger" hint in the shot. The removal sees to it: the menu draws
+        // one empty frame as it is defused, SurfaceFlinger reports that
+        // frame (CompositorAck, API 33+; two frames stand in below), and
+        // until then the capture waits on it (OverlayState.awaitHidden).
         // (immediate is vestigial — kept for the paper trail.)
         floatingMenu?.let { overlayHost.removeOverlayWindow(it, immediate = true) }
         floatingMenu = null

@@ -1,21 +1,20 @@
 package com.playtranslate.capture
 
 import android.graphics.Bitmap
-import android.view.Choreographer
 import com.playtranslate.CaptureService
 import com.playtranslate.DetectionLog
 import com.playtranslate.Prefs
 import com.playtranslate.R
+import com.playtranslate.overlay.CompositorAck
 import com.playtranslate.overlay.WindowChurnGate
+import com.playtranslate.overlay.awaitFrames
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.coroutines.resume
 
 /**
  * [LiveCaptureSource] backed by MediaProjection — one-shot clean/raw captures
@@ -181,8 +180,8 @@ class MediaProjectionCaptureSource(
         // the repaint land under the marker on fast commits and starved the
         // wait on static screens (2026-07-10 review finding). The converse
         // hazard — a pre-blank game frame delivered after this anchor —
-        // shares the shipped app's take-latest tolerance: the vsync wait
-        // below covers the blank's commit latency, and
+        // shares the shipped app's take-latest tolerance: the wait below
+        // covers the blank's commit and the mirror's delivery of it, and
         // [MediaProjectionController.captureFrameNewerThan] serves the
         // NEWEST frame above the anchor (see its kdoc for why a stricter
         // quiescence proof was removed).
@@ -198,38 +197,47 @@ class MediaProjectionCaptureSource(
                 // frame, without advancing the live delivery-gate cursor.
                 warnIfNotProjected(displayId)
                 controller.captureFrameUngated()
-            } else if (!state.blankedAnything) {
-                // Ghost only. Its repaint was PRODUCED (it was visible when
-                // defused — see OverlayState.uncompositedGhost) but the
-                // defuse ran before this call, so seqBefore is useless as an
-                // anchor (the repaint may already sit below it). The gate
-                // recorded the delivery seq BEFORE each defuse was submitted:
-                // the repaint is guaranteed to be delivered above that
-                // anchor, so waiting on it terminates AND proves the served
-                // frame postdates the defuse, with the same take-newest
-                // tolerance as the blanked branch below. Anchor null means
-                // either every ghost composited since prepare (current frame
-                // is fine) or a ghost predates the projection's clock
-                // (near-unreachable — projection startup dwarfs the ghost
-                // composite window); the heuristic keeps both from failing.
-                val anchor = WindowChurnGate.ghostDefuseAnchorOn(displayId)
-                waitVsync(2)
+            } else {
+                // Something of ours is on its way out of the frames. The
+                // frame served is the newest above an anchor read before
+                // that hide was submitted, which the hide's own repaint is
+                // always delivered above, on a still screen too:
+                //  - seqBefore, when this prepare blanked something (a
+                //    ghost rides along: its defuse went in even earlier);
+                //  - a ghost only: its defuse ran before this call, so
+                //    seqBefore is useless (the repaint may already sit
+                //    below it), and the gate's seq from BEFORE the defuse
+                //    was submitted stands in. Null when a ghost predates
+                //    the projection's clock (near-unreachable: projection
+                //    startup dwarfs the ghost composite window); the
+                //    heuristic below keeps that from failing. Read before
+                //    the wait, which is what the ghost stops blocking
+                //    after.
+                val ghostAnchor =
+                    if (state.blankedAnything) null else WindowChurnGate.ghostDefuseAnchorOn(displayId)
+                // The wait is what keeps a frame from before the hide from
+                // being that newest one. SurfaceFlinger's word that it has
+                // the hide, from each window that can give it, and the two
+                // frames as always. Then, if any such word came, the
+                // mirror's turn: the frame that shows a hide is drawn in
+                // the composition its report came out of and delivered a
+                // moment later, so a frame taken as the report lands is as
+                // likely the one before. That is so for the window that
+                // reported whatever another one did (could not report,
+                // timed out), which is why this asks whether a report came
+                // and not what all the windows add up to. With none (below
+                // API 33; a window that cannot report, a just-removed one
+                // included) the two frames stand for commit and delivery
+                // together, as they always did.
+                state.awaitHidden()
+                if (state.anyHideReported) awaitFrames(CompositorAck.MIRROR_FRAMES)
                 warnIfNotProjected(displayId)
-                if (anchor != null) {
-                    controller.captureFrameNewerThan(anchor)
-                } else {
-                    controller.captureFrameNewerThan(seqBefore)
+                when {
+                    state.blankedAnything -> controller.captureFrameNewerThan(seqBefore)
+                    ghostAnchor != null -> controller.captureFrameNewerThan(ghostAnchor)
+                    else -> controller.captureFrameNewerThan(seqBefore)
                         ?: controller.captureFrameUngated()
                 }
-            } else {
-                // Something was blanked (any ghost rides along — its defuse
-                // committed even earlier than the blank). The blank's repaint
-                // is guaranteed to come and lands above seqBefore, so the
-                // anchored wait terminates; the vsync wait just keeps the
-                // freshness loop from spinning through commit latency.
-                waitVsync(2)
-                warnIfNotProjected(displayId)
-                controller.captureFrameNewerThan(seqBefore)
             }
         } finally {
             if (host != null && state != null) host.restoreAfterCapture(state)
@@ -438,16 +446,6 @@ class MediaProjectionCaptureSource(
         svc.emitError(svc.getString(R.string.error_screen_capture_denied))
         svc.stopLive()
         return true
-    }
-
-    private suspend fun waitVsync(frames: Int) {
-        repeat(frames) {
-            suspendCancellableCoroutine<Unit> { cont ->
-                Choreographer.getInstance().postFrameCallback {
-                    if (cont.isActive) cont.resume(Unit)
-                }
-            }
-        }
     }
 
     private companion object {

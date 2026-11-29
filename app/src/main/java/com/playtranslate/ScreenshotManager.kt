@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.util.Log
 import android.os.Build
-import android.view.Choreographer
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -196,8 +195,10 @@ class ScreenshotManager(private val a11y: PlayTranslateAccessibilityService) : L
         val hideStart = System.currentTimeMillis()
         val state = a11y.prepareForCleanCapture(displayId)
         try {
-            // Wait 2 vsync frames for the compositor to flush the overlay-free frame.
-            waitVsync(2)
+            // Not before SurfaceFlinger has the hide: its own report where a
+            // window can give one, two frames where none can (see
+            // OverlayState.awaitHidden).
+            state.awaitHidden()
 
             var bitmap = doTakeScreenshot(displayId) {
                 // Fast-path restore: triggered as soon as the screenshot
@@ -212,7 +213,7 @@ class ScreenshotManager(private val a11y: PlayTranslateAccessibilityService) : L
                 awaitScreenshotInterval()
                 val retryState = a11y.prepareForCleanCapture(displayId)
                 val retry = try {
-                    waitVsync(2)
+                    retryState.awaitHidden()
                     doTakeScreenshot(displayId) {
                         a11y.restoreAfterCapture(retryState)
                     }
@@ -339,7 +340,7 @@ class ScreenshotManager(private val a11y: PlayTranslateAccessibilityService) : L
                         awaitScreenshotInterval()
                         val state = a11y.prepareForCleanCapture(displayId)
                         try {
-                            waitVsync(2)
+                            state.awaitHidden()
                             doTakeScreenshot(displayId) {
                                 a11y.restoreAfterCapture(state)
                                 android.util.Log.d("DetectionLog", "OVERLAY HIDDEN for ${System.currentTimeMillis() - hideStart}ms (loop[$displayId])")
@@ -478,16 +479,5 @@ class ScreenshotManager(private val a11y: PlayTranslateAccessibilityService) : L
             DetectionLog.log("Screenshot failed: $reason")
         }
         return bmp
-    }
-
-    /** Suspend for [frames] vsync frames (~16 ms each at 60 Hz). */
-    private suspend fun waitVsync(frames: Int) {
-        repeat(frames) {
-            suspendCancellableCoroutine<Unit> { cont ->
-                Choreographer.getInstance().postFrameCallback {
-                    if (cont.isActive) cont.resume(Unit)
-                }
-            }
-        }
     }
 }

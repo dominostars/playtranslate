@@ -395,9 +395,9 @@ class FloatingOverlayIcon(context: Context) : View(context) {
      *  takes the newest delivery above the anchor, and the old move-and-
      *  paint-the-ring at drag start was exactly such a commit, so the ring
      *  at the finger landed in every drag screenshot on a slow phone (Moto
-     *  G, 2026-10-09). The capture path's own window-alpha blank stays the
-     *  only blank; the icon never blanks itself by alpha, which would read
-     *  to the host as nothing to blank and skip the gate. */
+     *  G, 2026-10-09). The capture path's own blank stays the only blank;
+     *  the icon never blanks itself by window alpha, which would read to
+     *  the host as nothing to blank and skip the gate. */
     var dragVisualsRevealed = false
         private set
     /** True while the user's finger is on the icon — ACTION_DOWN until

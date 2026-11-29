@@ -7,6 +7,8 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.View
 import android.view.WindowManager
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 
 /**
  * Serializes this app's overlay-window destruction away from its overlay-window
@@ -31,12 +33,18 @@ import android.view.WindowManager
  *    NOT_TOUCHABLE + NOT_FOCUSABLE set, WATCH_OUTSIDE_TOUCH cleared, so the
  *    ghost can't eat taps, hold focus/back-dispatch, or fire outside-touch
  *    callbacks during its linger. User-visibly the window is gone at the same
- *    instant it always was. Until the alpha-0 provably composites (two
- *    Choreographer frames), the ghost arms
- *    [OverlayHost.OverlayState.awaitRepaint] via [hasUncompositedGhostOn],
- *    so a clean capture racing the removal waits for a post-defuse frame
- *    instead of taking its no-blank fast path — the ghost is unregistered
- *    and the blanking registry alone can't see it.
+ *    instant it always was. The window alpha goes through the window
+ *    manager with nothing to say when it lands, so a window that was
+ *    showing also draws one empty frame, which SurfaceFlinger reports on
+ *    ([CompositorAck.hide], API 33+; two Choreographer frames stand in
+ *    where there is no report). Until then, and for
+ *    [CompositorAck.MIRROR_FRAMES] after a report (a mirrored stream has
+ *    still to deliver the frame that shows the hide), the ghost counts in
+ *    [hasUncompositedGhostOn] and is handed to
+ *    [OverlayHost.OverlayState.awaitHidden] ([pendingHidesOn]), so a clean
+ *    capture racing the removal waits for it instead of taking its
+ *    no-blank fast path — the ghost is unregistered and the blanking
+ *    registry alone can't see it.
  *  - DESTROYED (the real [WindowManager.removeView]) once no add of ours
  *    happened for [QUIET_GAP_MS] — every [noteWindowAdded] pushes pending
  *    destroys back — but never later than [MAX_LINGER_MS] after submission.
@@ -77,12 +85,16 @@ object WindowChurnGate {
     const val MAX_LINGER_MS = 2000L
 
     /** Failure bound on [Pending.composited]: past this age a ghost's alpha-0
-     *  is assumed committed even if the Choreographer chain never fired (a
-     *  stalled main thread stalls captures too). The structural signal — two
-     *  observed frames — is the real gate; this timer only bounds its
-     *  failure, and it is ~10x the 2-vsync trust the capture paths already
-     *  place in commit latency. */
+     *  is assumed committed even if neither SurfaceFlinger's report nor the
+     *  Choreographer chain ever came (a stalled main thread stalls captures
+     *  too). The signal is the real gate; this timer only bounds its
+     *  failure. */
     const val COMPOSITE_TIMEOUT_MS = 500L
+
+    /** The frames that stand for a defuse's commit where SurfaceFlinger
+     *  gives no report on it: the estimate every capture path used before
+     *  reports existed. */
+    private const val ESTIMATE_FRAMES = 2
 
     /** [removeWindow]'s displayId when the caller can't know it (the
      *  no-service fallback removal path). Conservatively matches every
@@ -132,13 +144,34 @@ object WindowChurnGate {
          *  clock was installed at defuse time. */
         val defuseDeliverySeq: Long,
     ) {
-        /** True once two Choreographer frames have passed since the defuse —
-         *  the alpha-0 has reached composition under the same trust model as
-         *  every waitVsync(2) in the capture paths. Counted in actual frames,
-         *  not wall time, so it stretches with load exactly when the commit
-         *  does. */
-        var composited = false
+        /** Completes when the defuse has reached composition. With a report
+         *  ([reported]) that is SurfaceFlinger's own word on the empty
+         *  frame the window drew ([CompositorAck.hide]); without one, two
+         *  Choreographer frames after the defuse, the estimate every
+         *  capture path used before reports existed. */
+        var committed: Deferred<Unit> = CompletableDeferred()
+
+        /** Whether [committed] is SurfaceFlinger's report rather than the
+         *  two-frame estimate. */
+        var reported = false
+
+        /** Completes when the ghost is taken to be out of the frames a
+         *  mirrored stream delivers too: [CompositorAck.MIRROR_FRAMES]
+         *  after a report (see there), and with the estimate, the estimate
+         *  itself. */
+        var delivered: Deferred<Unit> = committed
+
+        val composited: Boolean get() = delivered.isCompleted
     }
+
+    /** A removed window a clean capture has to see gone
+     *  ([pendingHidesOn]). */
+    class PendingHide(
+        val name: String,
+        val committed: Deferred<Unit>,
+        /** See [Pending.reported]. */
+        val reported: Boolean,
+    )
 
     private val pending = mutableListOf<Pending>()
     private var lastAddUptime = 0L
@@ -199,19 +232,69 @@ object WindowChurnGate {
             defuseDeliverySeq = defuseSeq,
         )
         pending += p
-        // Two observed frames = the defuse's alpha-0 has been composited
-        // (fires harmlessly late for a Pending already flushed/destroyed).
-        Choreographer.getInstance().postFrameCallback {
-            Choreographer.getInstance().postFrameCallback { p.composited = true }
+        // A window that was showing draws one empty frame and SurfaceFlinger
+        // reports it. A window already capture-blanked owes no frame (see
+        // visibleAtDefuse), and one that cannot report keeps the estimate:
+        // two observed frames. Either fires harmlessly late for a Pending
+        // already flushed or destroyed.
+        // The Pending holds the signals, never the other way round: a report
+        // that is never delivered (a window gone before it drew) must not
+        // keep the view alive through its listener.
+        val report = if (p.visibleAtDefuse) CompositorAck.hide(view) else null
+        if (report != null) {
+            p.reported = true
+            p.committed = report
+            // SurfaceFlinger has the hide at the report; a mirrored stream
+            // has still to deliver the frame that shows it.
+            val delivered = CompletableDeferred<Unit>()
+            p.delivered = delivered
+            report.invokeOnCompletion {
+                afterFrames(CompositorAck.MIRROR_FRAMES) { delivered.complete(Unit) }
+            }
+        } else {
+            val frames = CompletableDeferred<Unit>()
+            p.committed = frames
+            p.delivered = frames
+            afterFrames(ESTIMATE_FRAMES) { frames.complete(Unit) }
         }
         reschedule()
     }
 
+    /** Run [then] on the [frames]th Choreographer frame from now. */
+    private fun afterFrames(frames: Int, then: () -> Unit) {
+        if (frames <= 0) {
+            then()
+            return
+        }
+        Choreographer.getInstance().postFrameCallback { afterFrames(frames - 1, then) }
+    }
+
     /**
-     * True while a defused ghost on [displayId] may still be composited into
-     * the next frame — it was VISIBLE when defused ([Pending.visibleAtDefuse])
-     * and its two post-defuse Choreographer frames haven't passed (bounded by
-     * [COMPOSITE_TIMEOUT_MS]). THE input that keeps
+     * The removed windows on [displayId] a clean capture must see gone
+     * before it shoots: the ghosts [hasUncompositedGhostOn] counts, each
+     * with the signal that says SurfaceFlinger has its hide.
+     * [OverlayHost.prepareForCleanCapture] hands them to
+     * [OverlayHost.OverlayState.awaitHidden]. A ghost in its
+     * [CompositorAck.MIRROR_FRAMES] is listed with that signal already
+     * complete: a screenshot has nothing left to wait for, and a mirrored
+     * stream's capture still knows the ghost is there.
+     */
+    fun pendingHidesOn(displayId: Int): List<PendingHide> {
+        val now = SystemClock.uptimeMillis()
+        return pending.filter {
+            ghostBlocksFastPath(
+                now, it.submittedAtUptime, it.composited, it.visibleAtDefuse,
+                it.displayId, displayId,
+            )
+        }.map { PendingHide(it.view.javaClass.simpleName, it.committed, it.reported) }
+    }
+
+    /**
+     * True while a defused ghost on [displayId] may still be in the next
+     * frame a capture is handed — it was VISIBLE when defused
+     * ([Pending.visibleAtDefuse]) and its defuse has not been seen to
+     * commit, or was seen to less than [CompositorAck.MIRROR_FRAMES] ago
+     * ([Pending.delivered]; bounded by [COMPOSITE_TIMEOUT_MS]). THE input that keeps
      * [OverlayHost.prepareForCleanCapture]'s no-blank fast path honest: an
      * unregistered ghost is invisible to the blanking registry, so without
      * this bit a capture racing a just-dismissed window could serve a frame
@@ -314,6 +397,9 @@ object WindowChurnGate {
         // values (the icon bring-to-front path relies on params.alpha).
         p.params.alpha = p.originalAlpha
         p.params.flags = p.originalFlags
+        // And the view, for the same reason: the empty frame the defuse or
+        // a clean capture asked of it ([CompositorAck.hide]).
+        CompositorAck.show(p.view)
     }
 
     private fun reschedule() {

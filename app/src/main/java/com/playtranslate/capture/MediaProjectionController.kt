@@ -531,12 +531,17 @@ class MediaProjectionController(private val service: CaptureService) {
      * quiet window never arrives on continuously-animating content — games,
      * this app's entire domain — so the budget expired holding a perfectly
      * good frame and every hold over live gameplay failed (2026-07-10
-     * incident). The newest frame above the anchor is served as-is. The
-     * residual risk is the shipped app's own: a frame composited pre-blank
-     * but delivered post-anchor can win when the blank's repaint delivery
-     * lags the caller's vsync wait — rare, and self-healing at the next
-     * attempt, where the drain's failure mode was deterministic on exactly
-     * the content users hold over.
+     * incident). The newest frame above the anchor is served as-is. That
+     * leaves a risk: a frame composited pre-blank but delivered post-anchor
+     * wins when the blank's repaint has not been delivered by the time the
+     * caller asks. The caller's wait is all that covers it
+     * ([MediaProjectionCaptureSource]'s clean capture: SurfaceFlinger's
+     * report on the hide and then
+     * [com.playtranslate.overlay.CompositorAck.MIRROR_FRAMES] for the
+     * mirror, or two frames in all where there is no report). A wait, not
+     * a proof: rare, and self-healing at the next attempt, where the
+     * drain's failure mode was deterministic on exactly the content users
+     * hold over.
      *
      * On budget expiry with nothing above the anchor this fails (null)
      * rather than serving a frame that provably predates the blank.
