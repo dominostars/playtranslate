@@ -21,7 +21,10 @@ import kotlinx.coroutines.withContext
  * moving a card that is up for another word; a tap on the word whose card
  * is up closes that card; a tap farther from every word closes the card
  * when one is up and is the host's otherwise ([onTapAt] returns false, and
- * the host closes as the user would). The controller drives the boxes: the
+ * the host closes as the user would). While a card is up, or on its way,
+ * its word's outline is the only one drawn ([outlined]); the other words
+ * keep their places and their taps, and their outlines are back when the
+ * card closes. The controller drives the boxes: the
  * D-pad moves a cursor over them, left and right along the cursor word's
  * row and up and down across rows, and A on the cursor's word opens its
  * card. A card that comes up with a controller attached takes the
@@ -91,6 +94,19 @@ internal class WordLookupSession(
      *  selected one. */
     private val highlight: Int? get() = cursor ?: selected
 
+    /** The boxes whose outlines are drawn: every word's (null) until a card
+     *  is up or on its way, then only its word's, and the cursor's too
+     *  where the controller has moved off that word (a card that does not
+     *  hold the controller), so the lit word keeps its edge. */
+    private val outlined: Set<Int>? get() = selected?.let { setOfNotNull(it, cursor) }
+
+    /** The view's highlight and outlines, as the selection and the cursor
+     *  stand now. */
+    private fun showSelection() {
+        view.setHighlight(highlight)
+        view.setOutlined(outlined)
+    }
+
     init {
         magnifier.onOffCardDown = { x, y -> onTapAt(x, y) }
         magnifier.onBackKey = { closeCard() }
@@ -127,7 +143,7 @@ internal class WordLookupSession(
             if (cursor?.let { it >= boxes.size } == true) cursor = null
             pending = false
             view.setBoxes(boxes)
-            view.setHighlight(highlight)
+            showSelection()
             onBoxesSettled(boxes.isNotEmpty())
         }
     }
@@ -159,7 +175,7 @@ internal class WordLookupSession(
         if (pending) return true
         boxes = boxAll(moved, lineTokens)
         view.setBoxes(boxes)
-        view.setHighlight(highlight)
+        showSelection()
         return true
     }
 
@@ -187,7 +203,8 @@ internal class WordLookupSession(
         lookup.setFrame(screenshotPath, capturedAtMs)
     }
 
-    /** The drawn footprints of the boxes, in screen coordinates. */
+    /** The footprints of the boxes, in screen coordinates: every word's,
+     *  those whose outlines a card has hidden ([outlined]) included. */
     fun drawnRects(): List<Rect> = boxes.map { b -> Rect().also { b.screenBounds().roundOut(it) } }
 
     /** True when a word, or its buffer, lies under ([rawX], [rawY]). */
@@ -217,7 +234,7 @@ internal class WordLookupSession(
         val token = lineTokens.getOrNull(box.lineIndex)?.getOrNull(box.tokenIndex) ?: return
         selected = index
         if (cursor != null) cursor = index
-        view.setHighlight(highlight)
+        showSelection()
         val anchor = Rect().also { box.screenBounds().roundOut(it) }
         lookup.lookUpWord(
             lines,
@@ -240,7 +257,7 @@ internal class WordLookupSession(
      *  ([onEnded]), where an over-game host closes instead. */
     fun deselect() {
         selected = null
-        view.setHighlight(highlight)
+        showSelection()
     }
 
     /** The card ended. With the selection still set it ended by its own
@@ -318,7 +335,7 @@ internal class WordLookupSession(
 
     private fun moveCursor(index: Int?) {
         cursor = index
-        view.setHighlight(highlight)
+        showSelection()
     }
 
     /** The presentation is over: the tokenization, the card and its windows go. */

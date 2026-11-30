@@ -131,6 +131,9 @@ class WordLookupSessionTest {
 
     private fun cursor(): Int? = session.field("cursor")
 
+    /** The words whose outlines are drawn. */
+    private fun outlined(): List<String> = view.outlinedBoxes.map { it.surface }
+
     private fun lens(): MagnifierLens = session.field("magnifier")
 
     private fun lookup(): DragLookupController = session.field("lookup")
@@ -217,6 +220,7 @@ class WordLookupSessionTest {
         load(helloWorld)
 
         assertEquals(1, selected())
+        assertEquals("and its word is still the only one outlined", listOf("world"), outlined())
         assertEquals(0, ended)
     }
 
@@ -296,6 +300,53 @@ class WordLookupSessionTest {
         lens().onOffCardDown!!.invoke(600f, 600f)
         assertNull(selected())
         assertEquals(0, ended)
+    }
+
+    // ── outlines ─────────────────────────────────────────────────────────
+
+    @Test fun `with a card up only its word is outlined, the outline moving with the card, and every word again once it closes`() {
+        load(helloWorld)
+        assertEquals("every word, before one is picked", listOf("hello", "world"), outlined())
+
+        session.onTapAt(150f, 315f)
+        assertEquals(listOf("hello"), outlined())
+
+        assertTrue("a word whose outline is hidden still takes a tap", session.onTapAt(260f, 315f))
+        assertEquals(listOf("world"), outlined())
+
+        session.onTapAt(600f, 600f)
+        assertEquals(listOf("hello", "world"), outlined())
+    }
+
+    @Test fun `the controller cursor on a word, with no card up, hides no outline`() {
+        load(helloWorld)
+
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+
+        assertEquals(0, highlighted())
+        assertEquals(listOf("hello", "world"), outlined())
+    }
+
+    @Test fun `a cursor moved off the word whose card is up is outlined with it, and no other word`() {
+        // Two rows of two words; the card on "bb", at the first row's end.
+        load(
+            line("aa bb", 300, listOf(100, 120, 0, 600, 620)),
+            line("cc dd", 340, listOf(160, 180, 0, 700, 720)),
+        )
+        session.onTapAt(610f, 315f)
+        assertEquals(1, selected())
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals("the first press starts on the card's word", listOf("bb"), outlined())
+
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+
+        assertEquals(0, cursor())
+        assertEquals("the card stays on its word", 1, selected())
+        assertEquals(listOf("aa", "bb"), outlined())
+
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals("the card moved to the cursor's word", 0, selected())
+        assertEquals(listOf("aa"), outlined())
     }
 
     @Test fun `on two screens a word's card leaves the app's page to the capture`() {
@@ -509,6 +560,7 @@ class WordLookupSessionTest {
 
         assertNull("the card's word is cleared", selected())
         assertNull("and no longer lit", highlighted())
+        assertEquals("every word is outlined again", listOf("hello", "world"), outlined())
         assertFalse("the card is gone", lens.isInteractive)
         assertFalse("with none, Back is the host's", session.onBack())
         assertEquals(0, ended)
@@ -662,6 +714,7 @@ class WordLookupSessionTest {
         assertTrue("the boxes stay", session.hasBoxes)
         assertEquals("the cursor is on the word it was on", 0, cursor())
         assertEquals("and lit", 0, highlighted())
+        assertEquals("among every word's outline again", listOf("hello", "world"), outlined())
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         assertEquals("the D-pad moves it on from there", 1, cursor())
         assertFalse("with no card up, Back is the host's", session.onBack())
@@ -699,6 +752,7 @@ class WordLookupSessionTest {
 
         assertNull(selected())
         assertNull(highlighted())
+        assertEquals(listOf("hello", "world"), outlined())
         assertEquals("closed by the session, so the presentation goes on", 0, ended)
     }
 
@@ -790,6 +844,7 @@ class WordLookupSessionTest {
         session.deselect()
         assertNull(selected())
         assertNull(highlighted())
+        assertEquals("every word is outlined again", listOf("hello", "world"), outlined())
         assertTrue("the boxes stay", session.hasBoxes)
         assertTrue("and take the next tap", session.onTapAt(270f, 315f))
         assertEquals(1, selected())

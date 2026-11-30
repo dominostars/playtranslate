@@ -20,8 +20,10 @@ import kotlin.math.ceil
  * device (2026-11-01): every box stroked in the accent; the game dimmed
  * around the highlighted box with a hole its shape (the spotlight), and an
  * accent glow outside that box over the scrim, a tight bright core and a
- * wider haze; no fill. [WordLookupSession] decides what is in the boxes and
- * which is highlighted. Three plain children, hosted by the capture layer;
+ * wider haze; no fill. While a word's card is up the other words' outlines
+ * are hidden ([setOutlined]). [WordLookupSession] decides what is in the
+ * boxes, which is highlighted and which are outlined. Three plain children,
+ * hosted by the capture layer;
  * coordinates are the host's, which sits at the display origin. The scrim
  * ([spotlight]) is the lowest child; a host with a panel of its own moves it
  * into a parent beneath that panel ([CaptureOverlayLayer.scrimHolder]), and
@@ -40,6 +42,10 @@ internal class WordBoxesView(context: Context) : FrameLayout(context) {
     /** The box the spotlight leaves undimmed and the glow is around, or
      *  none (no dimming, no glow). */
     private var highlighted: Int? = null
+
+    /** The boxes whose outlines are drawn, by index; null draws every
+     *  box's. */
+    private var outlined: Set<Int>? = null
 
     /** The spotlight: a dark scrim over the whole game with a hole the
      *  highlighted box's shape, so the word is the only part not dimmed,
@@ -137,12 +143,12 @@ internal class WordBoxesView(context: Context) : FrameLayout(context) {
         }
     }
 
-    /** Every box stroked, over the spotlight and its glow. */
+    /** The outlined boxes stroked, over the spotlight and its glow. */
     private val boxesView = object : View(context) {
         private val stroke = strokePaint(accent, dp(BOX_STROKE_DP))
 
         override fun onDraw(canvas: Canvas) {
-            for (box in boxes) strokeBox(canvas, box, stroke, boxRadius)
+            for (box in outlinedBoxes) strokeBox(canvas, box, stroke, boxRadius)
         }
     }
 
@@ -156,11 +162,24 @@ internal class WordBoxesView(context: Context) : FrameLayout(context) {
     /** The boxes shown now. */
     val shownBoxes: List<TapLookupGeometry.WordBox> get() = boxes
 
+    /** The boxes whose outlines are drawn now. */
+    val outlinedBoxes: List<TapLookupGeometry.WordBox>
+        get() = outlined?.let { only -> boxes.filterIndexed { i, _ -> i in only } } ?: boxes
+
     /** Show [list]. */
     fun setBoxes(list: List<TapLookupGeometry.WordBox>) {
         boxes = list
         boxesView.invalidate()
         showHighlight()
+    }
+
+    /** Draw the outlines of the boxes at [only] alone, the others' hidden
+     *  (they stay where they are, and a tap still finds them); every box's
+     *  for null. */
+    fun setOutlined(only: Set<Int>?) {
+        if (outlined == only) return
+        outlined = only
+        boxesView.invalidate()
     }
 
     /** Dim the game around the box at [index] and set the glow around it,
