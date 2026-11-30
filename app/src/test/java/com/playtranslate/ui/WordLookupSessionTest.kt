@@ -224,6 +224,37 @@ class WordLookupSessionTest {
         assertEquals(0, ended)
     }
 
+    @Test fun `a reload that puts another word where the card's word was closes the card, and the presentation goes on`() {
+        load(helloWorld)
+        session.onTapAt(260f, 315f)
+        val lens = cardUp()
+        assertEquals(1, selected())
+
+        // The same frame read again, differently.
+        load(line("world hello", 300, (0 until 11).map { 100 + it * 20 }))
+
+        assertNull("the box at the card's index is another word's", selected())
+        assertNull(highlighted())
+        assertFalse("the card is gone", lens.isInteractive)
+        assertEquals("every word of the new read is outlined", listOf("world", "hello"), outlined())
+        assertEquals("closed by the session, so the presentation goes on", 0, ended)
+        assertTrue("and a tap picks a word of the new read", session.onTapAt(150f, 315f))
+        assertEquals(0, selected())
+    }
+
+    @Test fun `a reload with no box left at the card's place closes the card`() {
+        load(helloWorld)
+        session.onTapAt(260f, 315f)
+        val lens = cardUp()
+
+        load(line("hello", 300, (0 until 5).map { 100 + it * 20 }))
+
+        assertNull(selected())
+        assertFalse("the card is gone, not left up with no word", lens.isInteractive)
+        assertEquals(listOf("hello"), outlined())
+        assertEquals(0, ended)
+    }
+
     // ── taps ─────────────────────────────────────────────────────────────
 
     @Test fun `a tap on a word lights its box and opens its card there`() {

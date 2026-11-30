@@ -117,7 +117,8 @@ internal class WordLookupSession(
     /** Box every token of [lines] (screen coordinates), the frame they were
      *  read from saved at [screenshotPath] at [capturedAtMs] (the card's to
      *  hold, [DragLookupController.setFrame]). A card up for a box that
-     *  survives (the same lines read again) stays. */
+     *  survives (the same lines read again) stays; one whose box is gone,
+     *  or is another word's now, closes. */
     fun load(lines: List<OcrManager.OcrLine>, screenshotPath: String?, capturedAtMs: Long) {
         job?.cancel()
         this.lines = lines
@@ -138,12 +139,18 @@ internal class WordLookupSession(
             lineTokens = tokens
             // The lines as they stand now: the same texts these tokens are
             // of, where a host has moved them since ([relocate]).
+            val cardBox = selected?.let { boxes.getOrNull(it) }
             boxes = boxAll(this@WordLookupSession.lines, tokens)
-            if (selected?.let { it >= boxes.size } == true) selected = null
             if (cursor?.let { it >= boxes.size } == true) cursor = null
             pending = false
             view.setBoxes(boxes)
-            showSelection()
+            // The selection is an index, and it means the card's word only
+            // while the box there is the one the card opened on. Another
+            // read (the frame read again by another OCR tool, a card opened
+            // on the old boxes while it ran) can put another word there, or
+            // none: the card closes, as it does when its word moves from
+            // under it ([relocate]).
+            if (selected?.let { boxes.getOrNull(it) } == cardBox) showSelection() else closeCard()
             onBoxesSettled(boxes.isNotEmpty())
         }
     }

@@ -86,8 +86,10 @@ internal class ReviewWordBoxes(
      *  file of its own and deletes the one before it, so a card opened
      *  afterwards must cite the new one. New lines are boxed; whatever
      *  brings them (a re-read, a refresh, another page) has already closed
-     *  a card of the old ones ([closeCard], [hide]). Nothing without a
-     *  read. */
+     *  a card of the old ones ([closeCard], [hide]), and one opened on the
+     *  old boxes while the read ran closes when the new ones land, unless
+     *  its word is boxed just where it was ([WordLookupSession.load]).
+     *  Nothing without a read. */
     fun show() {
         val scene = linesInView() ?: return
         val current = session
