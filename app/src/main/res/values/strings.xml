@@ -1504,7 +1504,7 @@
     <string name="anki_card_type_picker_loading">Loading card types…</string>
 
     <!-- Explainer paragraph at the top of the Anki page (Settings →
-         Configure → Anki Flashcards), shown in every state. The page is
+         Language learning → Anki Flashcards), shown in every state. The page is
          also what an "Add to Anki" action opens while the chosen Anki app
          is not installed or not yet allowed, so this is read by people who
          have never heard of Anki: say plainly what it is and why its
@@ -3923,12 +3923,20 @@
 
     <!-- CONFIGURE — drill-down section linking to the settings sub-pages. -->
     <string name="settings_header_configure">Configure</string>
+    <!-- Group header on the main Settings screen, between "Configure" and
+         "Tools", over four cells that each open a settings page: Ask, Anki
+         Flashcards, Yomitan and Text-to-speech. These are the features for
+         a person who is studying the language of the game (the language
+         being translated from); a person who only wants the translation
+         needs none of them. A short noun phrase, rendered ALL-CAPS like the
+         other group headers. -->
+    <string name="settings_header_learning">Language learning</string>
     <string name="settings_cell_appearance">Appearance</string>
     <string name="settings_cell_hotkeys">Hotkeys</string>
     <string name="settings_cell_capture_overlay">Capture &amp; overlay</string>
     <string name="settings_cell_anki">Anki Flashcards</string>
     <string name="settings_cell_translation_services">Translation services</string>
-    <!-- CONFIGURE cell that opens the Ask settings page (saved questions
+    <!-- LANGUAGE LEARNING cell that opens the Ask settings page (saved questions
          and the prompts behind them); also that page's toolbar title. "Ask"
          is the name of the results section where the user asks an AI model
          about a sentence: use the same word as section_ask. -->
@@ -3941,7 +3949,7 @@
     </plurals>
     <!-- Also the toolbar title of the page this cell opens. -->
     <string name="settings_cell_tts">Text-to-speech</string>
-    <!-- CONFIGURE cell for the Yomitan hub; brand name, so left untranslated. -->
+    <!-- LANGUAGE LEARNING cell for the Yomitan hub; brand name, so left untranslated. -->
     <string name="settings_cell_yomitan" translatable="false">Yomitan</string>
     <!-- Subtitle of the Yomitan hub cell when no dictionaries are imported yet. -->
     <string name="settings_yomitan_empty_summary">Import dictionaries to enhance word lookups</string>
@@ -4343,7 +4351,7 @@
          session). %1$s = pt_cloud_display_name, a product name. -->
     <string name="floating_menu_pt_cloud_unavailable"><xliff:g id="service" example="PlayTranslate Cloud">%1$s</xliff:g>: unavailable</string>
 
-    <!-- YOMITAN — dictionary import page (Settings → Configure → Yomitan). -->
+    <!-- YOMITAN — dictionary import page (Settings → Language learning → Yomitan). -->
     <!-- Explainer paragraph at the top of the Yomitan page; also the empty state. -->
     <string name="yomitan_page_description">Yomitan dictionaries are community-created dictionary files used by the Yomitan browser extension. Features include additional dictionaries, frequency data, and pitch accent. Import a dictionary (.zip) or a Yomitan dictionary collection export (.json) with the + button, and PlayTranslate will integrate it seamlessly throughout the app.</string>
     <!-- Warning subtitle on a dictionary row whose data was lost to an app update. -->

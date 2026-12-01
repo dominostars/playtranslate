@@ -131,18 +131,18 @@ class SettingsRenderer(
         fun openIconGesturesSettings()
         /** Tap on the Capture & overlay CONFIGURE cell — open [CaptureOverlaySettingsActivity]. */
         fun openCaptureOverlaySettings()
-        /** Tap on the Yomitan CONFIGURE cell — open [YomitanSettingsActivity]. */
+        /** Tap on the Yomitan LANGUAGE LEARNING cell — open [YomitanSettingsActivity]. */
         fun openYomitanSettings()
         /** Tap on the Translation services CONFIGURE cell — open [TranslationServicesActivity]. */
         fun openTranslationServicesSettings()
-        /** Tap on the Ask CONFIGURE cell — open [AskSettingsActivity]. */
+        /** Tap on the Ask LANGUAGE LEARNING cell — open [AskSettingsActivity]. */
         fun openAskSettings()
         /** Tap on the PlayTranslate Cloud CONFIGURE cell (debug builds
          *  only) — open [PtCloudSettingsActivity]. */
         fun openCloudSettings()
         fun onSourceLangChanged()
         fun onScreenModeChanged()
-        /** Tap on the Anki CONFIGURE cell, in every state, and on the audio
+        /** Tap on the Anki LANGUAGE LEARNING cell, in every state, and on the audio
          *  row while recording — open [AnkiSettingsActivity]. */
         fun openAnkiSettings()
         fun openLanguageSetup(mode: String)
@@ -314,6 +314,7 @@ class SettingsRenderer(
         setupLanguageSection()
         setupOnScreenControls()
         setupConfigureSection()
+        setupLearningSection()
         setupToolsSection()
         setupSupportSection()
         setupDebugSection()
@@ -943,6 +944,15 @@ class SettingsRenderer(
         // render(); this only sets the static group header.
     }
 
+    /** LANGUAGE LEARNING: the settings sub-pages of the features for
+     *  studying the game's language (Ask, Anki, Yomitan, Text-to-speech),
+     *  apart from CONFIGURE so that a player who only translates sees which
+     *  rows they can leave alone. Its cells carry VM-driven digests too
+     *  ([bindLearningCells]); this sets the header. */
+    private fun setupLearningSection() {
+        setGroupHeader(R.id.headerLearning, ctx.getString(R.string.settings_header_learning))
+    }
+
     /** Bind the CONFIGURE hub cells (icon chip + title + status digest +
      *  trailing) from the VM state. Re-run on each emission — the digests are
      *  the dynamic part; icons / titles / clicks are constant. */
@@ -1001,18 +1011,6 @@ class SettingsRenderer(
                 onClick = { callbacks.openTranslationServicesSettings() },
             ),
         )
-        // Ask: under the services that answer its questions, with the icon
-        // a word row's explain button has (the one place the app draws
-        // "ask the AI" as a glyph).
-        bindHubCell(
-            root.findViewById(R.id.rowConfigAsk),
-            HubCell(
-                iconRes = R.drawable.ic_ai_info,
-                title = ctx.getString(R.string.settings_cell_ask),
-                summary = state.askSummary,
-                onClick = { callbacks.openAskSettings() },
-            ),
-        )
         bindHubCell(
             root.findViewById(R.id.rowConfigHotkeys),
             HubCell(
@@ -1022,9 +1020,36 @@ class SettingsRenderer(
                 onClick = { callbacks.openHotkeysSettings() },
             ),
         )
+        bindHubCell(
+            root.findViewById(R.id.rowConfigAppearance),
+            HubCell(
+                iconRes = R.drawable.ic_palette,
+                title = ctx.getString(R.string.settings_cell_appearance),
+                summary = state.appearanceSummary,
+                isLast = true,
+                onClick = { callbacks.openAppearanceSettings() },
+            ),
+        )
+    }
+
+    /** Bind the LANGUAGE LEARNING hub cells from the VM state, re-run on
+     *  each emission like [bindConfigureCells]. Text-to-speech is the last
+     *  row of the card ([bindTtsCell]). */
+    private fun bindLearningCells(state: RootSettingsViewModel.UiState) {
+        // Ask: the icon a word row's explain button has (the one place the
+        // app draws "ask the AI" as a glyph).
+        bindHubCell(
+            root.findViewById(R.id.rowLearnAsk),
+            HubCell(
+                iconRes = R.drawable.ic_ai_info,
+                title = ctx.getString(R.string.settings_cell_ask),
+                summary = state.askSummary,
+                onClick = { callbacks.openAskSettings() },
+            ),
+        )
         bindAnkiCell(state.anki)
         bindHubCell(
-            root.findViewById(R.id.rowConfigYomitan),
+            root.findViewById(R.id.rowLearnYomitan),
             HubCell(
                 iconRes = R.drawable.ic_yomitan,
                 title = ctx.getString(R.string.settings_cell_yomitan),
@@ -1046,16 +1071,6 @@ class SettingsRenderer(
             ),
         )
         bindTtsCell(state.tts, state.recordingsLoaded)
-        bindHubCell(
-            root.findViewById(R.id.rowConfigAppearance),
-            HubCell(
-                iconRes = R.drawable.ic_palette,
-                title = ctx.getString(R.string.settings_cell_appearance),
-                summary = state.appearanceSummary,
-                isLast = true,
-                onClick = { callbacks.openAppearanceSettings() },
-            ),
-        )
     }
 
     /** Anki cell: what the feature is for while the chosen Anki app is not
@@ -1070,7 +1085,7 @@ class SettingsRenderer(
                 ctx.getString(R.string.settings_anki_digest, state.deckName, state.cardName)
         }
         bindHubCell(
-            root.findViewById(R.id.rowConfigAnki),
+            root.findViewById(R.id.rowLearnAnki),
             HubCell(
                 iconRes = R.drawable.ic_card_stack,
                 title = ctx.getString(R.string.settings_cell_anki),
@@ -1094,11 +1109,12 @@ class SettingsRenderer(
             recordingsLoaded = if (recordingsLoaded) ctx.getString(R.string.local_audio_loaded_digest) else null,
         )
         bindHubCell(
-            root.findViewById(R.id.rowConfigTts),
+            root.findViewById(R.id.rowLearnTts),
             HubCell(
                 iconRes = R.drawable.ic_text_to_speech,
                 title = ctx.getString(R.string.settings_cell_tts),
                 summary = summary,
+                isLast = true,
                 onClick = { callbacks.openTtsVoicePicker() },
             ),
         )
@@ -1577,14 +1593,15 @@ class SettingsRenderer(
 
     // ── Refresh methods (called externally) ──────────────────────────────
 
-    /** Render the VM-owned root state: language names + every CONFIGURE cell
-     *  (icon chip + title + status digest). Called by the host on each
+    /** Render the VM-owned root state: language names + every CONFIGURE and
+     *  LANGUAGE LEARNING cell (icon chip + title + status digest). Called by the host on each
      *  [RootSettingsViewModel] emission. The power card, stale-pack card,
      *  Support cells (static), debug + footer are NOT here. */
     fun render(state: RootSettingsViewModel.UiState) {
         rowSourceLang.findViewById<TextView>(R.id.tvSourceLangValue).text = state.sourceName
         rowTargetLang.findViewById<TextView>(R.id.tvTargetLangValue).text = state.targetName
         bindConfigureCells(state)
+        bindLearningCells(state)
     }
 
     /** Settings's response to [Prefs.showOverlayIcon] changing externally

@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Yomitan dictionary manager (Settings → Configure → Yomitan).
+ * Yomitan dictionary manager (Settings → Language learning → Yomitan).
  *
  * Imports Yomitan dictionary zips and "Export Dictionary Collection" dumps
  * via SAF, validates them through [YomitanDictionaryStore], and lists them

@@ -175,7 +175,7 @@
 
         <!-- Ask settings sub-page: the saved questions, and the two prompts
              behind Ask (each opens LlmPromptEditorActivity). Reached from
-             the CONFIGURE hub's Ask cell. -->
+             the LANGUAGE LEARNING hub's Ask cell. -->
         <activity
             android:name=".ui.AskSettingsActivity"
             android:exported="false"

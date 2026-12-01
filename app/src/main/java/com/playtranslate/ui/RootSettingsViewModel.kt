@@ -105,7 +105,7 @@ internal fun ttsCellSummary(
  * Root Settings drill-down state, projected from [Prefs] + live system state.
  *
  * Scope (Stage 6, "right-sized"): this VM owns the state-dependent CONFIGURE
- * cells, their status **digests** (the hub-cell summary lines), and the
+ * and LANGUAGE LEARNING cells, their status **digests** (the hub-cell summary lines), and the
  * language names. The power card / capture-lifecycle surface and the stale-pack
  * update card are deliberately NOT here — they project live system state with
  * no pref to observe and stay imperative + resume-driven in [SettingsRenderer].
@@ -122,7 +122,7 @@ internal fun ttsCellSummary(
  */
 class RootSettingsViewModel(app: Application) : AndroidViewModel(app) {
 
-    /** Anki CONFIGURE cell. A tap opens [AnkiSettingsActivity] in every
+    /** Anki LANGUAGE LEARNING cell. A tap opens [AnkiSettingsActivity] in every
      *  state: that page is where a missing app or permission is told and
      *  fixed, and where the Anki app is chosen. Only the summary differs. */
     sealed interface AnkiCell {
@@ -134,7 +134,7 @@ class RootSettingsViewModel(app: Application) : AndroidViewModel(app) {
         data class Navigate(val deckName: String, val cardName: String) : AnkiCell
     }
 
-    /** TTS CONFIGURE cell. A tap opens the voice page in every state. */
+    /** TTS LANGUAGE LEARNING cell. A tap opens the voice page in every state. */
     sealed interface TtsCell {
         /** Engine availability not resolved yet (async check in flight). */
         object Loading : TtsCell
@@ -155,7 +155,7 @@ class RootSettingsViewModel(app: Application) : AndroidViewModel(app) {
         val translationOnline: String,
         val translationOffline: String,
         val hotkeysSummary: String,
-        /** Ask CONFIGURE cell digest: how many saved questions the Ask
+        /** Ask LANGUAGE LEARNING cell digest: how many saved questions the Ask
          *  section offers ([askDigest]). */
         val askSummary: String,
         val appearanceSummary: String,
@@ -180,7 +180,7 @@ class RootSettingsViewModel(app: Application) : AndroidViewModel(app) {
          *  the reason ("Trial ended", "Membership inactive", "Terms not
          *  accepted"), so the icon is what says the service is not in play. */
         val cloudAdmitted: Boolean,
-        /** Yomitan CONFIGURE cell digest: import prompt when empty,
+        /** Yomitan LANGUAGE LEARNING cell digest: import prompt when empty,
          *  dictionary count otherwise. Null until the first [refresh]
          *  resolves it (subtitle hidden). */
         val yomitanSummary: String? = null,

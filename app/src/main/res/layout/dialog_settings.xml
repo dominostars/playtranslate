@@ -494,19 +494,7 @@
                             android:id="@+id/rowConfigTranslationServices" />
 
                         <include layout="@layout/settings_row_hub"
-                            android:id="@+id/rowConfigAsk" />
-
-                        <include layout="@layout/settings_row_hub"
                             android:id="@+id/rowConfigHotkeys" />
-
-                        <include layout="@layout/settings_row_hub"
-                            android:id="@+id/rowConfigAnki" />
-
-                        <include layout="@layout/settings_row_hub"
-                            android:id="@+id/rowConfigYomitan" />
-
-                        <include layout="@layout/settings_row_hub"
-                            android:id="@+id/rowConfigTts" />
 
                         <include layout="@layout/settings_row_hub"
                             android:id="@+id/rowConfigAppearance" />
@@ -514,6 +502,45 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
+
+            <!-- ══════════════════════════════════════════════════════ -->
+            <!-- LANGUAGE LEARNING — the settings sub-pages of the      -->
+            <!--   features for studying the game's language. A player  -->
+            <!--   who only translates can leave all four alone.        -->
+            <!-- ══════════════════════════════════════════════════════ -->
+
+            <include layout="@layout/settings_group_header"
+                android:id="@+id/headerLearning" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/ptCard"
+                app:cardCornerRadius="@dimen/pt_radius"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/ptDivider"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <include layout="@layout/settings_row_hub"
+                        android:id="@+id/rowLearnAsk" />
+
+                    <include layout="@layout/settings_row_hub"
+                        android:id="@+id/rowLearnAnki" />
+
+                    <include layout="@layout/settings_row_hub"
+                        android:id="@+id/rowLearnYomitan" />
+
+                    <include layout="@layout/settings_row_hub"
+                        android:id="@+id/rowLearnTts" />
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- ══════════════════════════════════════════════════════ -->
             <!-- TOOLS — standalone utilities (e.g. the dictionary).   -->
