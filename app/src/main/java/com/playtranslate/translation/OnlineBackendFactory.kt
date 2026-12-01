@@ -2,6 +2,7 @@ package com.playtranslate.translation
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.playtranslate.CaptureService
 import com.playtranslate.Prefs
 import com.playtranslate.R
 import kotlinx.serialization.json.JsonElement
@@ -73,6 +74,14 @@ object OnlineBackendFactory {
                 keyProvider = { OnlineServiceStore.readKey(id) },
                 enabledProvider = { current().enabled },
                 cooldownState = CooldownState(appContext, id),
+                // The recent lines, from the live recording backend, as the
+                // LLMs' {context} reads them (PlayTranslateApplication):
+                // never force-inits the recorder, and empty whenever the
+                // user's switch is off.
+                recentLinesProvider = { source, target, screenText ->
+                    CaptureService.instance?.translationLogRecorderIfInitialized
+                        ?.recentSourceLinesFor(source, target, screenText) ?: emptyList()
+                },
             )
             ServiceType.LINGVA -> LingvaBackend(
                 id = id,

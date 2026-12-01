@@ -1,5 +1,6 @@
 package com.playtranslate.translation
 
+import android.util.Log
 import com.playtranslate.PtJson
 import com.playtranslate.R
 import kotlinx.coroutines.CancellationException
@@ -59,6 +60,15 @@ class DeepLRateLimitException : IOException("DeepL rate limit exceeded"), Classi
  *
  * [client] is injectable for tests (canned-response interceptor); in
  * production we instantiate a default [OkHttpClient].
+ *
+ * **Context.** DeepL translates each text of a request by itself, the
+ * texts of one request included, and takes one `context` string beside
+ * them: text that is read with each of them and is not translated or
+ * billed. It is meant for text of the document in the source language,
+ * not for instructions, so what goes there is plain lines with no
+ * heading ([contextFor]): the recent lines, then the screen the call's
+ * text stands on. That is what an online LLM gets through its prompt, in
+ * the one form this field takes.
  */
 class DeepLBackend(
     // Identity is parameterized (defaults preserve the legacy singleton)
@@ -75,7 +85,15 @@ class DeepLBackend(
      *  constructor call to pass one. */
     private val cooldownState: CooldownState = CooldownState(context = null, backendId = id),
     private val client: OkHttpClient = PtHttp.clientBuilder().build(),
-) : TranslationBackend, QuotaAware, BatchTranslator, Cooldownable {
+    /** The recent lines a call is translated in view of, as their source
+     *  texts, oldest first; empty when there are none or the user's switch
+     *  is off ([com.playtranslate.translationlog.TranslationLogRecorder.recentSourceLinesFor]).
+     *  Handed the screen text the same call sends, or null, so a line that
+     *  text holds is not sent twice. Read on the IO dispatcher at each
+     *  call; must be thread-safe and must not throw. */
+    private val recentLinesProvider: (source: String, target: String, screenText: String?) -> List<String> =
+        { _, _, _ -> emptyList() },
+) : TranslationBackend, QuotaAware, BatchTranslator, ScreenTextTranslator, Cooldownable {
 
     override val requiresInternet: Boolean = true
     override val isDegradedFallback: Boolean = false
@@ -182,11 +200,19 @@ class DeepLBackend(
             // request; returning false lets the waterfall fall back cleanly.
             source != "th" && target != "th"
 
-    override suspend fun translate(text: String, source: String, target: String): String {
+    override suspend fun translate(text: String, source: String, target: String): String =
+        translateOne(text, source, target, screenText = null)
+
+    /** [ScreenTextTranslator]: [text] in view of the screen text it was cut
+     *  from, which goes in the request's `context` and is not translated. */
+    override suspend fun translate(text: String, source: String, target: String, screenText: String): String =
+        translateOne(text, source, target, screenText)
+
+    private suspend fun translateOne(text: String, source: String, target: String, screenText: String?): String {
         // Single-text path now delegates to the same request helper as
         // the batch path — keeps the body shape identical and avoids
         // drift between the two.
-        val out = postTranslate(listOf(text), source, target)
+        val out = postTranslate(listOf(text), source, target, screenText)
         return out.firstOrNull() ?: throw StructuralFailureException(
             "No translation in DeepL response", BackendFailure.BAD_RESPONSE,
         )
@@ -207,7 +233,13 @@ class DeepLBackend(
                 serverAnswered = false,
             )
         }
-        val out = postTranslate(texts, source, target)
+        // A capture's groups: DeepL translates each by itself, so the
+        // others reach it only as context. One context serves the whole
+        // request, so it is all of them, each text's own among them (as in
+        // DeepL's own example of a text sent as the context of a request it
+        // is part of). One text alone has no others.
+        val screen = texts.takeIf { it.size > 1 }?.joinToString("\n")
+        val out = postTranslate(texts, source, target, screen)
         if (out.size != texts.size) {
             throw BatchParseException("DeepL returned ${out.size} translations for ${texts.size} inputs")
         }
@@ -217,11 +249,13 @@ class DeepLBackend(
     /** Shared request body builder + response parser. Used by both the
      *  single-text [translate] and the batched [translateBatch] paths.
      *  Returns the raw list of translation strings from DeepL's
-     *  positional `translations` array. */
+     *  positional `translations` array. [screen] is the screen text the
+     *  call's texts stand on, or null ([contextFor]). */
     private suspend fun postTranslate(
         texts: List<String>,
         source: String,
         target: String,
+        screen: String?,
     ): List<String> = withContext(Dispatchers.IO) {
         clearCooldownIfCredentialsChanged()
         val apiKey = keyProvider()?.takeIf { it.isNotBlank() }
@@ -230,10 +264,14 @@ class DeepLBackend(
             )
 
         val host = hostFor(apiKey)
+        val context = contextFor(source, target, screen)
         val body = buildJsonObject {
             putJsonArray("text") { texts.forEach { add(it) } }
             put("target_lang", toDeepLCode(target))
             put("source_lang", toDeepLCode(source))
+            // No field at all without one: the request DeepL got before
+            // it was given any.
+            if (context != null) put("context", context)
         }.toString()
         val request = Request.Builder()
             .url("https://$host/v2/translate")
@@ -299,6 +337,25 @@ class DeepLBackend(
             cooldownState.recordNetworkFailure("Connection failed")
             throw e
         }
+    }
+
+    /**
+     * A request's `context`, or null when there is nothing to send: the
+     * recent lines ([recentLinesProvider], the user's switch), then
+     * [screen], the screen text the call's texts stand on (the text one
+     * sentence was cut from, or a batch's own texts), one line under the
+     * other, oldest first, so the text nearest the call's stands last.
+     * Plain text and nothing else: the field is read as part of the
+     * document, and a heading or an arrow would be read as that too.
+     *
+     * The log line is the one sign on a device that a request carried
+     * one: its length, never the text.
+     */
+    private fun contextFor(source: String, target: String, screen: String?): String? {
+        val lines = recentLinesProvider(source, target, screen) + listOfNotNull(screen)
+        val context = lines.joinToString("\n").takeIf { it.isNotBlank() } ?: return null
+        Log.d(TAG, "context: ${context.length} chars")
+        return context
     }
 
     /** Thin wrapper over [fetchUsageRaw] for the [QuotaAware] capability.
@@ -367,6 +424,8 @@ class DeepLBackend(
     }
 
     companion object {
+        private const val TAG = "DeepLBackend"
+
         /** DeepL's documented per-request cap is 50 strings (or 128 KiB).
          *  OCR rarely produces this many groups; the cap exists so a
          *  pathological capture refuses the batch cleanly rather than

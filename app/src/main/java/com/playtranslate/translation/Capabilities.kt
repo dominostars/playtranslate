@@ -150,7 +150,8 @@ interface BatchTranslator {
  * Backends that can translate one text IN VIEW OF the screen text it was
  * cut from ([SentenceScreenText]): the online LLMs, whose prompt has a
  * place for it (`{context}`,
- * [com.playtranslate.translation.llm.LlmPromptTemplates.onlineContext]).
+ * [com.playtranslate.translation.llm.LlmPromptTemplates.onlineContext]),
+ * and DeepL, whose request has a field for it ([DeepLBackend]).
  * The registry's single-text pass smart-casts to this when the call has a
  * screen text and makes the plain [TranslationBackend.translate] call
  * otherwise, so a backend without it translates the sentence alone, as

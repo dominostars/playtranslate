@@ -57,4 +57,40 @@ class ContextRingTest {
         assertTrue(block, block.contains("src- → tr-"))
         assertTrue(ring("").shown(onScreenKey = "").isNotEmpty())
     }
+
+    // ── [ContextRing.sourceLines]: the same read, the sources alone ──────
+
+    @Test fun `the source lines are the block's lines without their translations, oldest first`() {
+        val ring = ring("aaa", "bbb")
+        assertEquals(listOf("src-aaa", "src-bbb"), ring.sourceLines("ja", "en", now))
+        val block = ring.shown(onScreenKey = null)
+        assertTrue(block, block.indexOf("src-aaa") in 0 until block.indexOf("src-bbb"))
+    }
+
+    @Test fun `the source lines skip what the screen holds and go to what came before it`() {
+        val ring = ring("one", "two", "sc1", "sc2", "sc3")
+        assertEquals(listOf("src-sc1", "src-sc2", "src-sc3"), ring.sourceLines("ja", "en", now))
+        assertEquals(
+            listOf("src-one", "src-two"),
+            ring.sourceLines("ja", "en", now, onScreenKey = "sc1 sc2 sc3"),
+        )
+        assertEquals(emptyList<String>(), ring("aaa").sourceLines("ja", "en", now, onScreenKey = "aaa"))
+    }
+
+    @Test fun `the source lines are of the same pair and no older than the block's`() {
+        val ring = ring("aaa")
+        assertEquals(emptyList<String>(), ring.sourceLines("ja", "fr", now))
+        assertEquals(emptyList<String>(), ring.sourceLines("zh", "en", now))
+        assertEquals(listOf("src-aaa"), ring.sourceLines("ja", "en", now + ContextRing.MAX_AGE_MS))
+        assertEquals(emptyList<String>(), ring.sourceLines("ja", "en", now + ContextRing.MAX_AGE_MS + 1))
+        assertEquals("", ring.block("ja", "en", now + ContextRing.MAX_AGE_MS + 1))
+    }
+
+    @Test fun `a source line over the budget is left out, and the lines within it stay`() {
+        val ring = ContextRing().apply {
+            push(ContextRing.ContextPair("short", "tr", now, "k1", "ja", "en"))
+            push(ContextRing.ContextPair("x".repeat(ContextRing.MAX_CHARS + 1), "tr", now, "k2", "ja", "en"))
+        }
+        assertEquals(listOf("short"), ring.sourceLines("ja", "en", now))
+    }
 }

@@ -150,6 +150,23 @@ class TranslationLogRecorderTest {
     }
 
     @Test
+    fun theSourceLinesFollowTheSameSwitchAndTheSameScreenSkipAsTheBlock() {
+        recorder.onShown("こんにちは、世界のみなさん。", "Hello, everyone.", box, SourceLangId.JA, "en")
+        assertEquals(listOf("こんにちは、世界のみなさん。"), recorder.recentSourceLinesFor("ja", "en"))
+        // On the call's screen: left out, as the block leaves it out.
+        assertEquals(
+            emptyList<String>(),
+            recorder.recentSourceLinesFor("ja", "en", screenText = "アリス\nこんにちは、世界のみなさん。 それから？"),
+        )
+        // The switch off: none, with the line still in the ring.
+        Prefs(ctx).llmContextEnabled = false
+        assertEquals(emptyList<String>(), recorder.recentSourceLinesFor("ja", "en"))
+        assertEquals("", recorder.contextBlockFor("ja", "en"))
+        Prefs(ctx).llmContextEnabled = true
+        assertEquals(listOf("こんにちは、世界のみなさん。"), recorder.recentSourceLinesFor("ja", "en"))
+    }
+
+    @Test
     fun replaceUpdatesTheSameRowAndTheRing() {
         recorder.onShown("こんにちは、世界", "Hello, world", box, SourceLangId.JA, "en")
         recorder.onShown("こんにちは、世界のみなさん。", "Hello, everyone in the world.", box, SourceLangId.JA, "en")

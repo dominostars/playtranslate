@@ -974,7 +974,9 @@ class Prefs internal constructor(
 
     /** Feed the last few translated lines to LLM-tier backends as `{context}`
      *  in the Translation prompt (Translation Services → Advanced LLM
-     *  Configuration). Ephemeral in-memory pairs only — independent of
+     *  Configuration), and to DeepL, as their source texts, in its
+     *  request's `context`. The name is older than DeepL's part.
+     *  Ephemeral in-memory pairs only — independent of
      *  [translationHistoryEnabled]; see
      *  [com.playtranslate.translationlog.TranslationLogRecorder]. */
     var llmContextEnabled: Boolean

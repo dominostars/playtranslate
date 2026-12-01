@@ -2257,8 +2257,10 @@
          cost ~9 ms each at on-device prefill, which would roughly double
          on-device LLM latency. "AI translators" are the services that carry
          the service_llm_badge chip, not every translation service: use the
-         chip's word for "AI". -->
-    <string name="settings_llm_context_subtitle">Online only. Give online AI translators the last few lines of recorded text for more consistent pronouns and names.</string>
+         chip's word for "AI". DeepL carries no chip and is named by itself
+         because it is the one other service that takes the lines; "DeepL"
+         is a product name and stays as written. -->
+    <string name="settings_llm_context_subtitle">Online only. Give online AI translators and DeepL the last few lines of recorded text for more consistent pronouns and names.</string>
     <!-- Title of the System-prompt row on the Translation services page;
          also the editor screen's toolbar title. -->
     <string name="llm_prompt_row_system_title">System prompt</string>

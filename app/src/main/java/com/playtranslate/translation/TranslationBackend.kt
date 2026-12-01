@@ -79,7 +79,9 @@ interface TranslationBackend {
      *  user has LLM context enabled: shorts ride the LLM batch so
      *  context-sensitive one-worders (dialogue choices) keep their context.
      *  On-device LLMs stay false — their templates hardcode context OFF for
-     *  prefill latency. */
+     *  prefill latency. DeepL stays false too, though it sends the same
+     *  recent lines in its request's `context`: the bypass was decided for
+     *  the LLMs, and nobody has decided it for DeepL. */
     val providesLlmContext: Boolean get() = false
 
     /** Synchronous gate that excludes a backend from the waterfall when

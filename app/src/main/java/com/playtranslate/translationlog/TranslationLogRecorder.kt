@@ -24,7 +24,8 @@ private const val TAG = "TranslationLogRecorder"
  *  - [TranslationHistoryStore] when [Prefs.translationHistoryEnabled] —
  *    durable, user-managed;
  *  - [ContextRing] when [Prefs.llmContextEnabled] — ephemeral pairs read
- *    by [com.playtranslate.translation.llm.LlmPromptTemplates.contextProvider].
+ *    by [com.playtranslate.translation.llm.LlmPromptTemplates.contextProvider]
+ *    ([contextBlockFor]) and by DeepL ([recentSourceLinesFor]).
  *
  * Passive by design (no thread, no run-gate): the pipeline seams call in.
  * All mutating entry points are MAIN-THREAD ONLY (every seam already runs
@@ -34,8 +35,8 @@ private const val TAG = "TranslationLogRecorder"
  * commit always lands after that commit's insert; no pre-clear write can
  * resurrect cleared history. A future non-Main caller would break that
  * guarantee and would need a write-generation barrier here;
- * [contextBlockFor] is the one cross-thread read and is safe via the
- * ring's snapshot semantics and live pref reads. Every entry point
+ * [contextBlockFor] and [recentSourceLinesFor] are the cross-thread reads
+ * and are safe via the ring's snapshot semantics and live pref reads. Every entry point
  * swallows its own failures — a recorder bug must never reach a capture
  * loop (the LogTraceRecorder contract).
  *
@@ -364,6 +365,25 @@ class TranslationLogRecorder(
         } catch (e: Exception) {
             Log.w(TAG, "contextBlockFor failed: ${e.message}")
             ""
+        }
+    }
+
+    /** [contextBlockFor]'s lines as their source texts alone, oldest first
+     *  ([ContextRing.sourceLines]), for the service that sends context as
+     *  plain text of the source language
+     *  ([com.playtranslate.translation.DeepLBackend]). The same switch, the
+     *  same ring, the same skip of what [screenText] holds; empty where
+     *  [contextBlockFor] is "". Thread-safe, as that is. */
+    fun recentSourceLinesFor(sourceLang: String, targetLang: String, screenText: String? = null): List<String> {
+        return try {
+            if (!prefs.llmContextEnabled) emptyList()
+            else ring.sourceLines(
+                sourceLang, targetLang, System.currentTimeMillis(),
+                onScreenKey = screenText?.let { LogWriteGate.normalizedKey(it, sourceLang) },
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "recentSourceLinesFor failed: ${e.message}")
+            emptyList()
         }
     }
 
