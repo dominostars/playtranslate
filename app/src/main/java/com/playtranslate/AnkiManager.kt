@@ -18,13 +18,31 @@ import kotlinx.coroutines.flow.update
 
 private const val TAG = "AnkiManager"
 
+/** Whether cards can be saved to an Anki app: [AnkiManager.readiness]. */
+enum class AnkiReadiness {
+    /** The app is not on the device. */
+    NOT_INSTALLED,
+    /** Installed, but the user has not allowed its card permission. */
+    NEEDS_PERMISSION,
+    READY,
+}
+
 /**
- * Communicates with AnkiDroid via its public content provider.
+ * Communicates with an Anki app ([app]: AnkiDroid, or a fork that serves
+ * the same content provider under its own package id) via that provider.
  * No external library dependency — we call the content provider directly.
+ *
+ * [app] is the user's chosen app unless a caller names one, and is fixed
+ * for the instance: work that spans a background query (a send, a saved
+ * deck's check) keeps one instance, so it cannot start on one app and end
+ * on another when the user changes the choice meanwhile.
  *
  * All methods that perform I/O must be called from a background thread (IO dispatcher).
  */
-class AnkiManager(private val context: Context) {
+class AnkiManager(
+    private val context: Context,
+    val app: AnkiApp = Prefs(context).ankiApp,
+) {
 
     /**
      * Lightweight snapshot of an AnkiDroid note type, returned by [getModels].
@@ -37,23 +55,20 @@ class AnkiManager(private val context: Context) {
         val type: Int,
     )
 
-    companion object {
-        const val PERMISSION = "com.ichi2.anki.permission.READ_WRITE_DATABASE"
+    private val deckUri  = "content://${app.authority}/decks".toUri()
+    private val noteUri  = "content://${app.authority}/notes".toUri()
+    /** Raw-SQL counterpart to [noteUri]: `selection` is a WHERE clause on
+     *  the notes table (columns _id, mid, flds, sfld, csum, tags…) rather
+     *  than Anki browser-search syntax. Used to hit the csum index. */
+    private val notesV2Uri = "content://${app.authority}/notes_v2".toUri()
+    private val modelUri = "content://${app.authority}/models".toUri()
+    private val mediaUri = "content://${app.authority}/media".toUri()
 
-        private const val AUTHORITY = "com.ichi2.anki.flashcards"
+    companion object {
         private const val FILE_PROVIDER_AUTHORITY = "com.playtranslate.fileprovider"
 
         /** AnkiDroid field separator (ASCII 31, unit separator) */
         private const val SEP = "\u001f"
-
-        private val DECK_URI  = "content://$AUTHORITY/decks".toUri()
-        private val NOTE_URI  = "content://$AUTHORITY/notes".toUri()
-        /** Raw-SQL counterpart to [NOTE_URI]: `selection` is a WHERE clause on
-         *  the notes table (columns _id, mid, flds, sfld, csum, tags…) rather
-         *  than Anki browser-search syntax. Used to hit the csum index. */
-        private val NOTES_V2_URI = "content://$AUTHORITY/notes_v2".toUri()
-        private val MODEL_URI = "content://$AUTHORITY/models".toUri()
-        private val MEDIA_URI = "content://$AUTHORITY/media".toUri()
 
         private val _noteAddedTick = MutableStateFlow(0)
         /** Bumped after each successful note insert. UI surfaces that show
@@ -78,21 +93,27 @@ class AnkiManager(private val context: Context) {
                 .replace("*", "\\*").replace("_", "\\_")
     }
 
-    fun isAnkiDroidInstalled(): Boolean = try {
-        context.packageManager.getPackageInfo("com.ichi2.anki", 0)
-        true
-    } catch (e: PackageManager.NameNotFoundException) {
-        false
+    /**
+     * Whether cards can be saved to [app] now. The ONE answer to "is Anki
+     * usable": an add-to-Anki action shows the Anki page on anything but
+     * [AnkiReadiness.READY], and that page reads the same value to decide
+     * what it offers. No caller checks the install or the permission for
+     * itself.
+     */
+    fun readiness(): AnkiReadiness = when {
+        !app.isInstalled(context.packageManager) -> AnkiReadiness.NOT_INSTALLED
+        ContextCompat.checkSelfPermission(context, app.permission) !=
+            PackageManager.PERMISSION_GRANTED -> AnkiReadiness.NEEDS_PERMISSION
+        else -> AnkiReadiness.READY
     }
 
-    fun hasPermission(): Boolean =
-        ContextCompat.checkSelfPermission(context, PERMISSION) == PackageManager.PERMISSION_GRANTED
+    val isReady: Boolean get() = readiness() == AnkiReadiness.READY
 
     /** Returns a map of deckId → deckName from AnkiDroid. */
     fun getDecks(): Map<Long, String> {
         val result = linkedMapOf<Long, String>()
         try {
-            context.contentResolver.query(DECK_URI, null, null, null, null)?.use { cursor ->
+            context.contentResolver.query(deckUri, null, null, null, null)?.use { cursor ->
                 // Try both naming conventions used across AnkiDroid versions
                 val idCol   = cursor.getColumnIndex("deck_id").takeIf { it >= 0 }
                     ?: cursor.getColumnIndex("_id")
@@ -117,14 +138,13 @@ class AnkiManager(private val context: Context) {
      * PlayTranslate's. Words with no match are omitted from the result.
      *
      * Detection rides Anki's `csum` index (first-field checksum) via the
-     * raw-SQL [NOTES_V2_URI]; each candidate is then verified by comparing
+     * raw-SQL [notesV2Uri]; each candidate is then verified by comparing
      * the stripped first field (guarding the 32-bit-hash collision), and the
      * owning deck(s) are read from each note's `cards` sub-URI.
      *
-     * Best-effort and silent: returns an empty map when AnkiDroid is absent,
+     * Best-effort and silent: returns an empty map when the app is absent,
      * permission is missing, or any query fails. Callers should gate on
-     * [isAnkiDroidInstalled] + [hasPermission] and must invoke this from a
-     * background thread (binder IPC).
+     * [isReady] and must invoke this from a background thread (binder IPC).
      */
     fun decksByWord(words: List<String>): Map<String, List<String>> {
         val cleaned = words.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -150,7 +170,7 @@ class AnkiManager(private val context: Context) {
             val csums = cleaned.map { AnkiCsum.checksum(AnkiCsum.stripHtml(it)) }.distinct()
             val sel = "csum IN (${csums.joinToString(",") { "?" }})"
             context.contentResolver.query(
-                NOTES_V2_URI, arrayOf("_id", "flds"), sel,
+                notesV2Uri, arrayOf("_id", "flds"), sel,
                 csums.map { it.toString() }.toTypedArray(), null,
             )?.use { c ->
                 val idCol = c.getColumnIndex("_id")
@@ -171,7 +191,7 @@ class AnkiManager(private val context: Context) {
                 val q = ankiSearchEscape(w)
                 val sel = MATCH_FIELDS.joinToString(" OR ") { f -> "$f:\"$q\"" }
                 context.contentResolver.query(
-                    NOTE_URI, arrayOf("_id"), sel, null, null,
+                    noteUri, arrayOf("_id"), sel, null, null,
                 )?.use { c ->
                     val idCol = c.getColumnIndex("_id")
                     if (idCol >= 0) while (c.moveToNext()) {
@@ -191,7 +211,7 @@ class AnkiManager(private val context: Context) {
             val deckIds = linkedSetOf<Long>()
             for (noteId in noteIds) {
                 try {
-                    val cardsUri = Uri.withAppendedPath(NOTE_URI, "$noteId/cards")
+                    val cardsUri = Uri.withAppendedPath(noteUri, "$noteId/cards")
                     context.contentResolver.query(
                         cardsUri, arrayOf("deck_id"), null, null, null,
                     )?.use { c ->
@@ -298,7 +318,7 @@ class AnkiManager(private val context: Context) {
             put("css", spec.css + accentCssOverride())
         }
         val modelId = try {
-            val uri = context.contentResolver.insert(MODEL_URI, cv) ?: run {
+            val uri = context.contentResolver.insert(modelUri, cv) ?: run {
                 Log.e(TAG, "Model insert returned null URI")
                 return null
             }
@@ -344,7 +364,7 @@ class AnkiManager(private val context: Context) {
      *  is absent. Throws on query failure so the caller can distinguish
      *  "couldn't look" from "looked, empty". */
     private fun readStoredTemplate(modelId: Long): Pair<String?, String?> {
-        val templateUri = Uri.withAppendedPath(MODEL_URI, "$modelId/templates/0")
+        val templateUri = Uri.withAppendedPath(modelUri, "$modelId/templates/0")
         var qfmt: String? = null
         var afmt: String? = null
         context.contentResolver.query(
@@ -377,7 +397,7 @@ class AnkiManager(private val context: Context) {
      * loudly.
      */
     private fun installTemplates(modelId: Long, spec: PtModels.Spec): Boolean {
-        val templateUri = Uri.withAppendedPath(MODEL_URI, "$modelId/templates/0")
+        val templateUri = Uri.withAppendedPath(modelUri, "$modelId/templates/0")
         val tv = ContentValues().apply {
             put("question_format", spec.qfmt)
             put("answer_format", spec.afmt)
@@ -422,7 +442,7 @@ class AnkiManager(private val context: Context) {
      */
     private fun queryAllModels(): List<ModelInfo> {
         val result = mutableListOf<ModelInfo>()
-        val cursor = context.contentResolver.query(MODEL_URI, null, null, null, null)
+        val cursor = context.contentResolver.query(modelUri, null, null, null, null)
             ?: throw IllegalStateException("models query returned null cursor")
         cursor.use { cursor ->
             val idCol     = cursor.getColumnIndex("_id")
@@ -485,7 +505,7 @@ class AnkiManager(private val context: Context) {
             put("did", deckId)
         }
         return try {
-            val noteUri = context.contentResolver.insert(NOTE_URI, cv) ?: return false
+            val added = context.contentResolver.insert(noteUri, cv) ?: return false
             val cardValues = ContentValues().apply { put("deck_id", deckId) }
 
             // Baseline: move cards/0 directly. AnkiDroid 2.23.x ignores
@@ -500,7 +520,7 @@ class AnkiManager(private val context: Context) {
             // the only generated card, so enumeration is a pure
             // additive enhancement.
             try {
-                val zeroUri = Uri.withAppendedPath(noteUri, "cards/0")
+                val zeroUri = Uri.withAppendedPath(added, "cards/0")
                 context.contentResolver.update(zeroUri, cardValues, null, null)
             } catch (e: Exception) {
                 Log.e(TAG, "card deck update failed for ord=0: ${e.message}", e)
@@ -514,7 +534,7 @@ class AnkiManager(private val context: Context) {
             // handled and the worst-case degradation is "second card
             // lands in default deck", which is the pre-multi-card
             // behavior anyway.
-            val cardsUri = Uri.withAppendedPath(noteUri, "cards")
+            val cardsUri = Uri.withAppendedPath(added, "cards")
             try {
                 context.contentResolver.query(cardsUri, arrayOf("ord"), null, null, null)
                     ?.use { cursor ->
@@ -523,7 +543,7 @@ class AnkiManager(private val context: Context) {
                         while (cursor.moveToNext()) {
                             val ord = cursor.getInt(ordCol)
                             if (ord == 0) continue  // already moved above
-                            val cardUri = Uri.withAppendedPath(noteUri, "cards/$ord")
+                            val cardUri = Uri.withAppendedPath(added, "cards/$ord")
                             try {
                                 context.contentResolver.update(cardUri, cardValues, null, null)
                             } catch (e: Exception) {
@@ -551,7 +571,7 @@ class AnkiManager(private val context: Context) {
         return try {
             val fileUri = FileProvider.getUriForFile(context, FILE_PROVIDER_AUTHORITY, file)
             context.grantUriPermission(
-                "com.ichi2.anki", fileUri,
+                app.packageName, fileUri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
             // AnkiDroid builds the stored name as "<preferred>_<unique>.<ext>",
@@ -561,7 +581,7 @@ class AnkiManager(private val context: Context) {
                 put("file_uri", fileUri.toString())
                 put("preferred_name", file.nameWithoutExtension)
             }
-            val resultUri = context.contentResolver.insert(MEDIA_URI, cv) ?: run {
+            val resultUri = context.contentResolver.insert(mediaUri, cv) ?: run {
                 Log.e(TAG, "addMedia insert returned null")
                 return null
             }

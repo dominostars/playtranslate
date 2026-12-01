@@ -161,15 +161,16 @@ class DictionaryLookupActivity : SettingsSubPageActivity() {
     }
 
     private fun launchAnki(rowState: RowState) {
-        val ankiManager = AnkiManager(this)
-        if (!ankiManager.isAnkiDroidInstalled()) {
-            showAnkiNotInstalledDialog(this)
+        // The chosen Anki app is not ready: the Anki page, pushed over
+        // this screen. Back returns to the row.
+        if (!AnkiManager(this).isReady) {
+            showAnkiSetup(this)
             return
         }
         val state = vm.state.value
         val readingForExtra = rowState.reading
             .takeIf { it.isNotEmpty() && it != rowState.displayWord } ?: ""
-        val intent = Intent(this, AnkiPermissionActivity::class.java).apply {
+        val intent = Intent(this, WordAnkiReviewActivity::class.java).apply {
             putExtra(WordAnkiReviewActivity.EXTRA_WORD, rowState.displayWord)
             putExtra(WordAnkiReviewActivity.EXTRA_READING, readingForExtra)
             putExtra(WordAnkiReviewActivity.EXTRA_POS, rowState.ankiPos)

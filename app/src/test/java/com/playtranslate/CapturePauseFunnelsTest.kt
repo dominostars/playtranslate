@@ -362,6 +362,25 @@ class CapturePauseFunnelsTest {
         )
     }
 
+    // Allowing access and picking a deck takes longer than a look at a word,
+    // and the user comes back for the card they were after. Mutation: the
+    // Anki page's stash expires, as a word page's does.
+    @Test fun `a sheet that stepped aside for the Anki page comes back however long the set-up took, ready to step aside again`() {
+        capture()
+        val sheet = panel() as com.playtranslate.ui.CaptureResultOverlay
+        sheet.onNavigateToAnkiSetup!!(result(), null)
+        settle()
+        assertNull("the sheet stepped aside", panel())
+
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
+
+        controller().onCaptureDetailBackPressed(Display.DEFAULT_DISPLAY)
+        settle()
+        val back = panel() as com.playtranslate.ui.CaptureResultOverlay?
+        assertNotNull("shown again", back)
+        assertNotNull("and wired for a second visit to the page", back!!.onNavigateToAnkiSetup)
+    }
+
     @Test fun `a sheet that stepped aside for a word's page still stays gone after its wait`() {
         capture()
         controller().stashCaptureOverlayForReshow(Display.DEFAULT_DISPLAY, result(), CaptureService.DEFAULT_REGION)

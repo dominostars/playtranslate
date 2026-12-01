@@ -150,8 +150,8 @@ class WordDetailBinder(
     }
 
     /** Everything the editable word review needs — the host decides HOW to
-     *  present it (child DialogFragment, or the Anki activity trampoline
-     *  until the workspace grows its own editor page). [target] is [word] as
+     *  present it (a child DialogFragment, or the workspace's editor
+     *  page). [target] is [word] as
      *  it was found in the sentence, which the review's sentence card places
      *  among the sentence's words ([withCardTarget]). [notes] is the text
      *  the review's Notes boxes start with ([putAnkiNotes]): the text of
@@ -257,12 +257,11 @@ class WordDetailBinder(
             lookupReading: String?,
         ) {}
 
-        /** Open the editable word review for [args]. The host owns the
-         *  AnkiDroid-permission gate (rationale + request on an Activity;
-         *  the trampoline handles it on the workspace path). */
+        /** Open the editable word review for [args], or, while the chosen
+         *  Anki app is not ready, the Anki page in its place
+         *  ([showAnkiSetup]). The host owns that choice: it knows the
+         *  surface either one opens on. */
         fun openAnkiReview(args: WordAnkiArgs)
-
-        fun showAnkiNotInstalled()
 
         /** One-tap landed on NeedsMapping: the fragment host opens the
          *  field-mapping dialog; the workspace host falls back to the
@@ -755,7 +754,6 @@ class WordDetailBinder(
             )
             scrollView?.scrollTo(0, 0)
 
-            val ankiManager = AnkiManager(ctx)
             btnAddAnki.isVisible = true
             // Tap opens the editable review (default action). Long-press is
             // the headless one-tap shortcut — documented by the pro-tip
@@ -764,18 +762,10 @@ class WordDetailBinder(
             pill = PillAnkiButton(
                 btnAddAnki,
                 onTap = {
-                    if (!ankiManager.isAnkiDroidInstalled()) {
-                        ui.showAnkiNotInstalled()
-                    } else {
-                        ui.openAnkiReview(ankiReviewArgs(word, lookupForm, primary, screenshotPath, defResult))
-                    }
+                    ui.openAnkiReview(ankiReviewArgs(word, lookupForm, primary, screenshotPath, defResult))
                 },
                 onHold = {
-                    if (!ankiManager.isAnkiDroidInstalled()) {
-                        ui.showAnkiNotInstalled()
-                    } else {
-                        oneTapWordFromDetail(pill, word, lookupForm, primary, entries, screenshotPath, defResult)
-                    }
+                    oneTapWordFromDetail(pill, word, lookupForm, primary, entries, screenshotPath, defResult)
                 },
             )
 
@@ -973,8 +963,7 @@ class WordDetailBinder(
         defResult: DefinitionResult?,
     ) {
         val fallback = ankiReviewArgs(word, lookupForm, entry, screenshotPath, defResult)
-        val ankiManager = AnkiManager(ctx)
-        if (!ankiManager.hasPermission()) {
+        if (!AnkiManager(ctx).isReady) {
             ui.openAnkiReview(fallback)
             return
         }
@@ -1146,26 +1135,18 @@ class WordDetailBinder(
         ).copy(gameAudio = false)
 
     private fun reviewDictionaryWord(unit: SourceWordLookup.Resolved) {
-        if (!AnkiManager(ctx).isAnkiDroidInstalled()) {
-            ui.showAnkiNotInstalled()
-            return
-        }
         ui.openAnkiReview(dictionaryWordAnkiArgs(unit, dictionaryWordFields(unit)))
     }
 
     /** The held Anki button of a dictionary word's row: its word card at
      *  once, by the page's own one-tap rules ([oneTapWordFromDetail]: the
-     *  editable review where the permission or the deck is missing). */
+     *  editable review where the deck is missing, the Anki page where the
+     *  chosen Anki app is not ready). */
     private fun oneTapDictionaryWord(unit: SourceWordLookup.Resolved) {
-        val ankiManager = AnkiManager(ctx)
-        if (!ankiManager.isAnkiDroidInstalled()) {
-            ui.showAnkiNotInstalled()
-            return
-        }
         val fields = dictionaryWordFields(unit)
         val fallback = dictionaryWordAnkiArgs(unit, fields)
         val prefs = Prefs(ctx.applicationContext)
-        if (!ankiManager.hasPermission() || prefs.ankiDeckId < 0L) {
+        if (!AnkiManager(ctx).isReady || prefs.ankiDeckId < 0L) {
             ui.openAnkiReview(fallback)
             return
         }
@@ -1702,16 +1683,12 @@ class WordDetailBinder(
                 )
 
                 override fun onTrailing(row: RowState, shown: DefRow.Trailing) {
-                    if (!AnkiManager(ctx).isAnkiDroidInstalled()) {
-                        ui.showAnkiNotInstalled()
-                    } else {
-                        ui.openAnkiReview(
-                            rowAnkiArgs(
-                                row, ankiSentence(),
-                                args?.screenshotPath, sourceLangId,
-                            ),
-                        )
-                    }
+                    ui.openAnkiReview(
+                        rowAnkiArgs(
+                            row, ankiSentence(),
+                            args?.screenshotPath, sourceLangId,
+                        ),
+                    )
                 }
 
                 // The page's one speech job, shared with its header chips: a
@@ -1991,12 +1968,12 @@ class WordDetailBinder(
     /**
      * Asynchronously checks whether [word] already has an Anki note and, if
      * so, appends a passive deck pill to [badgeRow] (revealing the row even
-     * when the word carries no Common/stars badge). Silent when AnkiDroid is
-     * absent, unauthorized, or the word isn't mined.
+     * when the word carries no Common/stars badge). Silent when the chosen
+     * Anki app is not ready, or the word isn't mined.
      */
     private fun maybeAddAnkiDeckBadge(badgeRow: FlowLayout, word: String) {
         val anki = AnkiManager(ctx)
-        if (!anki.isAnkiDroidInstalled() || !anki.hasPermission()) return
+        if (!anki.isReady) return
         scope.launch {
             val decks = withContext(Dispatchers.IO) {
                 anki.decksByWord(listOf(word))[word].orEmpty()

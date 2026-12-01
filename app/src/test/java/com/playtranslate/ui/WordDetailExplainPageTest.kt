@@ -94,9 +94,10 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * The model, where there is one, is a fake registered in the backend
  * registry beside the app's own (removed after each test) that answers
- * when the test completes [reply]. AnkiDroid counts as installed and the
- * permission as not held, so the Anki button's tap opens the review and its
- * hold falls back to it, the one-tap path's review.
+ * when the test completes [reply]. The chosen Anki app is not ready here
+ * (installed, its permission not held), so the Anki button's tap and its
+ * hold both go to the host's review entry, the one-tap path's fall-back:
+ * what that entry shows for an app that is not ready is the host's.
  */
 @RunWith(RobolectricTestRunner::class)
 class WordDetailExplainPageTest {
@@ -173,9 +174,6 @@ class WordDetailExplainPageTest {
             opened += listOf(word, reading, surface, lookupForm, lookupReading)
         }
         override fun openAnkiReview(args: WordDetailBinder.WordAnkiArgs) { reviews += args }
-        override fun showAnkiNotInstalled() {
-            error("AnkiDroid counts as installed here")
-        }
         override fun openFieldMapping(result: AnkiSendResult.NeedsMapping, mode: CardMode, fallback: WordDetailBinder.WordAnkiArgs) {}
         override fun present(builder: OverlayAlert.Builder) {}
         override fun launchOneTap(

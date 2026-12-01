@@ -197,8 +197,7 @@ class WorkspaceSentencePage(
                 lookupReading = u.lookupReading,
             )
             SourceLensActions(
-                ctx.applicationContext, host.displayId, host.overlayHost, lens,
-                showAnkiNotInstalled = { showAnkiNotInstalledDialog(ctx, host.modalLayer) },
+                ctx.applicationContext, host.displayId, lens,
                 route = WorkspaceRoute.PushInto(host),
                 detailPage = { a ->
                     // The opener's snapshot holds the row's answer, about
@@ -306,14 +305,10 @@ class WorkspaceSentencePage(
         // duplicate backend call; the attach is idempotent.
         c.requestDeferredCompletion(force = true)
         val ctx = host.ctx
-        if (!AnkiManager(ctx).isAnkiDroidInstalled()) {
-            showAnkiNotInstalledDialog(ctx, host.modalLayer)
-            return
-        }
         val ankiArgs = sentenceAnkiArgs(result) ?: return
-        // A missing permission takes the Activity trampoline; the route tears
-        // the workspace down first (its overlay window would otherwise sit
-        // above the launched activity).
+        // The card's editor, or the Anki page while the chosen Anki app is
+        // not ready: pushed onto this workspace either way, Back returning
+        // here.
         presentSentenceAnkiReview(ctx, host.displayId, WorkspaceRoute.PushInto(host), ankiArgs)
     }
 
@@ -322,9 +317,8 @@ class WorkspaceSentencePage(
         val c = content ?: return
         val result = c.currentReady() ?: return
         val ctx = host.ctx
-        val anki = AnkiManager(ctx)
-        if (!anki.isAnkiDroidInstalled() || !anki.hasPermission() || Prefs(ctx).ankiDeckId < 0L) {
-            // No headless path available → the review (its gates explain).
+        if (!AnkiManager(ctx).isReady || Prefs(ctx).ankiDeckId < 0L) {
+            // No headless path available → the review, or the Anki page.
             openSentenceAnkiReview()
             return
         }

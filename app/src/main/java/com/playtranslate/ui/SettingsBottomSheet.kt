@@ -88,17 +88,6 @@ class SettingsBottomSheet : DialogFragment() {
     private var healthRecorder: com.playtranslate.capture.GameAudioRecorder? = null
     private val onGameAudioHealthChanged: () -> Unit = { renderer?.refreshOverlayIconState() }
 
-    private val requestAnkiPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            // Unlock the cell, then push the detail page as if the now-unlocked
-            // cell were tapped. See [openAnkiSettingsPage].
-            rootVm.refresh()
-            openAnkiSettingsPage()
-        }
-    }
-
     /** RECORD_AUDIO for the audio row's repair tap (mirrors
      *  AnkiSettingsActivity's RequestPermission idiom). The mic is the one
      *  gate the recorder can never prompt for itself, and it can go missing
@@ -335,9 +324,6 @@ class SettingsBottomSheet : DialogFragment() {
                 }
                 override fun onSourceLangChanged() { this@SettingsBottomSheet.onSourceLangChanged?.invoke() }
                 override fun onScreenModeChanged() { this@SettingsBottomSheet.onScreenModeChanged?.invoke() }
-                override fun requestAnkiPermission() {
-                    requestAnkiPermission.launch(AnkiManager.PERMISSION)
-                }
                 override fun openLanguageSetup(mode: String) {
                     setLanguageDelegate()
                     LanguageSetupActivity.launch(requireContext(), mode)
@@ -403,12 +389,9 @@ class SettingsBottomSheet : DialogFragment() {
         }
     }
 
-    /** Push the Anki detail page (deck / card-type / field-mapping). Shared by
-     *  the [SettingsRenderer.Callbacks.openAnkiSettings] cell tap and the
-     *  post-grant path in [requestAnkiPermission], so granting access from the
-     *  Settings cell lands the user straight in setup — exactly as if they'd
-     *  tapped the now-unlocked cell. The word-review and translation-result
-     *  grant flows use their own launchers and are unaffected. */
+    /** Push the Anki page (the Anki app, deck / card-type / field-mapping,
+     *  audio): the [SettingsRenderer.Callbacks.openAnkiSettings] cell tap,
+     *  in every state of the chosen Anki app. */
     private fun openAnkiSettingsPage() {
         startActivity(
             android.content.Intent(requireContext(), AnkiSettingsActivity::class.java)

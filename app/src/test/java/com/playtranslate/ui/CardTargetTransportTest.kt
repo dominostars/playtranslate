@@ -17,9 +17,8 @@ import org.robolectric.RobolectricTestRunner
 /**
  * The card's own word ([CardTarget]) and its reading override
  * ([ReadingOverride]) across every transport they ride: the word editor's
- * launch args, the Activity trampoline's extras (which the permission
- * activity forwards whole), the sentence content's persisted state, and the
- * audio picker's extras.
+ * launch args, the review Activity's launch extras, the sentence content's
+ * persisted state, and the audio picker's extras.
  */
 @RunWith(RobolectricTestRunner::class)
 class CardTargetTransportTest {
@@ -37,7 +36,7 @@ class CardTargetTransportTest {
 
     // Mutations: the flag left out of the bundle; read back as listed.
     @Test
-    fun `a word no dictionary lists stays unlisted across the editor's args and the trampoline's extras`() {
+    fun `a word no dictionary lists stays unlisted across the editor's args and the review launch's extras`() {
         val unlisted = CardTarget("ググった", "ググる", "ぐぐる", unlisted = true)
         val args = WordAnkiReviewBinder.buildArgs("ググる", "ぐぐる", "", "", null, target = unlisted)
         assertEquals(unlisted, args.getCardTarget())
@@ -54,7 +53,7 @@ class CardTargetTransportTest {
     }
 
     @Test
-    fun `the trampoline's extras carry the card's word`() {
+    fun `the review launch's extras carry the card's word`() {
         val intent = Intent().putExtras(Bundle().apply { putCardTarget(target) })
         assertEquals(target, intent.extras?.getCardTarget())
     }

@@ -47,22 +47,21 @@ class LookupLensKit private constructor(
         /**
          * In [activity]: every surface is one of its own panel windows
          * (TYPE_APPLICATION_PANEL), so no overlay permission is involved.
-         * A Speak button's alerts and the Anki-not-installed dialog go to
-         * activity surfaces, and the lens's open and Anki actions keep to
-         * the activity's own routing.
+         * A Speak button's alerts go to an activity surface, and the
+         * lens's open and Anki actions keep to the activity's own routing
+         * (the Anki page, while the chosen Anki app is not ready, is pushed
+         * on the activity's task: the lens's context is the activity).
          */
         fun inActivity(activity: Activity): LookupLensKit {
             val wm = OwnWindows.managerOf(activity)
             val magnifier = MagnifierLens(activity, wm, Display.DEFAULT_DISPLAY, overlayHost = null)
             val lookup = DragLookupController(
                 activity, Display.DEFAULT_DISPLAY, WordLookupPopup(activity, wm), magnifier,
-                // Dead in this configuration: every consumer that would
-                // touch it (a Speak button's alerts, the Anki-not-installed
-                // dialog) is overridden with an activity surface below.
-                // Constructed only to satisfy the shared signature.
+                // Dead in this configuration: its one consumer (a Speak
+                // button's alerts) is overridden with an activity surface
+                // below. Constructed only to satisfy the shared signature.
                 overlayHost = OverlayHost(activity, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY),
                 ttsAlertTarget = TtsAlertTarget.InActivity(activity),
-                showAnkiNotInstalled = { showAnkiNotInstalledDialog(activity) },
                 route = WorkspaceRoute.None,
             )
             return LookupLensKit(magnifier, lookup)

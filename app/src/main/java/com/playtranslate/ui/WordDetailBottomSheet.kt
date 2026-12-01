@@ -331,13 +331,10 @@ class WordDetailBottomSheet : DialogFragment() {
         }
 
         override fun openAnkiReview(args: WordDetailBinder.WordAnkiArgs) {
-            if (!AnkiManager(requireContext()).hasPermission()) {
-                showAnkiPermissionRationaleDialog(requireActivity()) {
-                    androidx.core.app.ActivityCompat.requestPermissions(
-                        requireActivity(),
-                        arrayOf(AnkiManager.PERMISSION), 0
-                    )
-                }
+            // The chosen Anki app is not ready: the Anki page, pushed over
+            // this sheet's activity. Back returns to the word.
+            if (!AnkiManager(requireContext()).isReady) {
+                showAnkiSetup(requireActivity())
                 return
             }
             WordAnkiReviewSheet.newInstance(
@@ -353,10 +350,6 @@ class WordDetailBottomSheet : DialogFragment() {
                 target = args.target,
                 notes = args.notes,
             ).show(childFragmentManager, WordAnkiReviewSheet.TAG)
-        }
-
-        override fun showAnkiNotInstalled() {
-            showAnkiNotInstalledDialog(requireActivity())
         }
 
         override fun openFieldMapping(

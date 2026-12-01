@@ -141,7 +141,6 @@ class WordDetailCharactersTest {
         override fun openDictionaryWord(word: String, reading: String?, surface: String?, lookupForm: String, lookupReading: String?) {}
         override fun openWordDetail(word: String, reading: String?, surface: String?, lookupForm: String, lookupReading: String?) {}
         override fun openAnkiReview(args: WordDetailBinder.WordAnkiArgs) {}
-        override fun showAnkiNotInstalled() {}
         override fun openFieldMapping(result: AnkiSendResult.NeedsMapping, mode: CardMode, fallback: WordDetailBinder.WordAnkiArgs) {}
         override fun present(builder: OverlayAlert.Builder) {}
         override fun launchOneTap(

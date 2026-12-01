@@ -11,9 +11,10 @@ import com.playtranslate.language.SourceLangId
  * MainActivity so that pressing back finishes only this activity — without
  * affecting the floating icon.
  *
- * Reached only through [AnkiPermissionActivity], which guarantees the
- * AnkiDroid permission is held before forwarding here — so this activity
- * just builds the review sheet from the launch intent.
+ * Its launchers start it only with the chosen Anki app ready
+ * ([com.playtranslate.AnkiManager.isReady]; the Anki page comes in its
+ * place otherwise, [showAnkiSetup]) — so this activity just builds the
+ * review sheet from the launch intent.
  */
 class WordAnkiReviewActivity : AppCompatActivity() {
 

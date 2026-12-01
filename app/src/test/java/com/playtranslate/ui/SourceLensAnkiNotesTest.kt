@@ -3,13 +3,10 @@ package com.playtranslate.ui
 import android.app.Activity
 import android.app.Application
 import android.content.Context
-import android.content.pm.PackageInfo
 import android.os.Bundle
 import android.os.Looper
 import android.view.Display
-import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
-import com.playtranslate.AnkiManager
 import com.playtranslate.R
 import com.playtranslate.ask.AskSentence
 import com.playtranslate.ask.Explanation
@@ -17,7 +14,6 @@ import com.playtranslate.ask.WordInSentence
 import com.playtranslate.model.DictionaryEntry
 import com.playtranslate.model.Headword
 import com.playtranslate.model.Sense
-import com.playtranslate.overlay.OverlayHost
 import com.playtranslate.translation.FakeCompleterBackend
 import com.playtranslate.translation.TranslationBackendRegistry
 import kotlinx.coroutines.CompletableDeferred
@@ -39,8 +35,8 @@ import java.time.Duration
  * A lens row's Anki button, through the actions the drag lens, the capture
  * sheet and the workspace's pages share ([SourceLensActions]): the review
  * it opens starts its note with the answer standing in that row, read at
- * the tap, before the lens is dismissed. Both of its ways in: the Activity
- * trampoline's extras, and the workspace's editor page. And a row's open
+ * the tap, before the lens is dismissed. Both of its ways in: the review
+ * Activity's launch extras, and the workspace's editor page. And a row's open
  * tap: the word page it presents is handed the row's answer inside its
  * sentence's context ([SentenceContext.explanations]), which is where the
  * page's card reads its note.
@@ -109,7 +105,7 @@ class SourceLensAnkiNotesTest {
     fun setUp() {
         DefinitionShells.reset()
         TranslationBackendRegistry.addOnlineBackend(llm)
-        shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = "com.ichi2.anki" })
+        makeAnkiReadyForTest(app as Application)
         controller = Robolectric.buildActivity(Host::class.java).setup()
         val activity = controller.get()
         lens = MagnifierLens(activity, activity.windowManager, Display.DEFAULT_DISPLAY)
@@ -125,10 +121,14 @@ class SourceLensAnkiNotesTest {
 
     /** The lens up with the tapped unit 猫 and one secondary, 食べる (what
      *  its owner says of it is [eat]), its actions wired by [route]. */
-    private fun show(route: WorkspaceRoute, eat: LensActionContext = context("食べる", eatEntry)) {
+    private fun show(
+        route: WorkspaceRoute,
+        eat: LensActionContext = context("食べる", eatEntry),
+        launched: (SourceLensActions.LaunchKind) -> Unit = {},
+    ) {
         SourceLensActions(
-            app, Display.DEFAULT_DISPLAY,
-            OverlayHost(app, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY), lens,
+            app, Display.DEFAULT_DISPLAY, lens,
+            onLaunchedActivity = launched,
             route = route,
             currentSecondary = { i -> if (i == 0) eat else null },
         ) { context("猫", catEntry) }
@@ -148,7 +148,7 @@ class SourceLensAnkiNotesTest {
     // Mutations: read the answer after the lens is dismissed; read the
     // tapped unit's row for a secondary; leave the extras without it.
     @Test
-    fun `the review a row's Anki button opens starts with that row's answer, by the trampoline's extras`() {
+    fun `the review a row's Anki button opens starts with that row's answer, by its launch's extras`() {
         show(WorkspaceRoute.None)
         tap("食べる", DefAction.EXPLAIN)
         answer("It is the plain past of to eat.")
@@ -156,7 +156,7 @@ class SourceLensAnkiNotesTest {
         tap("食べる", DefAction.TRAILING)
 
         val review = shadowOf(app as Application).nextStartedActivity
-        assertEquals(AnkiPermissionActivity::class.java.name, review?.component?.className)
+        assertEquals(WordAnkiReviewActivity::class.java.name, review?.component?.className)
         assertEquals("食べる", review?.getStringExtra(WordAnkiReviewActivity.EXTRA_WORD))
         assertEquals("It is the plain past of to eat.", review!!.extras!!.getAnkiNotes())
     }
@@ -182,18 +182,69 @@ class SourceLensAnkiNotesTest {
         tap("猫", DefAction.EXPLAIN)
         answer("The one doing the eating.")
 
-        // No AnkiDroid permission here: the headless send is not possible.
+        // No deck is picked here: the headless send is not possible.
         tap("猫", DefAction.hold(DefAction.TRAILING))
 
         val review = shadowOf(app as Application).nextStartedActivity
-        assertEquals(AnkiPermissionActivity::class.java.name, review?.component?.className)
+        assertEquals(WordAnkiReviewActivity::class.java.name, review?.component?.className)
         assertEquals("The one doing the eating.", review!!.extras!!.getAnkiNotes())
+    }
+
+    // ── The chosen Anki app not ready ─────────────────────────────────────
+
+    // Mutations: the lens stays up beside the page; the host is told a
+    // card's editor opened, and lets its sheet go for good.
+    @Test
+    fun `with the Anki app not ready a row's Anki button closes the lens for the Anki page and says so`() {
+        shadowOf(app as Application).denyPermissions(com.playtranslate.AnkiApp.ANKIDROID.permission)
+        val pushed = mutableListOf<WorkspacePage>()
+        val kinds = mutableListOf<SourceLensActions.LaunchKind>()
+        show(WorkspaceRoute.PushInto(pushingHost(pushed)), launched = { kinds += it })
+
+        tap("猫", DefAction.TRAILING)
+
+        assertEquals(true, pushed.single() is AnkiSettingsPage)
+        assertEquals(listOf(SourceLensActions.LaunchKind.AnkiSetup), kinds)
+        assertEquals("the lens stepped aside", false, lens.isInteractive)
+        assertNull("no Activity beside the page", shadowOf(app as Application).nextStartedActivity)
+    }
+
+    // An in-activity host's lens: the page is pushed over the host's
+    // Activity, which the lens's own context is. Mutation: the page is
+    // launched from the application, onto the app's main task.
+    @Test
+    fun `with the Anki app not ready and no workspace, the Anki page is pushed over the lens's Activity`() {
+        shadowOf(app as Application).denyPermissions(com.playtranslate.AnkiApp.ANKIDROID.permission)
+        val kinds = mutableListOf<SourceLensActions.LaunchKind>()
+        show(WorkspaceRoute.None, launched = { kinds += it })
+
+        tap("猫", DefAction.TRAILING)
+
+        val page = shadowOf(controller.get()).nextStartedActivity
+        assertEquals(AnkiSettingsActivity::class.java.name, page?.component?.className)
+        // A start from the application has to be a new task, and so lands
+        // on the app's main one; the lens's Activity starts it on its own.
+        assertEquals("on the lens's Activity's task", 0, page!!.flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        assertEquals("an Activity took the screen, as a card's review does", listOf(SourceLensActions.LaunchKind.Anki), kinds)
+        assertEquals(false, lens.isInteractive)
+    }
+
+    // Mutation: the held button sends a card, or opens its review, on an
+    // app that is not ready.
+    @Test
+    fun `with the Anki app not ready a held Anki button gets the Anki page too`() {
+        shadowOf(app as Application).denyPermissions(com.playtranslate.AnkiApp.ANKIDROID.permission)
+        val pushed = mutableListOf<WorkspacePage>()
+        show(WorkspaceRoute.PushInto(pushingHost(pushed)))
+
+        tap("猫", DefAction.hold(DefAction.TRAILING))
+
+        assertEquals(true, pushed.single() is AnkiSettingsPage)
     }
 
     // Mutation: the workspace's editor page is built without the note.
     @Test
-    fun `with the permission held the workspace's editor page is opened with the row's answer`() {
-        shadowOf(app as Application).grantPermissions(AnkiManager.PERMISSION)
+    fun `where the route presents, the workspace's editor page is opened with the row's answer`() {
         val pushed = mutableListOf<WorkspacePage>()
         val host = Proxy.newProxyInstance(
             WorkspaceHost::class.java.classLoader, arrayOf(WorkspaceHost::class.java),
@@ -399,7 +450,7 @@ class SourceLensAnkiNotesTest {
     } as WorkspaceHost
 
     @Test
-    fun `the review a row's Anki button opens is handed the row's sentence and its screen text, by the trampoline's extras`() {
+    fun `the review a row's Anki button opens is handed the row's sentence and its screen text, by its launch's extras`() {
         show(WorkspaceRoute.None, eat = eatCut(screen))
 
         tap("食べる", DefAction.TRAILING)
@@ -419,8 +470,7 @@ class SourceLensAnkiNotesTest {
     }
 
     @Test
-    fun `with the permission held the workspace's editor page is opened with the screen text`() {
-        shadowOf(app as Application).grantPermissions(AnkiManager.PERMISSION)
+    fun `where the route presents, the workspace's editor page is opened with the screen text`() {
         val pushed = mutableListOf<WorkspacePage>()
         show(WorkspaceRoute.PushInto(pushingHost(pushed)), eat = eatCut(screen))
 

@@ -1,224 +1,96 @@
 package com.playtranslate.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
+import android.content.Intent
 import android.os.Bundle
-import android.view.View
-import android.widget.TextView
-import android.widget.Toast
+import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
-import androidx.core.content.ContextCompat
-import androidx.core.view.isVisible
-import androidx.lifecycle.Lifecycle
+import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.materialswitch.MaterialSwitch
 import com.playtranslate.AnkiManager
-import com.playtranslate.CaptureService
-import com.playtranslate.Prefs
 import com.playtranslate.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
- * Anki Flashcards sub-page: deck + card-type selection and (for non-default
- * card types) field-mapping. Reached from the root Anki cell only once AnkiDroid
- * is installed and permission is granted.
+ * Anki Flashcards sub-page: [AnkiSettingsContent] inside the app. Reached
+ * from the root Anki cell in every state of the chosen Anki app, and from
+ * an add-to-Anki action inside the app while that app is not ready
+ * ([showAnkiSetup]); over a game the same content is [AnkiSettingsPage].
  *
- * Renders the rows from [AnkiSettingsViewModel.state]; the pickers (deck /
- * card-type / field-mapping dialogs) write prefs and the rows re-render through
- * the observed flow. On resume it heals the saved deck/card-type against
- * AnkiDroid's live state, and finishes back to root if permission was revoked
- * while away.
+ * This host presents the content's pickers as the deck / card-type /
+ * field-mapping dialogs (they write prefs, which the content follows),
+ * runs its permission requests through one launcher, and tells it when the
+ * page is back in front: the user returns here from a store page with the
+ * app installed, or from system settings with a permission changed, and
+ * neither writes a pref.
  */
 class AnkiSettingsActivity : SettingsSubPageActivity() {
 
     override val layoutResId = R.layout.activity_anki_settings
 
-    private val vm: AnkiSettingsViewModel by viewModels()
+    private lateinit var content: AnkiSettingsContent
 
-    private lateinit var rowAnkiDeck: View
-    private lateinit var rowAnkiCardType: View
-    private lateinit var dividerAnkiCardType: View
-    private lateinit var rowAnkiEditMapping: View
-    private lateinit var dividerAnkiEditMapping: View
-    private lateinit var switchGameAudio: MaterialSwitch
-
-    /** RECORD_AUDIO for the game-audio toggle (mirrors AnkiPermissionActivity's
-     *  RequestPermission idiom). Grant persists the pref; deny reverts the
-     *  switch — the revert's change listener persists false, which is the
-     *  state the user is left in. */
-    private val requestRecordAudio =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                CaptureService.setRecordGameAudio(this, true)
-            } else {
-                switchGameAudio.isChecked = false
-                Toast.makeText(this, R.string.anki_game_audio_permission_denied, Toast.LENGTH_LONG).show()
-            }
+    /** One launcher for both permissions the page asks (an Anki app's, and
+     *  RECORD_AUDIO for the game-audio switch). The multiple-permissions
+     *  contract because its result names the permission: an Activity
+     *  recreated while the system prompt is up gets the answer on a new
+     *  instance, which knows nothing of what the old one asked. */
+    private val requestPermission =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            for ((permission, granted) in results) content.onPermissionResult(permission, granted)
         }
 
     override fun onContentCreated(savedInstanceState: Bundle?) {
-        rowAnkiDeck = findViewById(R.id.rowAnkiDeck)
-        rowAnkiCardType = findViewById(R.id.rowAnkiCardType)
-        dividerAnkiCardType = findViewById(R.id.dividerAnkiCardType)
-        rowAnkiEditMapping = findViewById(R.id.rowAnkiEditMapping)
-        dividerAnkiEditMapping = findViewById(R.id.dividerAnkiEditMapping)
-
-        rowAnkiDeck.findViewById<TextView>(R.id.tvRowTitle).text =
-            getString(R.string.anki_deck_row_label)
-        rowAnkiCardType.findViewById<TextView>(R.id.tvRowTitle).text =
-            getString(R.string.anki_card_type_row_label)
-        rowAnkiEditMapping.findViewById<TextView>(R.id.tvRowTitle).text =
-            getString(R.string.anki_card_type_edit_mapping_row_label)
-
-        rowAnkiDeck.setOnClickListener { showDeckPicker() }
-        rowAnkiCardType.setOnClickListener { showCardTypePicker() }
-        rowAnkiEditMapping.setOnClickListener { showCardTypeMapping() }
-
-        setupGameAudioSection()
-
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                vm.state.collect { render(it) }
-            }
-        }
+        val container = findViewById<LinearLayout>(R.id.ankiSettingsContent)
+        content = AnkiSettingsContent(this, lifecycleScope, host)
+        container.addView(content.build(container))
     }
 
     override fun onResume() {
         super.onResume()
-        // Permission can be revoked in AnkiDroid/system settings while we're
-        // away; this page only makes sense with it granted, so bounce back to
-        // root (which then shows the grant cell).
-        if (!AnkiManager(this).hasPermission()) {
-            finish()
-            return
+        content.refresh()
+    }
+
+    override fun onDestroy() {
+        content.release()
+        super.onDestroy()
+    }
+
+    private val host = object : AnkiSettingsContent.Host {
+        override fun present(alert: OverlayAlert.Builder) {
+            alert.show()
         }
-        // Heal the saved deck + card type against AnkiDroid's live state (a
-        // deck/model deleted or renamed externally).
-        validateAnkiDeck()
-        validateAnkiCardType()
-    }
 
-    private fun setupGameAudioSection() {
-        findViewById<View>(R.id.headerGameAudio)
-            .findViewById<TextView>(R.id.tvGroupTitle).text = getString(R.string.anki_group_audio)
-        val row = findViewById<View>(R.id.rowGameAudio)
-        row.findViewById<TextView>(R.id.tvRowTitle).text =
-            getString(R.string.anki_game_audio_row_title)
-        row.findViewById<TextView>(R.id.tvRowSubtitle).apply {
-            text = getString(R.string.anki_game_audio_row_subtitle)
-            isVisible = true
+        override fun openDeckPicker() {
+            // The picker writes ankiDeckId/Name on selection; the row
+            // re-renders through the content's observed prefs.
+            AnkiDeckPickerDialog.newInstance()
+                .also { it.onDeckSelected = {} }
+                .show(supportFragmentManager, AnkiDeckPickerDialog.TAG)
         }
-        switchGameAudio = row.findViewById(R.id.switchRowToggle)
-        switchGameAudio.isChecked = Prefs(this).recordGameAudio
-        switchGameAudio.setOnCheckedChangeListener { _, checked ->
-            if (!checked) {
-                CaptureService.setRecordGameAudio(this, false)
-            } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                == PackageManager.PERMISSION_GRANTED
-            ) {
-                CaptureService.setRecordGameAudio(this, true)
-            } else {
-                requestRecordAudio.launch(Manifest.permission.RECORD_AUDIO)
-            }
+
+        override fun openCardTypePicker() {
+            // Settings doesn't know the send mode; SENTENCE is the default for
+            // Basic-shape detection. The mapping dialog lets the user override.
+            AnkiCardTypePickerDialog.newInstance(CardMode.SENTENCE)
+                .also { it.onCardTypePicked = { _, _ -> } }
+                .show(supportFragmentManager, AnkiCardTypePickerDialog.TAG)
         }
-        row.setOnClickListener { switchGameAudio.toggle() }
-    }
 
-    private fun render(state: AnkiUiState) {
-        rowAnkiDeck.findViewById<TextView>(R.id.tvRowValue).text =
-            state.deckName.ifEmpty { getString(R.string.anki_deck_not_selected_subtitle) }
-        rowAnkiCardType.findViewById<TextView>(R.id.tvRowValue).text =
-            state.cardTypeName.ifBlank { getString(R.string.anki_card_type_row_empty) }
-        rowAnkiEditMapping.findViewById<TextView>(R.id.tvRowValue).text = ""
-        rowAnkiEditMapping.isVisible = state.showEditMapping
-        dividerAnkiEditMapping.isVisible = state.showEditMapping
-    }
-
-    private fun showDeckPicker() {
-        // The picker writes ankiDeckId/Name on selection; the row re-renders
-        // through the observed flow.
-        AnkiDeckPickerDialog.newInstance()
-            .also { it.onDeckSelected = {} }
-            .show(supportFragmentManager, AnkiDeckPickerDialog.TAG)
-    }
-
-    private fun showCardTypePicker() {
-        // Settings doesn't know the send mode; SENTENCE is the default for
-        // Basic-shape detection. The mapping dialog lets the user override.
-        AnkiCardTypePickerDialog.newInstance(CardMode.SENTENCE)
-            .also { it.onCardTypePicked = { _, _ -> } }
-            .show(supportFragmentManager, AnkiCardTypePickerDialog.TAG)
-    }
-
-    /** Open the field-mapping dialog for the saved non-default card type, after
-     *  re-validating it against AnkiDroid's live model list. */
-    private fun showCardTypeMapping() {
-        val prefs = Prefs(this)
-        val pickedId = prefs.ankiModelId
-        if (pickedId == -1L) return // row is hidden in this state
-        lifecycleScope.launch {
-            val models = withContext(Dispatchers.IO) { AnkiManager(this@AnkiSettingsActivity).getModels() }
-            if (models.isEmpty()) {
-                // Transient query / permission failure — a working AnkiDroid
-                // install always has built-in Basic + Cloze. Don't reset prefs.
-                Toast.makeText(this@AnkiSettingsActivity, R.string.anki_models_unavailable, Toast.LENGTH_LONG).show()
-                return@launch
-            }
-            val picked = models.firstOrNull { it.id == pickedId }
-            if (picked == null) {
-                // Model genuinely disappeared — fall back to default.
-                prefs.ankiModelId = -1L
-                prefs.ankiModelName = ""
-                Toast.makeText(this@AnkiSettingsActivity, R.string.anki_card_type_stale_fallback, Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-            if (AnkiCardTypeMapper.isBasicShape(picked.fieldNames)) {
-                // Basic-shape templates bypass mapping (Front/Back derived from
-                // the send mode); explain instead of opening the dialog.
-                Toast.makeText(this@AnkiSettingsActivity, R.string.anki_card_type_basic_no_mapping, Toast.LENGTH_LONG).show()
-                return@launch
-            }
+        override fun openFieldMapping(model: AnkiManager.ModelInfo) {
             AnkiFieldMappingDialog.newInstance(
-                modelId = picked.id,
-                modelName = picked.name,
-                fieldNames = picked.fieldNames,
+                modelId = model.id,
+                modelName = model.name,
+                fieldNames = model.fieldNames,
                 mode = CardMode.SENTENCE,
             ).also { it.onSaved = { _, _ -> } }
                 .show(supportFragmentManager, AnkiFieldMappingDialog.TAG)
         }
-    }
 
-    private fun validateAnkiDeck() {
-        val prefs = Prefs(this)
-        if (prefs.ankiDeckId == 0L) return
-        lifecycleScope.launch {
-            val decks = withContext(Dispatchers.IO) { AnkiManager(this@AnkiSettingsActivity).getDecks() }
-            if (decks.isEmpty()) return@launch
-            if (!decks.containsKey(prefs.ankiDeckId)) {
-                val first = decks.entries.first()
-                prefs.ankiDeckId = first.key
-                prefs.ankiDeckName = first.value
-            }
+        override fun requestPermission(permission: String) {
+            requestPermission.launch(arrayOf(permission))
         }
-    }
 
-    private fun validateAnkiCardType() {
-        val prefs = Prefs(this)
-        if (prefs.ankiModelId == -1L) return
-        lifecycleScope.launch {
-            val models = withContext(Dispatchers.IO) { AnkiManager(this@AnkiSettingsActivity).getModels() }
-            if (models.isEmpty()) return@launch
-            val match = models.firstOrNull { it.id == prefs.ankiModelId }
-            if (match == null) {
-                prefs.ankiModelId = -1L
-                prefs.ankiModelName = ""
-            } else if (match.name != prefs.ankiModelName) {
-                prefs.ankiModelName = match.name
-            }
+        override fun openLink(url: String) {
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         }
     }
 }

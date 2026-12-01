@@ -59,11 +59,10 @@ class DragLookupController(
     private val magnifier: MagnifierLens,
     private val overlayHost: OverlayHost,
     /** In-activity hosts (the camera snapshot's frozen-frame lookup) route
-     *  TTS alerts and the Anki-not-installed dialog through activity
-     *  surfaces — the overlay-window defaults need a permission an
-     *  activity flow may not hold. Null = the over-game defaults. */
+     *  TTS alerts through activity surfaces — the overlay-window default
+     *  needs a permission an activity flow may not hold. Null = the
+     *  over-game default. */
     private val ttsAlertTarget: TtsAlertTarget? = null,
-    private val showAnkiNotInstalled: (() -> Unit)? = null,
     /** How the lens's open/Anki actions reach the floating workspace (see
      *  [SourceLensActions]): a fresh workspace over the game by default;
      *  [WorkspaceRoute.None] keeps in-activity hosts (the camera's
@@ -166,8 +165,7 @@ class DragLookupController(
     /** Open-detail + Anki button actions, shared with the capture overlay. Reads
      *  this controller's live word/entry/sentence/screenshot at tap time. */
     private val lensActions = SourceLensActions(
-        context, displayId, overlayHost, magnifier,
-        showAnkiNotInstalled = showAnkiNotInstalled,
+        context, displayId, magnifier,
         route = route,
         // The drag flow's detail is the Sentence/word lookup page: over the
         // game, nothing else shows the sentence the word came from (the

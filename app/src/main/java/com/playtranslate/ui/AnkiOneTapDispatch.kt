@@ -227,6 +227,11 @@ suspend fun Context.oneTapSendSentence(
 ): AnkiSendResult {
     val ctx = this
     val prefs = Prefs(ctx)
+    // The app and its deck as they are at the hold, read before anything
+    // below waits: a pending translation can take seconds, with nothing on
+    // screen to keep the user from choosing another app meanwhile, and the
+    // card goes to what was chosen when it was asked for.
+    val deck = prefs.ankiDeckTarget
 
     // Blank-aware, not just null-aware: deferred results carry "" as their
     // translatedText, and not every caller normalizes it to null before
@@ -329,7 +334,7 @@ suspend fun Context.oneTapSendSentence(
         examplesHtml = "",
         readingOverride = cardWords.readingOverride,
     )
-    return ctx.sendSentenceCard(input, deckId = prefs.ankiDeckId)
+    return ctx.sendSentenceCard(input, deck)
 }
 
 /**
@@ -363,6 +368,8 @@ suspend fun Context.oneTapSendWord(
 ): AnkiSendResult {
     val ctx = this
     val prefs = Prefs(ctx)
+    // At the hold, as the sentence one-tap reads it: see oneTapSendSentence.
+    val deck = prefs.ankiDeckTarget
     val input = WordSendInput(
         word = word,
         reading = reading,
@@ -387,7 +394,7 @@ suspend fun Context.oneTapSendWord(
             targetLang = prefs.targetLang,
         ),
     )
-    return ctx.sendWordCard(input, deckId = prefs.ankiDeckId)
+    return ctx.sendWordCard(input, deck)
 }
 
 /**

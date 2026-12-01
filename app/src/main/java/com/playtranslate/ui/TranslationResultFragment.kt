@@ -85,7 +85,6 @@ class TranslationResultFragment : Fragment() {
             explanation: Explanation? = null,
         )
         fun onInteraction()
-        fun getAnkiPermissionLauncher(): androidx.activity.result.ActivityResultLauncher<String>?
 
         /** User tapped Edit on the original-text card. The host opens
          *  its edit overlay UI. No-op for hosts without one. */
@@ -496,7 +495,7 @@ class TranslationResultFragment : Fragment() {
     /** Build + launch the per-word Anki review Activity: the word's own fields plus
      *  the current Ready result's sentence context (source + translation +
      *  screenshot). Callers pre-compute the cleaned [reading] (blank when it equals
-     *  the word) and own their AnkiDroid-installed gate. Used by [launchWordAnki]
+     *  the word) and own the chosen Anki app being ready. Used by [launchWordAnki]
      *  (lens/popup, resolves an entry); the result cells no longer carry an
      *  Anki button (their trailing slot is the hidden-words eye), so a word
      *  card from the list goes through Word Detail. */
@@ -512,9 +511,9 @@ class TranslationResultFragment : Fragment() {
         target: CardTarget?,
     ) {
         val ready = currentReady()
-        val intent = Intent(activity, AnkiPermissionActivity::class.java).apply {
+        val intent = Intent(activity, WordAnkiReviewActivity::class.java).apply {
             // The note the card starts with, and the word a row with no
-            // entry names; AnkiPermissionActivity forwards every extra.
+            // entry names.
             putExtras(
                 Bundle().apply {
                     putAnkiNotes(notes)
@@ -543,9 +542,9 @@ class TranslationResultFragment : Fragment() {
     }
 
     /** A lens row's Anki button — adds that row's word (not the sentence)
-     *  to Anki. Mirrors [DragLookupController.openAnkiReviewForLens]:
-     *  installation gate here, permission gate handled by the launched
-     *  [AnkiPermissionActivity]. Sentence context comes from the current
+     *  to Anki. Mirrors [SourceLensActions.openAnkiReviewForLens]: the
+     *  lens steps aside, then the card's review, or the Anki page while
+     *  the chosen Anki app is not ready. Sentence context comes from the current
      *  VM result so the card carries the source sentence + translation +
      *  screenshot. [notes] is the answer that stood in the row at the tap
      *  ([MagnifierLens.explanationOf]), which the card's note starts with;
@@ -559,13 +558,13 @@ class TranslationResultFragment : Fragment() {
         notes: String,
         target: CardTarget?,
     ) {
-        val ankiManager = AnkiManager(activity)
-        if (!ankiManager.isAnkiDroidInstalled()) {
-            showAnkiNotInstalledDialog(activity)
-            return
-        }
+        // Read before the popup goes, like the lens's own snapshot.
         val (pos, definition) = entry?.ankiPosAndDefinition(activity) ?: ("" to "")
         dismissWordPopup()
+        if (!AnkiManager(activity).isReady) {
+            showAnkiSetup(activity)
+            return
+        }
         launchWordAnkiIntent(
             activity, word,
             reading = reading?.takeIf { it != word } ?: "",
@@ -595,9 +594,8 @@ class TranslationResultFragment : Fragment() {
         // worst this flow costs one duplicate backend call.
         content.requestDeferredCompletion(force = true)
         val activity = activity ?: return
-        val ankiManager = AnkiManager(activity)
-        if (!ankiManager.isAnkiDroidInstalled() || !ankiManager.hasPermission()) {
-            onAnkiClicked()  // existing dialogs handle these gates
+        if (!AnkiManager(activity).isReady) {
+            onAnkiClicked()  // the Anki page
             return
         }
         if (prefs.ankiDeckId < 0L) {
@@ -698,8 +696,7 @@ class TranslationResultFragment : Fragment() {
         /** The card's word as its row names it ([lensRowCardTarget]). */
         target: CardTarget?,
     ) {
-        val ankiManager = AnkiManager(activity)
-        if (!ankiManager.isAnkiDroidInstalled() || !ankiManager.hasPermission()) {
+        if (!AnkiManager(activity).isReady) {
             launchWordAnki(activity, word, reading, entry, notes, target)
             return
         }
@@ -807,66 +804,61 @@ class TranslationResultFragment : Fragment() {
         // call.
         content.requestDeferredCompletion(force = true)
         val activity = activity ?: return
-        val ankiManager = AnkiManager(activity)
+        // The chosen Anki app is not ready: the Anki page, pushed over this
+        // screen. Back returns to the result.
+        if (!AnkiManager(activity).isReady) {
+            showAnkiSetup(activity)
+            return
+        }
         // Snapshot the settled rows ONCE so wordResults + surfaces + enrichment
         // all come from the same emission; the sheet renders from this atomic
         // snapshot, never the global cache (see AnkiReviewBottomSheet.newInstance).
         val settledRows = currentSettledRows()
         val wordResults = settledRows?.toLegacyMap() ?: emptyMap()
-        when {
-            !ankiManager.isAnkiDroidInstalled() ->
-                showAnkiNotInstalledDialog(activity)
-            !ankiManager.hasPermission() ->
-                showAnkiPermissionRationaleDialog(activity) {
-                    host?.getAnkiPermissionLauncher()?.launch(AnkiManager.PERMISSION)
-                }
-            else -> {
-                // A one-word result opens the word card directly (no
-                // sentence/word toggle) — a sentence card would just repeat
-                // the word. WordAnkiReviewSheet renders word-only with no
-                // toggle whenever it's launched without sentence args.
-                val audioAnchorMs = audioAnchorMsFor(result)
-                val singleRow = (vm.wordLookups.value as? WordLookupsState.Settled)
-                    ?.singleWordRow(getDisplayedOriginalText())
-                // What was answered about this sentence on the page, for
-                // the card's note: the Ask section's answer and the Words
-                // card's explained words.
-                val notes = content.sentenceCardNote()
-                if (singleRow != null) {
-                    WordAnkiReviewSheet.newInstance(
-                        word = singleRow.displayWord,
-                        reading = singleRow.reading,
-                        pos = singleRow.ankiPos,
-                        definition = singleRow.meaning,
-                        screenshotPath = result.screenshotPath,
-                        freqScore = singleRow.freqScore,
-                        isCommon = singleRow.isCommon,
-                        sourceLangId = prefs.sourceLangId,
-                        notes = notes,
-                    ).show(childFragmentManager, WordAnkiReviewSheet.TAG)
-                } else {
-                    val shownOriginal = getDisplayedOriginalText()
-                    AnkiReviewBottomSheet.newInstance(
-                        original = shownOriginal,
-                        // The result's, while the text on show is still
-                        // the result's own.
-                        screenText = result.screenText.takeIf { shownOriginal == result.originalText },
-                        translation = result.translatedText,
-                        wordResults = wordResults,
-                        surfaceForms = settledRows?.toSurfaceMap() ?: emptyMap(),
-                        wordEnrichment = settledRows?.toEnrichmentMap() ?: emptyMap(),
-                        screenshotPath = result.screenshotPath,
-                        sourceLangId = prefs.sourceLangId,
-                        // Deferred result: the sheet's lazy fill runs the
-                        // deferred completion; overlapping with the host
-                        // funnel triggered above is fine — the attach is
-                        // idempotent and the second batch is cache-served.
-                        pendingTranslation = result.pendingTranslation,
-                        audioAnchorMs = audioAnchorMs,
-                        notes = notes,
-                    ).show(childFragmentManager, AnkiReviewBottomSheet.TAG)
-                }
-            }
+        // A one-word result opens the word card directly (no
+        // sentence/word toggle) — a sentence card would just repeat
+        // the word. WordAnkiReviewSheet renders word-only with no
+        // toggle whenever it's launched without sentence args.
+        val audioAnchorMs = audioAnchorMsFor(result)
+        val singleRow = (vm.wordLookups.value as? WordLookupsState.Settled)
+            ?.singleWordRow(getDisplayedOriginalText())
+        // What was answered about this sentence on the page, for
+        // the card's note: the Ask section's answer and the Words
+        // card's explained words.
+        val notes = content.sentenceCardNote()
+        if (singleRow != null) {
+            WordAnkiReviewSheet.newInstance(
+                word = singleRow.displayWord,
+                reading = singleRow.reading,
+                pos = singleRow.ankiPos,
+                definition = singleRow.meaning,
+                screenshotPath = result.screenshotPath,
+                freqScore = singleRow.freqScore,
+                isCommon = singleRow.isCommon,
+                sourceLangId = prefs.sourceLangId,
+                notes = notes,
+            ).show(childFragmentManager, WordAnkiReviewSheet.TAG)
+        } else {
+            val shownOriginal = getDisplayedOriginalText()
+            AnkiReviewBottomSheet.newInstance(
+                original = shownOriginal,
+                // The result's, while the text on show is still
+                // the result's own.
+                screenText = result.screenText.takeIf { shownOriginal == result.originalText },
+                translation = result.translatedText,
+                wordResults = wordResults,
+                surfaceForms = settledRows?.toSurfaceMap() ?: emptyMap(),
+                wordEnrichment = settledRows?.toEnrichmentMap() ?: emptyMap(),
+                screenshotPath = result.screenshotPath,
+                sourceLangId = prefs.sourceLangId,
+                // Deferred result: the sheet's lazy fill runs the
+                // deferred completion; overlapping with the host
+                // funnel triggered above is fine — the attach is
+                // idempotent and the second batch is cache-served.
+                pendingTranslation = result.pendingTranslation,
+                audioAnchorMs = audioAnchorMs,
+                notes = notes,
+            ).show(childFragmentManager, AnkiReviewBottomSheet.TAG)
         }
     }
 

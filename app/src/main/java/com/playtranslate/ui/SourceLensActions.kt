@@ -15,7 +15,6 @@ import com.playtranslate.model.DictionaryEntry
 import com.playtranslate.model.FrequencyTag
 import com.playtranslate.model.headwordDisplay
 import com.playtranslate.model.selectHeadword
-import com.playtranslate.overlay.OverlayHost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -355,7 +354,6 @@ internal class SentenceDetailOpener(
 class SourceLensActions(
     private val context: Context,
     private val displayId: Int,
-    private val overlayHost: OverlayHost,
     private val lens: MagnifierLens,
     /** Fired after an action LAUNCHES an Activity, tagged with the [LaunchKind]. The
      *  capture overlay dismisses its sheet for an Anki push but stashes-for-reshow on
@@ -364,10 +362,6 @@ class SourceLensActions(
     /** When true (the capture overlay), the open-detail launch is tagged so
      *  [TranslationResultActivity] can signal a return back to the overlay on back. */
     private val tagDetailReturn: Boolean = false,
-    /** In-activity hosts (the camera snapshot panel) route the "AnkiDroid
-     *  not installed" dialog through their own presenter — the default
-     *  overlay window needs a permission an activity flow may not have. */
-    private val showAnkiNotInstalled: (() -> Unit)? = null,
     /** How the open-detail tap and the Anki button reach the floating
      *  workspace (single-screen, word context present) before falling back
      *  to their Activity launches: a fresh workspace from a non-workspace
@@ -391,8 +385,21 @@ class SourceLensActions(
     private val currentSecondary: ((Int) -> LensActionContext?)? = null,
     private val current: () -> LensActionContext,
 ) {
-    /** Which Activity an action launched, so the caller can react differently. */
-    enum class LaunchKind { Detail, Anki }
+    /** What an action put in front of the user, so the caller can react
+     *  differently. */
+    enum class LaunchKind {
+        /** The word's detail. */
+        Detail,
+
+        /** The word's card editor, or the Anki page as an Activity: the
+         *  user is done with this lookup either way. */
+        Anki,
+
+        /** The Anki page as a workspace page, the chosen Anki app not
+         *  being ready: the card is still to be asked for, from the
+         *  caller's surface, once the page is closed. */
+        AnkiSetup,
+    }
 
     /** The open-detail tap's path ([SentenceDetailOpener]), with this
      *  lens's route and page. */
@@ -460,25 +467,29 @@ class SourceLensActions(
 
     private fun openAnkiReviewForLens(cur: LensActionContext) {
         val word = cur.word ?: return
-        val ankiManager = AnkiManager(context)
-        if (!ankiManager.isAnkiDroidInstalled()) {
-            showAnkiNotInstalled?.invoke()
-                ?: showAnkiNotInstalledDialog(lens.rawCtx, overlayHost, lens.wm, displayId)
-            return
-        }
-        val snap = snapshotLensFieldsForAnki(word, cur.entry, cur)
+        val ready = AnkiManager(context).isReady
+        // Read before the lens goes: its dismissal puts the row's state away.
+        val snap = if (ready) snapshotLensFieldsForAnki(word, cur.entry, cur) else null
+        // The lens steps aside for whatever takes the screen, the card's
+        // editor or the Anki page.
         CaptureBackendResolver.activeOverlayUi?.cancelLivePauseObligation()
         lens.dismiss()
+        if (snap == null) {
+            // The chosen Anki app is not ready: the Anki page, in the
+            // editor's place and by the editor's route. The lens's own
+            // context reaches the Activity of an in-activity host.
+            val asPage = showAnkiSetup(lens.rawCtx, route, displayId, cur.screenshotPath)
+            onLaunchedActivity(if (asPage) LaunchKind.AnkiSetup else LaunchKind.Anki)
+            return
+        }
         if (openAnkiEditorWorkspace(snap)) return
         launchWordAnkiActivity(snap)
     }
 
-    /** Single-screen with the AnkiDroid permission already held: the editor
-     *  opens as a floating-workspace page over the game. False (dual-screen,
-     *  in-activity host, permission missing) leaves the caller on the
-     *  Activity trampoline — which owns the runtime permission request. */
+    /** Single-screen: the editor opens as a floating-workspace page over
+     *  the game. False (dual-screen, in-activity host) leaves the caller
+     *  on the review Activity. */
     private fun openAnkiEditorWorkspace(snap: LensAnkiSnapshot): Boolean {
-        if (!AnkiManager(context).hasPermission()) return false
         val opened = route.present(snap.screenshotPath) {
                 AnkiEditorPage(
                     WordAnkiReviewBinder.buildArgs(
@@ -509,8 +520,7 @@ class SourceLensActions(
 
     private fun oneTapFromLens(cur: LensActionContext) {
         val word = cur.word ?: return
-        val ankiManager = AnkiManager(context)
-        if (!ankiManager.isAnkiDroidInstalled() || !ankiManager.hasPermission()) {
+        if (!AnkiManager(context).isReady) {
             openAnkiReviewForLens(cur)
             return
         }
@@ -614,8 +624,7 @@ class SourceLensActions(
 
     private fun launchWordAnkiActivity(snap: LensAnkiSnapshot) {
         WordAnkiReviewActivity.finishCurrentIfAny()
-        AnkiPermissionActivity.finishCurrentIfAny()
-        val intent = Intent(context, AnkiPermissionActivity::class.java).apply {
+        val intent = Intent(context, WordAnkiReviewActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
             putExtra(WordAnkiReviewActivity.EXTRA_WORD, snap.word)
             putExtra(WordAnkiReviewActivity.EXTRA_READING, snap.reading)
@@ -638,7 +647,6 @@ class SourceLensActions(
             snap.audioAnchorMs?.let {
                 putExtra(WordAnkiReviewActivity.EXTRA_AUDIO_ANCHOR_MS, it)
             }
-            // AnkiPermissionActivity forwards every extra.
             putExtras(
                 android.os.Bundle().apply {
                     putAnkiNotes(snap.notes)

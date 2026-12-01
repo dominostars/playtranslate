@@ -122,14 +122,15 @@ internal fun ttsCellSummary(
  */
 class RootSettingsViewModel(app: Application) : AndroidViewModel(app) {
 
-    /** Anki CONFIGURE cell: the get-app → grant → navigate conditional. */
+    /** Anki CONFIGURE cell. A tap opens [AnkiSettingsActivity] in every
+     *  state: that page is where a missing app or permission is told and
+     *  fixed, and where the Anki app is chosen. Only the summary differs. */
     sealed interface AnkiCell {
-        /** AnkiDroid not installed — tapping opens the Play Store listing. */
-        object GetApp : AnkiCell
-        /** Installed but the API permission isn't granted — tap requests it. */
-        object GrantAccess : AnkiCell
-        /** Installed + granted — tap opens [AnkiSettingsActivity]; the digest
-         *  shows the chosen deck + card type. */
+        /** The chosen Anki app is not ready (not installed, or its
+         *  permission not allowed): the summary says what the feature is
+         *  for. */
+        object Setup : AnkiCell
+        /** Ready: the digest shows the chosen deck + card type. */
         data class Navigate(val deckName: String, val cardName: String) : AnkiCell
     }
 
@@ -447,15 +448,11 @@ class RootSettingsViewModel(app: Application) : AndroidViewModel(app) {
     // ── Anki / TTS (polled) ───────────────────────────────────────────────
 
     private fun resolveAnkiCell(): AnkiCell {
-        val anki = AnkiManager(getApplication())
-        return when {
-            !anki.isAnkiDroidInstalled() -> AnkiCell.GetApp
-            !anki.hasPermission() -> AnkiCell.GrantAccess
-            else -> AnkiCell.Navigate(
-                deckName = prefs.ankiDeckName.ifBlank { str(R.string.settings_anki_default) },
-                cardName = prefs.ankiModelName.ifBlank { str(R.string.settings_anki_default) },
-            )
-        }
+        if (!AnkiManager(getApplication()).isReady) return AnkiCell.Setup
+        return AnkiCell.Navigate(
+            deckName = prefs.ankiDeckName.ifBlank { str(R.string.settings_anki_default) },
+            cardName = prefs.ankiModelName.ifBlank { str(R.string.settings_anki_default) },
+        )
     }
 
     private suspend fun resolveTtsCell(): TtsCell {

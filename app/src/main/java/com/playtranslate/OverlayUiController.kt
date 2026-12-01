@@ -3945,6 +3945,9 @@ class OverlayUiController(
             overlay.onNavigateToAskEditor = { result, answer, request ->
                 stashCaptureOverlayForAskEditor(displayId, result, region, answer, request)
             }
+            overlay.onNavigateToAnkiSetup = { result, answer ->
+                stashCaptureOverlayForAnkiSetup(displayId, result, region, answer)
+            }
             // Over-game sheet: B/dpad/stick drive it while a controller is attached.
             overlay.controllerNavEnabled = true
             overlay.captureRegion = region
@@ -4146,6 +4149,19 @@ class OverlayUiController(
         displayId, result, region, askAnswer, expires = false, askCreateRequest = createRequest,
     )
 
+    /** The stash for the Anki page shown in a card editor's place
+     *  ([com.playtranslate.ui.CaptureResultOverlay.onNavigateToAnkiSetup]):
+     *  as a word page's, but one that does not expire. Allowing access and
+     *  picking a deck there takes longer than a look at a word, and the
+     *  user comes back to ask for the card they were after, from a game
+     *  whose text may have moved on by then. */
+    private fun stashCaptureOverlayForAnkiSetup(
+        displayId: Int,
+        result: com.playtranslate.model.TranslationResult,
+        region: RegionEntry,
+        askAnswer: com.playtranslate.ask.CarriedAnswer?,
+    ) = stashCaptureOverlayForReshow(displayId, result, region, askAnswer, expires = false)
+
     /** Called by [com.playtranslate.ui.TranslationResultActivity] when the user backs
      *  out of a detail screen opened from the capture overlay. Re-shows the panel only
      *  if a matching, non-stale stash is still live; anything else (a newer capture, a
@@ -4187,6 +4203,9 @@ class OverlayUiController(
         }
         overlay.onNavigateToAskEditor = { r, answer, request ->
             stashCaptureOverlayForAskEditor(displayId, r, region, answer, request)
+        }
+        overlay.onNavigateToAnkiSetup = { r, answer ->
+            stashCaptureOverlayForAnkiSetup(displayId, r, region, answer)
         }
         // Same controller-nav opt-in as the fresh-capture path, or the sheet
         // would come back keyless after a detail round-trip.

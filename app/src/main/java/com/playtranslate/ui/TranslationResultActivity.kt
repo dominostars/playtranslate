@@ -155,12 +155,6 @@ class TranslationResultActivity :
     private val resultFragment: TranslationResultFragment?
         get() = supportFragmentManager.findFragmentById(R.id.resultFragmentContainer) as? TranslationResultFragment
 
-    private val requestAnkiPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (!granted) Toast.makeText(this, getString(R.string.anki_permission_denied), Toast.LENGTH_SHORT).show()
-    }
-
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             // Always record the binding so [onDestroy]'s
@@ -229,8 +223,6 @@ class TranslationResultActivity :
     override fun onInteraction() {
         // No-op — no live mode here
     }
-
-    override fun getAnkiPermissionLauncher() = requestAnkiPermission
 
     override fun onEditOriginalRequested() {
         showEditOverlay()

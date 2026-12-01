@@ -17,6 +17,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
+import com.playtranslate.AnkiDeckTarget
 import com.playtranslate.Prefs
 import com.playtranslate.R
 import com.playtranslate.applyAccentOverlay
@@ -227,14 +228,16 @@ class AnkiReviewBottomSheet : DialogFragment() {
         val sendBtn = view.findViewById<FrameLayout>(R.id.btnSendToAnki)
         sendButton = AnkiSendButton(sendBtn)
         sendBtn.setOnClickListener {
-            val deckId = Prefs(requireContext()).ankiDeckId
-            if (deckId < 0L) {
+            // The app and its deck as they are at this tap: what the card
+            // goes to, whatever is chosen while it is being made.
+            val deck = Prefs(requireContext()).ankiDeckTarget
+            if (!deck.hasDeck) {
                 Toast.makeText(requireContext(), getString(R.string.anki_no_deck_selected), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             sendButton?.setLoading(true)
             viewLifecycleOwner.lifecycleScope.launch {
-                sendToAnki(deckId)
+                sendToAnki(deck)
             }
         }
 
@@ -334,7 +337,7 @@ class AnkiReviewBottomSheet : DialogFragment() {
         sub.text = ctx.getString(R.string.anki_deck_label_format, deckName)
     }
 
-    private suspend fun sendToAnki(deckId: Long) {
+    private suspend fun sendToAnki(deck: AnkiDeckTarget) {
         val content = contentView ?: run { sendButton?.setLoading(false); return }
         // Untrimmed game audio resolves here (the review nudge fires once);
         // false = the nudge held this Save — abort the send.
@@ -351,7 +354,7 @@ class AnkiReviewBottomSheet : DialogFragment() {
         // Fragment receiver so NeedsMapping opens the mapping dialog
         // (Context.sendSentenceCard would skip it).
         val result = sendSentenceCard(
-            input, deckId,
+            input, deck,
             oversizePrompt = {
                 awaitOversizeConsent(requireContext()) { it.showInDialog(requireDialog()) }
             },
@@ -402,8 +405,8 @@ class AnkiReviewBottomSheet : DialogFragment() {
          * [wordEnrichment] (display-word → pitch + frequencies) travel as an
          * atomic snapshot in the args — they are deliberately NOT re-read from
          * [LastSentenceCache] at render time. The global cache fields can rotate
-         * to a different sentence before this sheet renders (e.g. behind the
-         * Anki permission trampoline on the capture overlay), which would pair
+         * to a different sentence before this sheet renders (a new capture
+         * landing while the review Activity starts), which would pair
          * one sentence's words with another's enrichment. Callers pass the same
          * snapshot their word rows came from.
          *

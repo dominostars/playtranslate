@@ -430,12 +430,6 @@ class MainActivity :
         refreshReadiness()
     }
 
-    private val requestAnkiPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (!granted) Toast.makeText(this, getString(R.string.anki_permission_denied), Toast.LENGTH_SHORT).show()
-    }
-
     // ── TranslationResultHost ─────────────────────────────────────────────
 
     override fun getCaptureService(): CaptureService? = captureService
@@ -541,8 +535,6 @@ class MainActivity :
         // boxes are an ephemeral presentation and any interaction ends it.
         hideResultBoxesOnScreen()
     }
-
-    override fun getAnkiPermissionLauncher() = requestAnkiPermission
 
     // The in-app host: the result screen is the persistent app session, so
     // the Clear action (reset to idle) applies here.

@@ -454,7 +454,7 @@ internal class WordRowList<T>(
         if (!host.deckBadges || rows.isEmpty()) return
         decksByWord.clear()
         val anki = AnkiManager(ctx)
-        if (!anki.isAnkiDroidInstalled() || !anki.hasPermission()) {
+        if (!anki.isReady) {
             publish()
             return
         }
@@ -478,7 +478,7 @@ internal class WordRowList<T>(
     private fun loadDeckBadges() {
         if (!host.deckBadges) return
         val anki = AnkiManager(ctx)
-        if (!anki.isAnkiDroidInstalled() || !anki.hasPermission()) return
+        if (!anki.isReady) return
         val uncached = entries.map { it.data.word }.distinct().filter { it !in decksByWord }
         if (uncached.isEmpty()) return
         scope.launch {

@@ -17,6 +17,7 @@ import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import com.playtranslate.AnkiDeckTarget
 import com.playtranslate.AnkiManager
 import com.playtranslate.Prefs
 import com.playtranslate.R
@@ -481,18 +482,20 @@ class WordAnkiReviewBinder(
         // now so the left indicator reflects current state.
         refreshFillingPendingIndicator()
         sendBtn.setOnClickListener {
-            val deckId = Prefs(ctx).ankiDeckId
-            if (deckId < 0L) {
+            // The app and its deck as they are at this tap: what the card
+            // goes to, whatever is chosen while it is being made.
+            val deck = Prefs(ctx).ankiDeckTarget
+            if (!deck.hasDeck) {
                 Toast.makeText(ctx, ctx.getString(R.string.anki_no_deck_selected), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             sendButton?.setLoading(true)
             scope.launch {
                 if (isSentenceMode) {
-                    sendSentenceToAnki(deckId)
+                    sendSentenceToAnki(deck)
                 } else {
                     sendWordToAnki(word, reading, pos,
-                        fallbackDefinition, freqScore, deckId, sourceLangId)
+                        fallbackDefinition, freqScore, deck, sourceLangId)
                 }
             }
         }
@@ -1400,7 +1403,7 @@ class WordAnkiReviewBinder(
 
     private suspend fun sendWordToAnki(
         word: String, reading: String, pos: String, fallbackDefinition: String,
-        freqScore: Int, deckId: Long, sourceLangId: SourceLangId,
+        freqScore: Int, deck: AnkiDeckTarget, sourceLangId: SourceLangId,
     ) {
         // The screenshot's starting crop first: a Save tapped before the
         // screenshot has shown comes while the frame's search still runs,
@@ -1457,7 +1460,7 @@ class WordAnkiReviewBinder(
             inlineExamplesHtml = buildExamplesHtml(inlineStyler),
         )
         val result = ctx.sendWordCard(
-            input, deckId,
+            input, deck,
             oversizePrompt = { awaitOversizeConsent(ctx, host::presentAlert) },
             notesPrompt = { awaitNotesDropConsent(ctx, host::presentAlert) },
         )
@@ -1531,7 +1534,7 @@ class WordAnkiReviewBinder(
 
     // ── Send: sentence mode ──────────────────────────────────────────────
 
-    private suspend fun sendSentenceToAnki(deckId: Long) {
+    private suspend fun sendSentenceToAnki(deck: AnkiDeckTarget) {
         val content = contentView ?: run { sendButton?.setLoading(false); return }
         // Untrimmed game audio resolves here (the review nudge fires once);
         // false = the nudge held this Save — abort the send.
@@ -1553,7 +1556,7 @@ class WordAnkiReviewBinder(
             examplesHtml = buildExamplesHtml(inlineStyler),
         )
         val result = ctx.sendSentenceCard(
-            input, deckId,
+            input, deck,
             oversizePrompt = { awaitOversizeConsent(ctx, host::presentAlert) },
             notesPrompt = { awaitNotesDropConsent(ctx, host::presentAlert) },
         )

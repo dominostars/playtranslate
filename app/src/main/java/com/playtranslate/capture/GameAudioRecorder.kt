@@ -77,7 +77,6 @@ class GameAudioRecorder(
          *  MainActivity is foreground more or less permanently on the second
          *  display, and pausing on it would kill recording outright. */
         private val CARD_FLOW_PAUSE = setOf(
-            "AnkiPermissionActivity",
             "SentenceAnkiReviewActivity",
             "WordAnkiReviewActivity",
         )

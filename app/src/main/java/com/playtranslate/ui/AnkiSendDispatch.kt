@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.StringRes
+import com.playtranslate.AnkiDeckTarget
 import com.playtranslate.AnkiManager
 import com.playtranslate.Prefs
 import com.playtranslate.R
@@ -266,7 +267,13 @@ fun AnkiSendResult.Success.shortfallRes(): Int? {
  *                         same arguments as [ptNote].
  */
 suspend fun Context.dispatchSendToAnki(
-    deckId: Long,
+    /** The app and deck read at the Save tap or the hold: where the card
+     *  goes. If the user has chosen another app by the time the card is
+     *  ready to dispatch, it goes nowhere (the card type and its mapping
+     *  are the chosen app's, and would be the wrong ones). A change after
+     *  that does not turn it: the card is inserted where it was asked
+     *  for, and nothing here writes to the other app's settings. */
+    deck: AnkiDeckTarget,
     mode: CardMode,
     screenshotPath: String?,
     /** The user attached a screenshot. Normally [screenshotPath] says so;
@@ -305,7 +312,11 @@ suspend fun Context.dispatchSendToAnki(
 ): AnkiSendResult {
     val ctx = this
     val prefs = Prefs(ctx)
-    val anki = AnkiManager(ctx)
+    // The card type and its mapping below are read for the chosen app, so
+    // a send that began under another app stops here: its deck id names
+    // nothing in this one.
+    if (prefs.ankiApp != deck.app) return AnkiSendResult.Failed(R.string.anki_send_failed_message)
+    val anki = AnkiManager(ctx, deck.app)
 
     // Resolve the target model + mapping FIRST, before uploading any
     // media. Every bail path below — `Failed(models_unavailable)`,
@@ -343,8 +354,13 @@ suspend fun Context.dispatchSendToAnki(
                 // already know `models` is non-empty (the genuine
                 // "model is gone" signal). Fall back to the default
                 // PlayTranslate model for this mode.
-                prefs.ankiModelId = -1L
-                prefs.ankiModelName = ""
+                // The saved card type is the chosen app's: if the user chose
+                // another app while this one's card types were asked for,
+                // that app's card type is not this send's to reset.
+                if (prefs.ankiApp == deck.app) {
+                    prefs.ankiModelId = -1L
+                    prefs.ankiModelName = ""
+                }
                 Toast.makeText(ctx, R.string.anki_card_type_stale_fallback,
                     Toast.LENGTH_SHORT).show()
                 val model = withContext(Dispatchers.IO) {
@@ -535,7 +551,7 @@ suspend fun Context.dispatchSendToAnki(
         return AnkiSendResult.Failed(R.string.anki_card_too_large_failed)
     }
 
-    val ok = withContext(Dispatchers.IO) { anki.addNote(target.model.id, deckId, fields) }
+    val ok = withContext(Dispatchers.IO) { anki.addNote(target.model.id, deck.deckId, fields) }
     if (!ok) return AnkiSendResult.Failed(R.string.anki_send_failed_message)
     // The note was added. Flag any media that was requested but didn't
     // make it onto the card so callers can warn the user. The screenshot

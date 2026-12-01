@@ -4,18 +4,14 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInfo
 import android.os.Bundle
 import android.os.Looper
 import android.view.Display
-import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
-import com.playtranslate.AnkiManager
 import com.playtranslate.R
 import com.playtranslate.model.DictionaryEntry
 import com.playtranslate.model.Headword
 import com.playtranslate.model.Sense
-import com.playtranslate.overlay.OverlayHost
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,7 +31,7 @@ import java.lang.reflect.Proxy
  * where the headless send cannot go, with the reading the lens showed, no
  * part of speech and no definition, and the word named as an
  * [CardTarget.unlisted] target for its sentence card. Both of the review's
- * ways in: the Activity trampoline's extras, and the workspace's editor
+ * ways in: the review Activity's launch extras, and the workspace's editor
  * page. A row with an entry names no target. Where these buttons did
  * nothing for a row with no entry, as on the workspace's Sentence page.
  */
@@ -96,7 +92,7 @@ class SourceLensUnlistedAnkiTest {
     @Before
     fun setUp() {
         DefinitionShells.reset()
-        shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = "com.ichi2.anki" })
+        makeAnkiReadyForTest(app as Application)
         controller = Robolectric.buildActivity(Host::class.java).setup()
         val activity = controller.get()
         lens = MagnifierLens(activity, activity.windowManager, Display.DEFAULT_DISPLAY)
@@ -113,8 +109,7 @@ class SourceLensUnlistedAnkiTest {
      *  secondary 猫, its actions wired by [route]. */
     private fun show(route: WorkspaceRoute) {
         SourceLensActions(
-            app, Display.DEFAULT_DISPLAY,
-            OverlayHost(app, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY), lens,
+            app, Display.DEFAULT_DISPLAY, lens,
             route = route,
             currentSecondary = { i -> if (i == 0) cat else null },
         ) { googled }
@@ -134,7 +129,7 @@ class SourceLensUnlistedAnkiTest {
     }
 
     private fun assertUnlistedReview(review: Intent?) {
-        assertEquals(AnkiPermissionActivity::class.java.name, review?.component?.className)
+        assertEquals(WordAnkiReviewActivity::class.java.name, review?.component?.className)
         assertEquals("ググる", review!!.getStringExtra(WordAnkiReviewActivity.EXTRA_WORD))
         assertEquals("ぐぐる", review.getStringExtra(WordAnkiReviewActivity.EXTRA_READING))
         assertEquals("", review.getStringExtra(WordAnkiReviewActivity.EXTRA_POS))
@@ -147,7 +142,7 @@ class SourceLensUnlistedAnkiTest {
     // Mutations: the tap returns for a row with no entry; the extras leave
     // the target out.
     @Test
-    fun `a row with no entry opens its review, by the trampoline's extras, naming the word for its sentence card`() {
+    fun `a row with no entry opens its review, by its launch's extras, naming the word for its sentence card`() {
         show(WorkspaceRoute.None)
 
         tap("ググる", DefAction.TRAILING)
@@ -160,7 +155,7 @@ class SourceLensUnlistedAnkiTest {
     fun `a held Anki button on a row with no entry falls back to the same review where no send can go`() {
         show(WorkspaceRoute.None)
 
-        // No AnkiDroid permission here: the headless send is not possible.
+        // No deck is picked here: the headless send is not possible.
         tap("ググる", DefAction.hold(DefAction.TRAILING))
 
         assertUnlistedReview(shadowOf(app as Application).nextStartedActivity)
@@ -168,8 +163,7 @@ class SourceLensUnlistedAnkiTest {
 
     // Mutation: the workspace's editor page is built without the target.
     @Test
-    fun `with the permission held the workspace's editor page opens for a row with no entry, naming the word`() {
-        shadowOf(app as Application).grantPermissions(AnkiManager.PERMISSION)
+    fun `where the route presents, the workspace's editor page opens for a row with no entry, naming the word`() {
         val pushed = mutableListOf<WorkspacePage>()
         val host = Proxy.newProxyInstance(
             WorkspaceHost::class.java.classLoader, arrayOf(WorkspaceHost::class.java),

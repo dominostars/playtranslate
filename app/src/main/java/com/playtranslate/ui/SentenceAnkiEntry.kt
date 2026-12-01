@@ -65,61 +65,80 @@ fun LastSentenceCache.WordsPayload.toWordEntries(): List<SentenceAnkiHtmlBuilder
         )
     }
 
+/** What [presentSentenceAnkiReview] put in front of the user. */
+enum class SentenceAnkiShown {
+    /** The card editor, as a workspace page: the caller's surface stays
+     *  up under it. */
+    EDITOR_PAGE,
+
+    /** The Anki page, as a workspace page: the chosen Anki app is not
+     *  ready, and the card is still to be asked for once it is. */
+    SETUP_PAGE,
+
+    /** An Activity (the card's review, or the Anki page), launched after
+     *  the route's [WorkspaceRoute.prepareActivityLaunch]. */
+    ACTIVITY,
+}
+
 /**
  * Present the editable sentence card from an over-game surface — the one
- * entry the capture sheet and the workspace's Sentence page share. With
- * the AnkiDroid permission already held and a [route] that can present,
- * the editor opens as a floating-workspace page receiving the payload as
- * OBJECTS (the size-gated intent transport below is bypassed entirely);
- * otherwise the AnkiPermissionActivity → SentenceAnkiReviewActivity
- * trampoline, which owns the runtime permission request. Returns true when
- * the workspace page was presented (the caller's surface stays up under
- * it), false when the Activity was launched — after the route's
+ * entry the capture sheet, the detached window and the workspace's
+ * Sentence page share. With a [route] that can present, the editor opens
+ * as a floating-workspace page receiving the payload as OBJECTS (the
+ * size-gated intent transport below is bypassed entirely); otherwise as
+ * [SentenceAnkiReviewActivity], after the route's
  * [WorkspaceRoute.prepareActivityLaunch] (a workspace page tears its window
- * down first, else it would sit above the launched activity). The
- * AnkiDroid-installed gate is the caller's — each surface presents that
- * dialog in its own window.
+ * down first, else it would sit above the launched activity).
+ *
+ * While the chosen Anki app is not ready, the Anki page is presented in
+ * the editor's place, the same two ways ([showAnkiSetup]). [ctx] is the
+ * caller's own context: a sheet hosted in an Activity pushes that page on
+ * the Activity's task through it.
  */
 fun presentSentenceAnkiReview(
     ctx: Context,
     displayId: Int,
     route: WorkspaceRoute,
     args: SentenceAnkiArgs,
-): Boolean {
+): SentenceAnkiShown {
     val app = ctx.applicationContext
-    if (AnkiManager(app).hasPermission()) {
-        val opened = route.present(args.screenshotPath) {
-            AnkiSentenceEditorPage(
-                original = args.original,
-                screenText = args.screenText,
-                translation = args.translation,
-                wordResults = args.words?.results ?: emptyMap(),
-                surfaceForms = args.words?.surfaces ?: emptyMap(),
-                wordEnrichment = args.words?.enrichment ?: emptyMap(),
-                screenshotPath = args.screenshotPath,
-                sourceLangId = args.sourceLangId,
-                pendingTranslation = args.pendingTranslation,
-                audioAnchorMs = args.audioAnchorMs,
-                notes = args.notes,
-            )
+    if (!AnkiManager(app).isReady) {
+        return if (showAnkiSetup(ctx, route, displayId, args.screenshotPath)) {
+            SentenceAnkiShown.SETUP_PAGE
+        } else {
+            SentenceAnkiShown.ACTIVITY
         }
-        if (opened) return true
     }
+    val opened = route.present(args.screenshotPath) {
+        AnkiSentenceEditorPage(
+            original = args.original,
+            screenText = args.screenText,
+            translation = args.translation,
+            wordResults = args.words?.results ?: emptyMap(),
+            surfaceForms = args.words?.surfaces ?: emptyMap(),
+            wordEnrichment = args.words?.enrichment ?: emptyMap(),
+            screenshotPath = args.screenshotPath,
+            sourceLangId = args.sourceLangId,
+            pendingTranslation = args.pendingTranslation,
+            audioAnchorMs = args.audioAnchorMs,
+            notes = args.notes,
+        )
+    }
+    if (opened) return SentenceAnkiShown.EDITOR_PAGE
     route.prepareActivityLaunch()
-    launchSentenceAnkiTrampoline(app, displayId, args)
-    return false
+    launchSentenceAnkiReview(app, displayId, args)
+    return SentenceAnkiShown.ACTIVITY
 }
 
-/** The Activity route for a sentence card: the permission trampoline
- *  forwarding to the review, with the payload as size-gated intent extras
- *  (see [transportPayloadFor]). Lands on the foreground PT display when
- *  there is one, else [displayId]. */
-fun launchSentenceAnkiTrampoline(app: Context, displayId: Int, args: SentenceAnkiArgs) {
+/** The Activity route for a sentence card: [SentenceAnkiReviewActivity]
+ *  with the payload as size-gated intent extras (see
+ *  [transportPayloadFor]). Lands on the foreground PT display when there
+ *  is one, else [displayId]. The chosen Anki app being ready is the
+ *  caller's ([presentSentenceAnkiReview]). */
+fun launchSentenceAnkiReview(app: Context, displayId: Int, args: SentenceAnkiArgs) {
     SentenceAnkiReviewActivity.finishCurrentIfAny()
-    AnkiPermissionActivity.finishCurrentIfAny()
-    val intent = Intent(app, AnkiPermissionActivity::class.java).apply {
+    val intent = Intent(app, SentenceAnkiReviewActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
-        putExtra(AnkiPermissionActivity.EXTRA_FORWARD_TARGET, AnkiPermissionActivity.TARGET_SENTENCE)
         putExtra(SentenceAnkiReviewActivity.EXTRA_SENTENCE, args.original)
         args.screenText?.let { putExtra(SentenceAnkiReviewActivity.EXTRA_SCREEN_TEXT, it) }
         putExtra(SentenceAnkiReviewActivity.EXTRA_TRANSLATION, args.translation)

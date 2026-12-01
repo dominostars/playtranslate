@@ -1,8 +1,6 @@
 package com.playtranslate.ui
 
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,7 +13,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -36,8 +33,6 @@ import com.playtranslate.audio.AudioSelection
 import com.playtranslate.audio.AudioSelections
 import com.playtranslate.audio.PlayOutcome
 import com.playtranslate.language.SourceLangId
-import com.playtranslate.overlay.OverlayHost
-import com.playtranslate.overlayThemedContext
 import com.playtranslate.themeColor
 import com.playtranslate.tts.TtsEngine
 import com.playtranslate.tts.TtsVoiceLabels
@@ -47,7 +42,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
-import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.core.view.isGone
 
@@ -408,34 +402,71 @@ fun addAnkiSection(
     }
     card.addView(cardTypeRow)
 
-    // -- Healing pass: rectify deck + model selections against
-    //    AnkiDroid's live state. Runs once on view-created.
+    // -- Healing pass: rectify deck + model selections against the Anki
+    //    app's live state. Runs once on view-created.
     scope.launch {
-        val ankiManager = AnkiManager(ctx)
-        if (!ankiManager.isAnkiDroidInstalled() || !ankiManager.hasPermission()) return@launch
-        val (decks, models) = withContext(Dispatchers.IO) {
-            ankiManager.getDecks() to ankiManager.getModels()
-        }
-        if (decks.isNotEmpty() && !decks.containsKey(prefs.ankiDeckId)) {
-            val first = decks.entries.first()
-            prefs.ankiDeckId = first.key
-            prefs.ankiDeckName = first.value
-            applyDeckValue(first.value)
+        val healed = healSavedAnkiSelection(ctx)
+        if (healed.deck) {
+            applyDeckValue(prefs.ankiDeckName)
             onDeckChanged()
         }
-        if (models.isNotEmpty() && prefs.ankiModelId != -1L) {
-            val match = models.firstOrNull { it.id == prefs.ankiModelId }
-            if (match == null) {
-                prefs.ankiModelId = -1L
-                prefs.ankiModelName = ""
-                applyCardTypeValue("")
-                onCardTypeChanged()
-            } else if (match.name != prefs.ankiModelName) {
-                prefs.ankiModelName = match.name
-                applyCardTypeValue(match.name)
-            }
+        if (healed.cardTypeName) applyCardTypeValue(prefs.ankiModelName)
+        if (healed.cardType) onCardTypeChanged()
+    }
+}
+
+/** What [healSavedAnkiSelection] rewrote in [Prefs]. */
+data class AnkiSelectionHealed(
+    /** The saved deck was not one of the app's: its first deck is saved. */
+    val deck: Boolean = false,
+    /** The saved card type is gone: back to Default (PlayTranslate). */
+    val cardType: Boolean = false,
+    /** The saved card type's name changed, by a rename in the app or by
+     *  [cardType]. */
+    val cardTypeName: Boolean = false,
+)
+
+/**
+ * Rectifies the saved deck and card type against what the chosen Anki app
+ * holds now: a deck or card type deleted or renamed there since it was
+ * picked here. The one implementation for the Anki page and the card
+ * editors' Anki section (a send has its own check of the card type, which
+ * also tells the user).
+ *
+ * Silent, and changes nothing unless the app answered with a list: an
+ * empty one is a query that failed, never an app with no decks or card
+ * types. The app is read once, before the query, and nothing is written if
+ * the user chose another app while it ran: the lists are that app's, the
+ * keys would be the other's.
+ */
+suspend fun healSavedAnkiSelection(ctx: Context): AnkiSelectionHealed {
+    val anki = AnkiManager(ctx)
+    if (!anki.isReady) return AnkiSelectionHealed()
+    val (decks, models) = withContext(Dispatchers.IO) { anki.getDecks() to anki.getModels() }
+    val prefs = Prefs(ctx)
+    if (prefs.ankiApp != anki.app) return AnkiSelectionHealed()
+    var deck = false
+    var cardType = false
+    var cardTypeName = false
+    if (decks.isNotEmpty() && !decks.containsKey(prefs.ankiDeckId)) {
+        val first = decks.entries.first()
+        prefs.ankiDeckId = first.key
+        prefs.ankiDeckName = first.value
+        deck = true
+    }
+    if (models.isNotEmpty() && prefs.ankiModelId != -1L) {
+        val match = models.firstOrNull { it.id == prefs.ankiModelId }
+        if (match == null) {
+            prefs.ankiModelId = -1L
+            prefs.ankiModelName = ""
+            cardType = true
+            cardTypeName = true
+        } else if (match.name != prefs.ankiModelName) {
+            prefs.ankiModelName = match.name
+            cardTypeName = true
         }
     }
+    return AnkiSelectionHealed(deck, cardType, cardTypeName)
 }
 
 /**
@@ -751,13 +782,12 @@ fun addCompactAudioToggleRow(
  * Launches the same full-screen [AnkiDeckPickerDialog] the Settings sheet
  * uses for picking an Anki deck. The dialog persists the selection to
  * [Prefs] itself; [onPicked] fires after dismissal so the caller can
- * refresh row text / titles. No-ops silently when AnkiDroid isn't
- * installed or permission hasn't been granted.
+ * refresh row text / titles. No-ops silently when the chosen Anki app
+ * isn't ready.
  */
 fun Fragment.showAnkiDeckPicker(onPicked: (deckId: Long, deckName: String) -> Unit) {
     val ctx = requireContext()
-    val ankiManager = AnkiManager(ctx)
-    if (!ankiManager.isAnkiDroidInstalled() || !ankiManager.hasPermission()) return
+    if (!AnkiManager(ctx).isReady) return
     val picker = AnkiDeckPickerDialog.newInstance()
     picker.onDeckSelected = {
         val prefs = Prefs(ctx)
@@ -767,8 +797,8 @@ fun Fragment.showAnkiDeckPicker(onPicked: (deckId: Long, deckName: String) -> Un
 }
 
 /**
- * Launches the Card Type picker. No-ops silently when AnkiDroid is
- * absent / permission missing. [onPicked] fires after the user resolves
+ * Launches the Card Type picker. No-ops silently when the chosen Anki app
+ * isn't ready. [onPicked] fires after the user resolves
  * the flow — either by selecting "Default (PlayTranslate)" or by
  * Saving the mapping dialog. Cancelling the mapping dialog does NOT
  * fire [onPicked] (selection reverts).
@@ -778,8 +808,7 @@ fun Fragment.showAnkiCardTypePicker(
     onPicked: (modelId: Long, modelName: String) -> Unit,
 ) {
     val ctx = requireContext()
-    val ankiManager = AnkiManager(ctx)
-    if (!ankiManager.isAnkiDroidInstalled() || !ankiManager.hasPermission()) return
+    if (!AnkiManager(ctx).isReady) return
     val picker = AnkiCardTypePickerDialog.newInstance(mode)
     picker.onCardTypePicked = onPicked
     picker.show(childFragmentManager, AnkiCardTypePickerDialog.TAG)
@@ -940,106 +969,6 @@ fun buildAnkiModeToggle(
             onSelect(idx == 0)
         }
     }
-}
-
-/** Configures [builder] with the "AnkiDroid not installed" copy + actions.
- *  Caller picks the show path: [OverlayAlert.Builder.show] for an
- *  Activity, [OverlayAlert.Builder.showAsOverlay] for an accessibility overlay.
- *  The Play Store intent always carries [Intent.FLAG_ACTIVITY_NEW_TASK] so the
- *  same body works from a service-context (overlay path). */
-private fun configureAnkiNotInstalled(
-    context: Context,
-    builder: OverlayAlert.Builder,
-): OverlayAlert.Builder {
-    // Attr lookups (ptAccent / ptAccentOn) need a themed context. The
-    // Activity path is already themed, but the accessibility-overlay
-    // path passes the raw display context — wrap defensively so both
-    // paths resolve the same.
-    val themed = overlayThemedContext(context)
-    return builder
-        .setTitle(themed.getString(R.string.anki_not_installed_title))
-        .setMessage(themed.getString(R.string.anki_not_installed_message))
-        .addButton(
-            themed.getString(R.string.anki_not_installed_get),
-            themed.themeColor(R.attr.ptAccent),
-            themed.themeColor(R.attr.ptAccentOn),
-        ) {
-            val intent = Intent(
-                Intent.ACTION_VIEW,
-                themed.getString(R.string.anki_play_store_url).toUri(),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            themed.startActivity(intent)
-        }
-        .addCancelButton(themed.getString(android.R.string.cancel))
-}
-
-private fun configureAnkiPermissionRationale(
-    context: Context,
-    builder: OverlayAlert.Builder,
-    onCancel: (() -> Unit)?,
-    onContinue: () -> Unit,
-): OverlayAlert.Builder {
-    val themed = overlayThemedContext(context)
-    return builder
-        .setTitle(themed.getString(R.string.anki_permission_rationale_title))
-        .setMessage(themed.getString(R.string.anki_permission_rationale_message))
-        .addButton(
-            themed.getString(R.string.btn_continue),
-            themed.themeColor(R.attr.ptAccent),
-            themed.themeColor(R.attr.ptAccentOn),
-        ) { onContinue() }
-        .addCancelButton(themed.getString(android.R.string.cancel), onCancel?.let { cb -> { _ -> cb() } })
-}
-
-/**
- * Styled "AnkiDroid not installed" alert offering to open the Play Store
- * listing. Uses [OverlayAlert] for visual consistency with the rest of
- * the app's confirmation dialogs.
- */
-fun showAnkiNotInstalledDialog(activity: Activity) {
-    configureAnkiNotInstalled(activity, OverlayAlert.Builder(activity))
-        .show()
-}
-
-/** Capture-overlay variant — for surfaces that aren't an Activity (e.g. the
- *  drag-lookup lens). [overlayHost] carries the active backend's window type
- *  so the alert shows on MediaProjection as well as accessibility. */
-fun showAnkiNotInstalledDialog(
-    context: Context,
-    overlayHost: OverlayHost,
-    wm: WindowManager,
-    displayId: Int,
-) {
-    configureAnkiNotInstalled(
-        context, OverlayAlert.Builder(context, overlayHost, wm, displayId),
-    ).showAsOverlay()
-}
-
-/** In-window variant — for the floating workspace's modal layer, where a
- *  sibling overlay window would be dimmed by the MediaProjection QTI clamp
- *  and steal the workspace's taps (see [FontSizeRangePopover]). */
-fun showAnkiNotInstalledDialog(context: Context, parent: ViewGroup) {
-    configureAnkiNotInstalled(context, OverlayAlert.Builder(context))
-        .showInParent(parent)
-}
-
-/**
- * Styled "AnkiDroid permission needed" rationale alert. [onContinue]
- * fires when the user taps Continue — the permission request itself is
- * caller-driven (Fragments use a result launcher, standalone Activities
- * use [androidx.core.app.ActivityCompat.requestPermissions]). [onCancel]
- * fires on cancel-button tap AND scrim tap; use it for surfaces like
- * [WordAnkiReviewActivity] where dismissing without granting should
- * finish the host.
- */
-fun showAnkiPermissionRationaleDialog(
-    activity: Activity,
-    onCancel: (() -> Unit)? = null,
-    onContinue: () -> Unit,
-) {
-    configureAnkiPermissionRationale(
-        activity, OverlayAlert.Builder(activity), onCancel, onContinue,
-    ).show()
 }
 
 /**

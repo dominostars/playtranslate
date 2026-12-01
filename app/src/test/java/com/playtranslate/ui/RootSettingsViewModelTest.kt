@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
-import com.playtranslate.AnkiManager
+import com.playtranslate.AnkiApp
 import com.playtranslate.OverlayMode
 import com.playtranslate.Prefs
 import com.playtranslate.PtJson
@@ -40,9 +40,10 @@ import org.robolectric.annotation.Config
 
 /**
  * [RootSettingsViewModel] projects the root Settings drill-down cells. This
- * pins the Anki conditional-cell state machine (get-app → grant → navigate) —
- * the logic the renderer now consumes via render() instead of computing inline
- * — plus the language-name projection and the TTS Loading seed. The power card
+ * pins the Anki cell's two states (set-up while the chosen Anki app is not
+ * ready, the deck and card type once it is) — the logic the renderer
+ * consumes via render() instead of computing inline — plus the
+ * language-name projection and the TTS Loading seed. The power card
  * and stale-pack card are deliberately not modelled here (live-system-state,
  * still renderer-owned). Construction seeds [RootSettingsViewModel.state]
  * synchronously, so each case sets the world up first, then asserts on
@@ -67,12 +68,6 @@ class RootSettingsViewModelTest {
         LocalAudioFixture.clear(ctx)
     }
 
-    private fun installAnkiDroid() {
-        shadowOf(app.packageManager).installPackage(
-            PackageInfo().apply { packageName = "com.ichi2.anki" },
-        )
-    }
-
     @Test fun `target name projects from prefs`() {
         Prefs(ctx).setTarget("en")
         val vm = RootSettingsViewModel(app)
@@ -85,22 +80,35 @@ class RootSettingsViewModelTest {
         assertTrue(vm.state.value.sourceName.isNotBlank())
     }
 
-    @Test fun `anki cell — not installed → GetApp`() {
+    @Test fun `anki cell — not installed → Setup`() {
         val vm = RootSettingsViewModel(app)
-        assertEquals(RootSettingsViewModel.AnkiCell.GetApp, vm.state.value.anki)
+        assertEquals(RootSettingsViewModel.AnkiCell.Setup, vm.state.value.anki)
     }
 
-    @Test fun `anki cell — installed without permission → GrantAccess`() {
-        installAnkiDroid()
+    @Test fun `anki cell — installed without permission → Setup`() {
+        installAnkiAppForTest(app)
         val vm = RootSettingsViewModel(app)
-        assertEquals(RootSettingsViewModel.AnkiCell.GrantAccess, vm.state.value.anki)
+        assertEquals(RootSettingsViewModel.AnkiCell.Setup, vm.state.value.anki)
     }
 
-    @Test fun `anki cell — installed + granted → Navigate`() {
-        installAnkiDroid()
-        shadowOf(app).grantPermissions(AnkiManager.PERMISSION)
+    @Test fun `anki cell — installed + granted → Navigate, with the saved deck and card type`() {
+        makeAnkiReadyForTest(app)
+        Prefs(ctx).apply {
+            ankiDeckName = "Mining"
+            ankiModelName = "Lapis"
+        }
         val vm = RootSettingsViewModel(app)
-        assertTrue(vm.state.value.anki is RootSettingsViewModel.AnkiCell.Navigate)
+        assertEquals(RootSettingsViewModel.AnkiCell.Navigate("Mining", "Lapis"), vm.state.value.anki)
+    }
+
+    // Mutation: the cell asks about AnkiDroid whatever app is chosen.
+    @Test fun `anki cell — follows the chosen Anki app, not whichever one is ready`() {
+        makeAnkiReadyForTest(app, AnkiApp.ANKIDROID)
+        Prefs(ctx).saveAnkiApp(AnkiApp.KUMA3)
+        assertEquals(RootSettingsViewModel.AnkiCell.Setup, RootSettingsViewModel(app).state.value.anki)
+
+        makeAnkiReadyForTest(app, AnkiApp.KUMA3)
+        assertTrue(RootSettingsViewModel(app).state.value.anki is RootSettingsViewModel.AnkiCell.Navigate)
     }
 
     @Test fun `tts cell seeds as Loading`() {
@@ -194,12 +202,13 @@ class RootSettingsViewModelTest {
     }
 
     @Test fun `refresh re-resolves the anki cell after the grant lands`() {
-        installAnkiDroid()
+        installAnkiAppForTest(app)
         val vm = RootSettingsViewModel(app)
-        assertEquals(RootSettingsViewModel.AnkiCell.GrantAccess, vm.state.value.anki)
-        // Grant arrives while Settings is backgrounded — refresh() (called on
-        // resume) must re-poll and flip the cell to Navigate.
-        shadowOf(app).grantPermissions(AnkiManager.PERMISSION)
+        assertEquals(RootSettingsViewModel.AnkiCell.Setup, vm.state.value.anki)
+        // Grant arrives while Settings is backgrounded (on the Anki page) —
+        // refresh() (called on resume) must re-poll and flip the cell to
+        // Navigate.
+        shadowOf(app).grantPermissions(AnkiApp.ANKIDROID.permission)
         vm.refresh()
         assertTrue(vm.state.value.anki is RootSettingsViewModel.AnkiCell.Navigate)
     }

@@ -187,6 +187,14 @@ class CaptureResultOverlay(
      *  written there ([showWithResult]). Null → the sheet just dismisses. */
     var onNavigateToAskEditor: ((TranslationResult, CarriedAnswer?, createRequest: String?) -> Unit)? = null
 
+    /** Invoked when the Anki page takes the screen as a page of the
+     *  floating workspace, in a card editor's place: the chosen Anki app
+     *  was not ready when a card was asked for ([showAnkiSetup]). What
+     *  [onNavigateToDetail] carries, for a stash that is kept until the
+     *  page closes however long that takes: the user comes back to ask for
+     *  the card again. Null → the sheet just dismisses. */
+    var onNavigateToAnkiSetup: ((TranslationResult, CarriedAnswer?) -> Unit)? = null
+
     // ── Host behavior overrides (in-app hosting, e.g. the camera tool) ────
     // Everything defaults to the over-game behavior; an in-app host swaps
     // these for activity-local equivalents. Set before show().
@@ -334,14 +342,10 @@ class CaptureResultOverlay(
     /** Host the tap-a-word lens as an ACTIVITY window (TYPE_APPLICATION_PANEL
      *  through [wm], which must then be an Activity's WindowManager) instead
      *  of an overlay window — the in-app hosting the camera snapshot panel
-     *  uses. Also reroutes the lens actions' Anki-not-installed dialog
-     *  through [showAnkiNotInstalled] and drops the capture-overlay detail
-     *  return tag (there is no over-game overlay to signal back to). */
+     *  uses. Also keeps every page this sheet opens an Activity
+     *  ([pageRoute]) and drops the capture-overlay detail return tag
+     *  (there is no over-game overlay to signal back to). */
     var wordLensInActivity: Boolean = false
-
-    /** Card-level Anki "not installed" dialog. Default (null): the
-     *  overlay-window dialog. */
-    var showAnkiNotInstalled: (() -> Unit)? = null
 
     /** Whether launching a full-screen activity (the Anki review) tears the
      *  sheet down. True for the over-game window — it would otherwise sit
@@ -2710,7 +2714,7 @@ class CaptureResultOverlay(
             lens.onShoulderKey = { toRight -> stepOverlayMode(toRight) }
         }
         SourceLensActions(
-            ctx.applicationContext, displayId, overlayHost, lens,
+            ctx.applicationContext, displayId, lens,
             // Anki review pushes a full screen → tear the sheet down. Open-detail
             // stashes this result so the controller can re-show the sheet when the
             // user backs out of the detail screen (falls back to dismiss when no
@@ -2721,8 +2725,7 @@ class CaptureResultOverlay(
             // flow).
             onLaunchedActivity = ::onWordPageLaunched,
             tagDetailReturn = !wordLensInActivity,
-            showAnkiNotInstalled = if (wordLensInActivity) showAnkiNotInstalled else null,
-            route = wordPageRoute(),
+            route = pageRoute(),
             // Secondary-section drill-in (containing phrase, member words
             // or alternative entries): same open-sentence route, with the
             // secondary unit as the word context.
@@ -2766,6 +2769,7 @@ class CaptureResultOverlay(
         when (kind) {
             SourceLensActions.LaunchKind.Anki ->
                 if (dismissOnActivityLaunch) dismissForPage()
+            SourceLensActions.LaunchKind.AnkiSetup -> stepAsideForAnkiSetup()
             SourceLensActions.LaunchKind.Detail -> {
                 val r = lastResult
                 val nav = onNavigateToDetail
@@ -2775,11 +2779,23 @@ class CaptureResultOverlay(
         }
     }
 
-    /** How a word's page is reached from this sheet: a fresh workspace over
-     *  the game, or never for an in-activity host, whose pages are
+    /** How a page is reached from this sheet (a word's page, a card's
+     *  editor, the Ask question editor, the Anki page): a fresh workspace
+     *  over the game, or never for an in-activity host, whose pages are
      *  Activity launches. */
-    private fun wordPageRoute(): WorkspaceRoute =
+    private fun pageRoute(): WorkspaceRoute =
         if (wordLensInActivity) WorkspaceRoute.None else WorkspaceRoute.OpenNew(displayId)
+
+    /** The Anki page took the screen as a workspace page, where a card's
+     *  editor was asked for (by the pill, or by the lens of a word): the
+     *  sheet steps aside as for a word's page, and comes back when the page
+     *  closes, however long the user was there. */
+    private fun stepAsideForAnkiSetup() {
+        val r = lastResult
+        val nav = onNavigateToAnkiSetup
+        if (r != null && nav != null) nav(r, finishedAnswer())
+        else if (dismissOnActivityLaunch) dismissForPage()
+    }
 
     /** A Words row's tap: open that word's detail, by the path and with the
      *  sheet's same reaction as the lens's open tap ([SentenceDetailOpener],
@@ -2791,7 +2807,7 @@ class CaptureResultOverlay(
         dismissWordLens()
         SentenceDetailOpener(
             ctx.applicationContext, displayId,
-            route = wordPageRoute(),
+            route = pageRoute(),
             tagDetailReturn = !wordLensInActivity,
             onLaunched = { onWordPageLaunched(SourceLensActions.LaunchKind.Detail) },
         ).open(
@@ -2922,33 +2938,22 @@ class CaptureResultOverlay(
     private fun openSentenceAnkiReview() {
         val result = lastResult ?: return
         if (result.originalText.isBlank()) return
-        val app = ctx.applicationContext
-        // Gate like the word-lens path (SourceLensActions): AnkiDroid must be
-        // installed, and the runtime permission is requested by the
-        // AnkiPermissionActivity trampoline — the overlay is a window with no
-        // result launcher of its own. Without this gate a user with no AnkiDroid
-        // / no permission would reach a dead review sheet (no-op deck loader; the
-        // save can only fail later).
-        if (!AnkiManager(app).isAnkiDroidInstalled()) {
-            showAnkiNotInstalled?.invoke()
-                ?: showAnkiNotInstalledDialog(ctx, overlayHost, wm, displayId)
-            return
-        }
-        // Single-screen with the permission held: the editor opens as a
-        // floating-workspace page over the game (the sheet stashes-for-reshow,
-        // so a USER dismissal of the workspace, or a completed save, brings it
-        // back — the detail round-trip's semantics). The Activity fallback
-        // tears the sheet down under window hosting — it'd otherwise sit over
-        // the review/trampoline; in-app hosting keeps it (the host activity
-        // goes behind the review and restores as left).
-        val inWorkspace = presentSentenceAnkiReview(
-            ctx, displayId, WorkspaceRoute.OpenNew(displayId), sentenceAnkiArgs(result),
-        )
-        if (inWorkspace) {
-            val nav = onNavigateToDetail
-            if (nav != null) nav(result, finishedAnswer()) else if (dismissOnActivityLaunch) dismissForPage()
-        } else if (dismissOnActivityLaunch) {
-            dismissForPage()
+        // Single-screen: the editor opens as a floating-workspace page over
+        // the game (the sheet stashes-for-reshow, so a USER dismissal of the
+        // workspace, or a completed save, brings it back — the detail
+        // round-trip's semantics). The Activity fallback tears the sheet down
+        // under window hosting — it'd otherwise sit over the review; in-app
+        // hosting keeps it (the host activity goes behind the review and
+        // restores as left). While the chosen Anki app is not ready the Anki
+        // page comes in the editor's place, by the same route: [ctx] wraps
+        // an in-activity host's Activity, whose task that page is pushed on.
+        when (presentSentenceAnkiReview(ctx, displayId, pageRoute(), sentenceAnkiArgs(result))) {
+            SentenceAnkiShown.EDITOR_PAGE -> {
+                val nav = onNavigateToDetail
+                if (nav != null) nav(result, finishedAnswer()) else if (dismissOnActivityLaunch) dismissForPage()
+            }
+            SentenceAnkiShown.SETUP_PAGE -> stepAsideForAnkiSetup()
+            SentenceAnkiShown.ACTIVITY -> if (dismissOnActivityLaunch) dismissForPage()
         }
     }
 
@@ -2976,9 +2981,9 @@ class CaptureResultOverlay(
         val result = lastResult ?: return
         if (result.originalText.isBlank()) return
         val app = ctx.applicationContext
-        val ankiManager = AnkiManager(app)
-        if (!ankiManager.isAnkiDroidInstalled() || !ankiManager.hasPermission() || prefs.ankiDeckId < 0L) {
-            // No headless path available → fall back to the review.
+        if (!AnkiManager(app).isReady || prefs.ankiDeckId < 0L) {
+            // No headless path available → fall back to the review, or to
+            // the Anki page where the chosen Anki app is not ready.
             openSentenceAnkiReview()
             return
         }
@@ -3240,7 +3245,7 @@ class CaptureResultOverlay(
      *  over-game sheet goes, like its other app pages. */
     private fun openAskPresetEditor(request: AskPresetEdit) {
         val result = lastResult
-        val inWorkspace = wordPageRoute().present(result?.screenshotPath) { AskPresetEditorPage(request) }
+        val inWorkspace = pageRoute().present(result?.screenshotPath) { AskPresetEditorPage(request) }
         if (!inWorkspace) {
             openAskPresetEditor(alertTarget, request)
             if (dismissOnActivityLaunch) dismissForPage()

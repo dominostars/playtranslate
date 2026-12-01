@@ -1481,11 +1481,12 @@
     <string name="enhanced_auto_translate_subtitle_on">Enabled</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
-         ANKI INTEGRATION — header, install gate, permission rationale,
-         and post-add toasts.  "Anki" and "AnkiDroid" are brand names of
-         the third-party spaced-repetition flashcard app; do not
-         translate the brand spelling, but the surrounding copy is
-         translatable.
+         ANKI INTEGRATION — header, the Anki page's set-up states, and
+         post-add toasts.  "Anki" is the brand name of the third-party
+         spaced-repetition flashcard system; the Android apps that run it
+         ("AnkiDroid", "kuma3 Anki") are brand names too and reach these
+         strings only as a placeholder.  Do not translate the brand
+         spelling, but the surrounding copy is translatable.
          ═══════════════════════════════════════════════════════════════ -->
 
     <!-- Empty-state placeholder shown in the Anki deck-picker dialog
@@ -1502,36 +1503,50 @@
          AnkiDroid for available card types. -->
     <string name="anki_card_type_picker_loading">Loading card types…</string>
 
-    <!-- Title of the dialog shown when the user taps "Add to Anki" but
-         AnkiDroid isn't installed. -->
-    <string name="anki_not_installed_title">Create flashcard for review</string>
+    <!-- Explainer paragraph at the top of the Anki page (Settings →
+         Configure → Anki Flashcards), shown in every state. The page is
+         also what an "Add to Anki" action opens while the chosen Anki app
+         is not installed or not yet allowed, so this is read by people who
+         have never heard of Anki: say plainly what it is and why its
+         reviews work. "Spaced repetition" is the method's usual name; use
+         the term your language's Anki community uses. It sits directly
+         above the "Anki App" row. -->
+    <string name="anki_page_description"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> is a popular, free flashcard app for memorizing things like vocabulary. It uses spaced repetition, showing you each card just as you\'re about to forget it, so you review hard material often and easy material rarely.</string>
 
-    <!-- Body of the AnkiDroid-not-installed dialog. -->
-    <string name="anki_not_installed_message">Save words you discover while playing and review them later.\n\n<xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> can save translated sentences, vocabulary, and screenshots directly to <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>, a free spaced-repetition flashcard app.</string>
+    <!-- Title of the first row on the Anki page, above "Deck" and "Card
+         Type": which Anki app on this device cards are saved to. Its value
+         on the right is that app's own name (AnkiDroid, kuma3 Anki). Also
+         the title of the alert the row opens, which lists those apps. -->
+    <string name="anki_app_row_label"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> App</string>
 
-    <!-- Positive button on the not-installed dialog — opens the Play
-         Store listing. -->
-    <string name="anki_not_installed_get">Get <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <!-- One line under the title of the alert that lists the Anki apps,
+         directly above one button per app. -->
+    <string name="anki_app_picker_message">Choose the app <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> saves cards to.</string>
 
-    <!-- Play-store URL for AnkiDroid. Never translated. -->
-    <string name="anki_play_store_url" translatable="false">https://play.google.com/store/apps/details?id=com.ichi2.anki</string>
+    <!-- Full-width accent button on the Anki page, under the "Anki App"
+         row, while the app chosen there is not installed. Opens that app's
+         download page (the Play Store, or its release page on GitHub).
+         %1$s = the chosen app's own name, a brand: "AnkiDroid" or
+         "kuma3 Anki". Keep it short: one line on a phone. -->
+    <string name="anki_download_button">Download <xliff:g id="anki_app_name" example="AnkiDroid">%1$s</xliff:g></string>
 
-    <!-- Title of the permission-rationale dialog before requesting the
-         AnkiDroid AddApi permission. -->
-    <string name="anki_permission_rationale_title"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> permission needed</string>
+    <!-- The same button once the chosen Anki app is installed but
+         PlayTranslate has not been allowed to add cards to it. A tap shows
+         Android's own permission prompt, whose positive answer is "Allow":
+         use the verb your locale's Android uses there. -->
+    <string name="anki_allow_access_button">Allow access</string>
 
-    <!-- Body of the permission-rationale dialog. -->
-    <string name="anki_permission_rationale_message">To add flashcards to <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>, <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> needs permission to access <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>.\n\nTap Continue to grant this permission.</string>
+    <!-- Toast shown on the Anki page when the user answered Android's
+         permission prompt with "Don't allow", or Android no longer shows
+         the prompt after two refusals. The permission is listed under
+         PlayTranslate in the system's app settings, not inside the Anki
+         app. -->
+    <string name="anki_permission_denied">Access not allowed. You can allow it in <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g>\'s app permissions.</string>
 
-    <!-- Generic Continue button (also used elsewhere). -->
-    <string name="btn_continue">Continue</string>
-
-    <!-- Toast shown if the user denied the AnkiDroid permission. -->
-    <string name="anki_permission_denied">Permission denied — grant it in <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> settings</string>
-
-    <!-- Status row shown in the deck picker when AnkiDroid is installed
-         but has no decks. -->
-    <string name="anki_no_deck_selected">No decks found in <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <!-- Toast shown on Save when the chosen Anki app has no decks to put
+         the card in. "Your Anki app" is whichever one the user chose
+         (AnkiDroid, kuma3 Anki); it is not named. -->
+    <string name="anki_no_deck_selected">No decks found in your <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> app</string>
 
     <!-- Success toast shown after adding a card when no TTS audio could
          be attached. -->
@@ -1575,11 +1590,12 @@
          that something is happening while audio synth + upload runs). -->
     <string name="anki_adding_in_progress">Adding to <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>…</string>
 
-    <!-- Title of the dialog shown when AnkiDroid rejected the card. -->
+    <!-- Title of the dialog shown when the Anki app rejected the card. -->
     <string name="anki_send_failed_title">Couldn\'t add card</string>
 
-    <!-- Body of the same dialog. -->
-    <string name="anki_send_failed_message"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> didn\'t accept the card. Make sure <xliff:g id="brand_ankidroid2" example="AnkiDroid">AnkiDroid</xliff:g> is running, then try again.</string>
+    <!-- Body of the same dialog. "Your Anki app" is whichever one the user
+         chose (AnkiDroid, kuma3 Anki); it is not named. -->
+    <string name="anki_send_failed_message">Your <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> app didn\'t accept the card. Make sure it is running, then try again.</string>
 
     <!-- Title of the oversize-card prompt (the consent dialog only): the
          note's field payload would blow Android's 1MB binder transaction
@@ -1593,15 +1609,15 @@
          sending: the styled dictionary definitions (structured glossaries
          plus each dictionary's stylesheet) are what blows the budget, and
          "simplified" means plain text definitions without them. -->
-    <string name="anki_card_too_large_prompt">This card\'s dictionary definitions are too big to send to <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>. Save a simplified card with plain text definitions?</string>
+    <string name="anki_card_too_large_prompt">This card\'s dictionary definitions are too big to send to <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>. Save a simplified card with plain text definitions?</string>
 
     <!-- Confirm button of the oversize-card prompt. -->
     <string name="anki_card_too_large_simplify">Save simplified</string>
 
     <!-- Failure message when the card exceeds the binder budget even with
          plain text definitions. Shown instead of anki_send_failed_message,
-         which would wrongly blame AnkiDroid not running. -->
-    <string name="anki_card_too_large_failed">This card is too big for <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> to accept, even with simplified definitions. Try removing some words or shortening the sentence.</string>
+         which would wrongly blame the Anki app not running. -->
+    <string name="anki_card_too_large_failed">This card is too big for <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> to accept, even with simplified definitions. Try removing some words or shortening the sentence.</string>
 
     <!-- Title of the alert shown on Save when the user typed a note for the
          card but the chosen card type has no field that takes it. -->
@@ -1797,8 +1813,10 @@
     <!-- Sheet title for the card-type picker. -->
     <string name="anki_card_type_pick_title">Select Card Type</string>
 
-    <!-- Empty-state shown if AnkiDroid returns no card models. -->
-    <string name="anki_card_type_no_models">No card types found in <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <!-- Empty-state shown if the chosen Anki app returns no card models.
+         "Your Anki app" is whichever one the user chose; it is not
+         named. -->
+    <string name="anki_card_type_no_models">No card types found in your <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> app</string>
 
     <!-- Warning shown when the previously-selected card model has been
          deleted in AnkiDroid. -->
@@ -1842,9 +1860,10 @@
          %1$s = the AnkiDroid field name, as above. -->
     <string name="anki_first_field_empty">“<xliff:g id="field_name" example="Key">%1$s</xliff:g>” is empty on this card. <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> uses the first field to identify the note, so it needs a value on every card.</string>
 
-    <!-- Error toast shown when the AnkiDroid AddApi can't be reached
-         while loading card types. -->
-    <string name="anki_models_unavailable">Couldn\'t reach <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> to look up card types. Try again in a moment.</string>
+    <!-- Error toast shown when the chosen Anki app can't be reached while
+         loading card types. "Your Anki app" is whichever one the user
+         chose; it is not named. -->
+    <string name="anki_models_unavailable">Couldn\'t reach your <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> app to look up card types. Try again in a moment.</string>
 
     <!-- Helper shown when the user selected a Basic-like card type. -->
     <string name="anki_card_type_basic_no_mapping">Basic card types don\'t need a field mapping — Front and Back are filled automatically based on whether you\'re saving a word or a sentence.</string>
@@ -4680,12 +4699,11 @@
     <!-- Fallback name shown in the Anki digest when no deck / card type
          has been chosen yet. -->
     <string name="settings_anki_default">Default</string>
-    <!-- Anki hub-cell digest shown when AnkiDroid isn't installed —
-         prompts the user to install it. -->
-    <string name="settings_anki_get_app_summary">Download AnkiDroid free on Google Play</string>
-    <!-- Anki hub-cell digest shown when AnkiDroid is installed but the
-         access permission hasn't been granted. -->
-    <string name="settings_anki_grant_summary">Grant permissions to use AnkiDroid</string>
+    <!-- Subtitle of the "Anki Flashcards" row on the main settings screen
+         while the chosen Anki app is not installed or not yet allowed: what
+         the feature is for, in place of the deck and card type. A tap
+         opens the Anki page, which says what to do next. One line. -->
+    <string name="settings_anki_setup_summary">Save words and sentences as flashcards</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          SETTINGS — Text-to-Speech section

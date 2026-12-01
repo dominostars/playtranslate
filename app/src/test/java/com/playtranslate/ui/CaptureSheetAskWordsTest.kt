@@ -1403,9 +1403,7 @@ class CaptureSheetAskWordsTest {
     // two stand; order them by when they were asked.
     @Test fun `the sheet's sentence card starts its note with its explained words' answers, each under its word`() {
         giveLlm()
-        shadowOf(ctx.packageManager).installPackage(
-            android.content.pm.PackageInfo().apply { packageName = "com.ichi2.anki" },
-        )
+        makeAnkiReadyForTest(ctx as Application)
         val o = open(screen, result(text(2), text(2)), askHidden = true, wordsHidden = false)
         showRows(o, words, lookupSentence(o))
         o.wordRows.tapForTest(1, DefAction.EXPLAIN)
@@ -1417,10 +1415,10 @@ class CaptureSheetAskWordsTest {
 
         tap(o.ankiPill)
 
-        // The AnkiDroid permission is not held here, so the card goes
-        // through the trampoline, whose extras rebuild the editor's args.
+        // No floating workspace here, so the card is the review activity,
+        // whose extras rebuild the editor's args.
         val launched = shadowOf(ctx as Application).nextStartedActivity
-        assertEquals(AnkiPermissionActivity::class.java.name, launched?.component?.className)
+        assertEquals(SentenceAnkiReviewActivity::class.java.name, launched?.component?.className)
         assertEquals(text(2), launched?.getStringExtra(SentenceAnkiReviewActivity.EXTRA_SENTENCE))
         assertEquals(
             "fox\nIt names the animal.\n\ndog\nIt is the one jumped over.",
@@ -1428,13 +1426,52 @@ class CaptureSheetAskWordsTest {
         )
     }
 
+    // Mutations: the pill opens a card's review, or shows an alert, while
+    // the chosen Anki app is not ready.
+    @Test fun `with the Anki app not ready the pill opens the Anki page, tapped or held, and no card`() {
+        for (held in listOf(false, true)) {
+            val o = open(screen, result(text(2), text(2)), askHidden = true, wordsHidden = false)
+
+            if (held) o.ankiPill.performLongClick() else o.ankiPill.performClick()
+            settle()
+
+            // No floating workspace here, so the page is its Activity.
+            val launched = shadowOf(ctx as Application).nextStartedActivity
+            assertEquals("held: $held", AnkiSettingsActivity::class.java.name, launched?.component?.className)
+            assertNull("held: $held: nothing else", shadowOf(ctx as Application).nextStartedActivity)
+            close(o)
+        }
+    }
+
+    // The Anki page as a workspace page, where a card was asked for: the
+    // sheet steps aside into the stash that waits for it. Mutations: the
+    // sheet treats it as a card's editor and goes for good; it takes the
+    // word page's stash, which expires.
+    @Test fun `told the Anki page took the screen as a page, the sheet hands its result to the set-up stash and no other`() {
+        val shown = result(text(2), text(2))
+        val o = open(screen, shown, askHidden = true, wordsHidden = false) { sheet ->
+            sheet.onNavigateToDetail = { _, _ -> fail("a word page's stash") }
+        }
+        val stashed = mutableListOf<TranslationResult>()
+        o.onNavigateToAnkiSetup = { r, _ -> stashed += r }
+        val launched = CaptureResultOverlay::class.java
+            .getDeclaredMethod("onWordPageLaunched", SourceLensActions.LaunchKind::class.java)
+            .apply { isAccessible = true }
+
+        launched.invoke(o, SourceLensActions.LaunchKind.AnkiSetup)
+
+        assertEquals(listOf(shown), stashed)
+
+        // A card's editor is no set-up: the sheet is done with.
+        launched.invoke(o, SourceLensActions.LaunchKind.Anki)
+        assertEquals("the editor stashes nothing", 1, stashed.size)
+    }
+
     // Mutations: the sheet's sentence card leaves the Ask section's answer
     // out; heads a lone answer with its question; puts it after the words.
     @Test fun `the sheet's sentence card starts its note with the Ask answer, as it is alone and ahead of its explained words under its question`() {
         giveLlm()
-        shadowOf(ctx.packageManager).installPackage(
-            android.content.pm.PackageInfo().apply { packageName = "com.ichi2.anki" },
-        )
+        makeAnkiReadyForTest(ctx as Application)
         val alone = open(screen, result(text(2), text(2)), askHidden = false, wordsHidden = false)
         tap(chips(alone)[0])
         answer("It is about a fox.")
@@ -1443,7 +1480,7 @@ class CaptureSheetAskWordsTest {
         tap(alone.ankiPill)
 
         val first = shadowOf(ctx as Application).nextStartedActivity
-        assertEquals(AnkiPermissionActivity::class.java.name, first?.component?.className)
+        assertEquals(SentenceAnkiReviewActivity::class.java.name, first?.component?.className)
         assertEquals("It is about a fox.", first!!.extras!!.getAnkiNotes())
         close(alone)
 
@@ -1468,9 +1505,7 @@ class CaptureSheetAskWordsTest {
     // falls somewhere other than the limit.
     @Test fun `answers too long for a launch are cut at the limit on their way into it, to the card and to a word's page`() {
         giveLlm()
-        shadowOf(ctx.packageManager).installPackage(
-            android.content.pm.PackageInfo().apply { packageName = "com.ichi2.anki" },
-        )
+        makeAnkiReadyForTest(ctx as Application)
         val long = "a".repeat(ANKI_NOTE_MAX_CHARS + 2_000)
         val o = open(screen, result(text(2), text(2)), askHidden = true, wordsHidden = false) {
             it.onNavigateToDetail = { _, _ -> }
@@ -1495,7 +1530,7 @@ class CaptureSheetAskWordsTest {
         // To the sentence card: both answers under their words, the whole cut.
         tap(o.ankiPill)
         val card = shadowOf(ctx as Application).nextStartedActivity
-        assertEquals(AnkiPermissionActivity::class.java.name, card?.component?.className)
+        assertEquals(SentenceAnkiReviewActivity::class.java.name, card?.component?.className)
         val notes = card!!.extras!!.getAnkiNotes()
         assertEquals(ANKI_NOTE_MAX_CHARS + 1, notes.length)
         assertTrue(notes.startsWith("fox\naaa"))
@@ -1558,9 +1593,7 @@ class CaptureSheetAskWordsTest {
     // (its old gate); the button's tap does nothing for a row with none; the
     // review's extras leave the word's target out.
     @Test fun `a word in the sheet's lens with no definition offers Anki, and its review names the word for its sentence card`() {
-        shadowOf(ctx.packageManager).installPackage(
-            android.content.pm.PackageInfo().apply { packageName = "com.ichi2.anki" },
-        )
+        makeAnkiReadyForTest(ctx as Application)
         val o = open(screen, result(text(2), text(2)), askHidden = true, wordsHidden = false)
         val the = com.playtranslate.language.TokenSpan("The", "the")
         val quick = com.playtranslate.language.TokenSpan("quick", "quick")
@@ -1594,10 +1627,9 @@ class CaptureSheetAskWordsTest {
         lens.tapRowForTest(row.id, DefAction.TRAILING)
         settle()
 
-        // The AnkiDroid permission is not held here, so the review goes
-        // through the trampoline.
+        // No floating workspace here, so the review is the activity.
         val review = shadowOf(ctx as Application).nextStartedActivity
-        assertEquals(AnkiPermissionActivity::class.java.name, review?.component?.className)
+        assertEquals(WordAnkiReviewActivity::class.java.name, review?.component?.className)
         assertEquals("quick", review?.getStringExtra(WordAnkiReviewActivity.EXTRA_WORD))
         assertEquals("", review?.getStringExtra(WordAnkiReviewActivity.EXTRA_DEFINITION))
         assertEquals(CardTarget("quick", "quick", null, unlisted = true), review!!.extras!!.getCardTarget())

@@ -21,7 +21,6 @@ import com.playtranslate.ui.LanguageSetupActivity
 import com.playtranslate.ui.OcrPicker
 import com.playtranslate.ui.OverlayAlert
 import com.playtranslate.ui.TtsAlertTarget
-import com.playtranslate.ui.showAnkiNotInstalledDialog
 import com.playtranslate.overlay.OwnWindows
 
 /** Re-raster hysteresis for the review zoom (the live path's
@@ -396,7 +395,6 @@ class FrozenReviewPanel(
         // Tap-a-word lens hosted as an activity window (the panel's wm IS
         // the activity's WindowManager) — no overlay permission involved.
         o.wordLensInActivity = true
-        o.showAnkiNotInstalled = { showAnkiNotInstalledDialog(activity) }
         // Anki review launches on top of the hosting activity; the still
         // frame + sheet stay behind it and restore when the user backs out.
         o.dismissOnActivityLaunch = false

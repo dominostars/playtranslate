@@ -379,18 +379,16 @@ internal class DetachedPage(
         // Anki consumes the sentence translation: a deferred result must
         // complete through the funnel (translation + History attach).
         content.requestDeferredCompletion(force = true)
-        if (!AnkiManager(ctx).isAnkiDroidInstalled()) {
-            showAnkiNotInstalledDialog(ctx, overlayHost, wm, displayId)
-            return
-        }
+        // The card's editor, or the Anki page while the chosen Anki app is
+        // not ready: a page of the floating workspace either way, this
+        // window keeping its result under it.
         presentSentenceAnkiReview(ctx, displayId, WorkspaceRoute.OpenNew(displayId), sentenceAnkiArgs(result))
     }
 
     private fun oneTapSentence() {
         val result = content.currentReady() ?: return
-        val anki = AnkiManager(ctx)
-        if (!anki.isAnkiDroidInstalled() || !anki.hasPermission() || prefs.ankiDeckId < 0L) {
-            // No headless path available: the review (its gates explain).
+        if (!AnkiManager(ctx).isReady || prefs.ankiDeckId < 0L) {
+            // No headless path available: the review, or the Anki page.
             openSentenceAnkiReview()
             return
         }
@@ -437,8 +435,7 @@ internal class DetachedPage(
                 )
             }
             SourceLensActions(
-                appCtx, displayId, overlayHost, lens,
-                showAnkiNotInstalled = { showAnkiNotInstalledDialog(ctx, overlayHost, wm, displayId) },
+                appCtx, displayId, lens,
                 route = WorkspaceRoute.OpenNew(displayId),
                 currentSecondary = if (secondaries.isEmpty()) null else { i ->
                     secondaries.getOrNull(i)?.let { context(it) }

@@ -142,9 +142,8 @@ class SettingsRenderer(
         fun openCloudSettings()
         fun onSourceLangChanged()
         fun onScreenModeChanged()
-        fun requestAnkiPermission()
-        /** Tap on the Anki CONFIGURE cell when AnkiDroid is installed + granted
-         *  — open [AnkiSettingsActivity]. */
+        /** Tap on the Anki CONFIGURE cell, in every state, and on the audio
+         *  row while recording — open [AnkiSettingsActivity]. */
         fun openAnkiSettings()
         fun openLanguageSetup(mode: String)
         /** Tap on the Text-to-speech cell, in every state: open the voice
@@ -1059,35 +1058,26 @@ class SettingsRenderer(
         )
     }
 
-    /** Anki cell: get-app (external) / grant (lock) / deck·card-type (chevron). */
+    /** Anki cell: what the feature is for while the chosen Anki app is not
+     *  ready, deck·card-type once it is. It opens the Anki page in every
+     *  state: that page is where a missing app or permission is told and
+     *  fixed, and where another Anki app is chosen. */
     private fun bindAnkiCell(state: RootSettingsViewModel.AnkiCell) {
-        val cell = when (state) {
-            RootSettingsViewModel.AnkiCell.GetApp -> HubCell(
-                iconRes = R.drawable.ic_card_stack,
-                title = ctx.getString(R.string.settings_cell_anki),
-                summary = ctx.getString(R.string.settings_anki_get_app_summary),
-                trailing = Trailing.EXTERNAL,
-                onClick = {
-                    ctx.startActivity(
-                        Intent(Intent.ACTION_VIEW, ctx.getString(R.string.anki_play_store_url).toUri()),
-                    )
-                },
-            )
-            RootSettingsViewModel.AnkiCell.GrantAccess -> HubCell(
-                iconRes = R.drawable.ic_card_stack,
-                title = ctx.getString(R.string.settings_cell_anki),
-                summary = ctx.getString(R.string.settings_anki_grant_summary),
-                trailing = Trailing.LOCK,
-                onClick = { callbacks.requestAnkiPermission() },
-            )
-            is RootSettingsViewModel.AnkiCell.Navigate -> HubCell(
-                iconRes = R.drawable.ic_card_stack,
-                title = ctx.getString(R.string.settings_cell_anki),
-                summary = ctx.getString(R.string.settings_anki_digest, state.deckName, state.cardName),
-                onClick = { callbacks.openAnkiSettings() },
-            )
+        val summary = when (state) {
+            RootSettingsViewModel.AnkiCell.Setup ->
+                ctx.getString(R.string.settings_anki_setup_summary)
+            is RootSettingsViewModel.AnkiCell.Navigate ->
+                ctx.getString(R.string.settings_anki_digest, state.deckName, state.cardName)
         }
-        bindHubCell(root.findViewById(R.id.rowConfigAnki), cell)
+        bindHubCell(
+            root.findViewById(R.id.rowConfigAnki),
+            HubCell(
+                iconRes = R.drawable.ic_card_stack,
+                title = ctx.getString(R.string.settings_cell_anki),
+                summary = summary,
+                onClick = { callbacks.openAnkiSettings() },
+            ),
+        )
     }
 
     /** TTS cell: "engine · voice" for a device voice, "service · voice"
@@ -1338,7 +1328,7 @@ class SettingsRenderer(
     /** The cell's trailing slot. [PROGRESS] is the busy state of a cell whose
      *  tap starts async work *in place* (no dialog to carry the wait): the
      *  spinner takes the affordance's slot for as long as the work runs. */
-    enum class Trailing { CHEVRON, EXTERNAL, LOCK, PROGRESS, NONE }
+    enum class Trailing { CHEVRON, EXTERNAL, PROGRESS, NONE }
 
     /** A Settings hub cell: icon chip + title + status summary + trailing
      *  affordance. See design_handoff_settings_cell. */
@@ -1411,7 +1401,6 @@ class SettingsRenderer(
         val trailingRes = if (disabled) null else when (cell.trailing) {
             Trailing.CHEVRON -> R.drawable.ic_chevron_right
             Trailing.EXTERNAL -> R.drawable.ic_open_in_new
-            Trailing.LOCK -> R.drawable.ic_lock
             Trailing.PROGRESS, Trailing.NONE -> null
         }
         if (trailingRes == null) {

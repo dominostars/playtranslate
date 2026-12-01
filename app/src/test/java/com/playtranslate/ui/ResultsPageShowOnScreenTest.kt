@@ -151,7 +151,6 @@ class ResultsPageShowOnScreenTest {
             explanation: Explanation?,
         ) {}
         override fun onInteraction() {}
-        override fun getAnkiPermissionLauncher(): androidx.activity.result.ActivityResultLauncher<String>? = null
         override fun onEditOriginalRequested() {}
         override fun onReOcrRequested(deviceOnly: Boolean) {}
         override fun canReOcr() = false

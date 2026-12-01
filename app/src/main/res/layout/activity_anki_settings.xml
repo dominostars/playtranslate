@@ -26,80 +26,19 @@
         android:layout_weight="1"
         android:fillViewport="true">
 
+        <!-- The page itself is AnkiSettingsContent, built in code: the same
+             content is a page of the floating workspace over a game, whose
+             inflater takes no app: attributes. The paddings are the
+             workspace pages' (pickerScroll) and the Yomitan page's. -->
         <LinearLayout
+            android:id="@+id/ankiSettingsContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingHorizontal="@dimen/pt_section_h_padding"
+            android:paddingTop="4dp"
+            android:paddingBottom="20dp" />
 
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardBackgroundColor="?attr/ptCard"
-                app:cardCornerRadius="@dimen/pt_radius"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/ptDivider"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <include layout="@layout/settings_row_value"
-                        android:id="@+id/rowAnkiDeck" />
-
-                    <include layout="@layout/settings_row_divider"
-                        android:id="@+id/dividerAnkiCardType" />
-
-                    <include layout="@layout/settings_row_value"
-                        android:id="@+id/rowAnkiCardType" />
-
-                    <include layout="@layout/settings_row_divider"
-                        android:id="@+id/dividerAnkiEditMapping" />
-
-                    <include layout="@layout/settings_row_value"
-                        android:id="@+id/rowAnkiEditMapping" />
-
-                    <TextView
-                        android:id="@+id/tvAnkiLongPressFooter"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_word_tatoeba_attribution"
-                        android:paddingHorizontal="16dp"
-                        android:paddingVertical="10dp"
-                        android:text="@string/anki_long_press_footer"
-                        android:textColor="?attr/ptTextHint"
-                        android:textSize="11sp" />
-
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- AUDIO: opt-in game-audio recording for sentence cards. -->
-            <include layout="@layout/settings_group_header"
-                android:id="@+id/headerGameAudio" />
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardBackgroundColor="?attr/ptCard"
-                app:cardCornerRadius="@dimen/pt_radius"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/ptDivider"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <include layout="@layout/settings_row_switch"
-                        android:id="@+id/rowGameAudio" />
-
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-        </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
 </LinearLayout>

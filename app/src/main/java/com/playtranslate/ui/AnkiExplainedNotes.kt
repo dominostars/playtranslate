@@ -68,8 +68,8 @@ private const val KEY_ANKI_NOTES = "anki_notes"
 
 /**
  * Writes [notes], the text a card editor's Notes box starts with, under this
- * bundle's key for it: both editors' launch args, and the Activity
- * trampoline's extras that rebuild them. The text is held to
+ * bundle's key for it: both editors' launch args, and the review
+ * Activities' launch extras that rebuild them. The text is held to
  * [ANKI_NOTE_MAX_CHARS] ([ankiNoteCapped]). A blank text writes nothing and
  * takes away one written before, as when the note's sentence is edited
  * away under it.

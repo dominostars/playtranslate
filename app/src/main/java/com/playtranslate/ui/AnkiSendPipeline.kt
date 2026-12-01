@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.fragment.app.Fragment
 import com.google.gson.JsonArray
+import com.playtranslate.AnkiDeckTarget
 import com.playtranslate.R
 import com.playtranslate.audio.Attribution
 import com.playtranslate.audio.AudioRequest
@@ -147,7 +148,9 @@ data class WordSendInput(
  */
 suspend fun Context.sendSentenceCard(
     raw: SentenceSendInput,
-    deckId: Long,
+    /** The app and deck read at the Save tap (or the hold), kept to the
+     *  insert: nothing below reads either again. */
+    deck: AnkiDeckTarget,
     /** Consent hook for an over-budget card (see
      *  [Context.dispatchSendToAnki]): the review sheets pass an
      *  [awaitOversizeConsent] alert; one-tap callers leave it null and
@@ -288,7 +291,7 @@ suspend fun Context.sendSentenceCard(
             }
         }
         ctx.dispatchSendToAnki(
-            deckId = deckId,
+            deck = deck,
             mode = CardMode.SENTENCE,
             screenshotPath = pinnedScreenshotPath,
             screenshotRequested = input.screenshot != null,
@@ -387,7 +390,8 @@ private const val WORD_SEND_TAG = "AnkiWordSend"
  */
 suspend fun Context.sendWordCard(
     input: WordSendInput,
-    deckId: Long,
+    /** See [Context.sendSentenceCard]. */
+    deck: AnkiDeckTarget,
     /** Consent hook for an over-budget card — see [Context.sendSentenceCard]. */
     oversizePrompt: (suspend () -> Boolean)? = null,
     /** Consent hook for a typed note the card type cannot hold — see
@@ -471,7 +475,7 @@ suspend fun Context.sendWordCard(
             definition.glossary(simplifiedStyled, dictTitles, localizePos, renderMisc)
         }
         ctx.dispatchSendToAnki(
-            deckId = deckId,
+            deck = deck,
             mode = CardMode.WORD,
             screenshotPath = pinnedScreenshotPath,
             screenshotRequested = input.screenshot != null,
@@ -612,11 +616,11 @@ internal fun AnkiSendResult.foldInLocalAudioMisses(
  */
 suspend fun Fragment.sendSentenceCard(
     input: SentenceSendInput,
-    deckId: Long,
+    deck: AnkiDeckTarget,
     oversizePrompt: (suspend () -> Boolean)? = null,
     notesPrompt: (suspend () -> Boolean)? = null,
 ): AnkiSendResult {
-    val result = requireContext().sendSentenceCard(input, deckId, oversizePrompt, notesPrompt)
+    val result = requireContext().sendSentenceCard(input, deck, oversizePrompt, notesPrompt)
     if (result is AnkiSendResult.NeedsMapping) {
         showAnkiCardTypeMappingDialog(result.model, CardMode.SENTENCE) { _, _ -> }
     }
@@ -629,11 +633,11 @@ suspend fun Fragment.sendSentenceCard(
  */
 suspend fun Fragment.sendWordCard(
     input: WordSendInput,
-    deckId: Long,
+    deck: AnkiDeckTarget,
     oversizePrompt: (suspend () -> Boolean)? = null,
     notesPrompt: (suspend () -> Boolean)? = null,
 ): AnkiSendResult {
-    val result = requireContext().sendWordCard(input, deckId, oversizePrompt, notesPrompt)
+    val result = requireContext().sendWordCard(input, deck, oversizePrompt, notesPrompt)
     if (result is AnkiSendResult.NeedsMapping) {
         showAnkiCardTypeMappingDialog(result.model, CardMode.WORD) { _, _ -> }
     }

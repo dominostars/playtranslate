@@ -172,6 +172,10 @@ class Prefs internal constructor(
     private val sp: SharedPreferences =
         context.getSharedPreferences("playtranslate_prefs", Context.MODE_PRIVATE)
 
+    /** For [ankiApp]'s default, which asks which Anki apps are installed.
+     *  Lazy: read only while no app is saved. */
+    private val packageManager by lazy { (context.applicationContext ?: context).packageManager }
+
     init {
         // Upgrade-time migration runs on every Prefs construction so any
         // read (including from PlayTranslateAccessibilityService.onServiceConnected,
@@ -1079,13 +1083,60 @@ class Prefs internal constructor(
         get() = sp.getBoolean(KEY_HYMT_LEGAL_ACCEPTED, false)
         set(v) = sp.edit { putBoolean(KEY_HYMT_LEGAL_ACCEPTED, v) }
 
+    /**
+     * The Anki app cards are saved to: the user's saved pick, and while
+     * none is saved the one found installed ([AnkiApp.defaultInstalled]),
+     * asked again on every read so it follows what is installed. A pick is
+     * saved by [saveAnkiApp] alone and never changes by itself after that.
+     *
+     * [AnkiManager] takes its provider and permission from this, and the
+     * deck and card type below are kept apart for each app.
+     */
+    val ankiApp: AnkiApp
+        get() = sp.getString(KEY_ANKI_APP, null)
+            ?.let { saved -> AnkiApp.entries.firstOrNull { it.name == saved } }
+            ?: AnkiApp.defaultInstalled(packageManager)
+
+    /** The ONE write of [ankiApp]: a pick in the Anki page's row, and the
+     *  app whose permission the user allowed there. */
+    fun saveAnkiApp(app: AnkiApp) = sp.edit { putString(KEY_ANKI_APP, app.name) }
+
+    /** Where [base] is stored for [app]. Each Anki app has a collection of
+     *  its own, so a deck or card type picked in one names nothing in
+     *  another: the pick is kept under the app, and switching back finds
+     *  it. AnkiDroid keeps the bare keys it had before there was a second
+     *  app. */
+    private fun ankiKey(base: String, app: AnkiApp = ankiApp): String =
+        if (app == AnkiApp.ANKIDROID) base else "$base.${app.name}"
+
+    /** Every key the Anki page's state is read from: the app, and each
+     *  app's deck and card type. For [observe]. */
+    fun ankiSelectionKeys(): Array<String> = buildList {
+        add(KEY_ANKI_APP)
+        for (app in AnkiApp.entries) {
+            add(ankiKey(KEY_ANKI_DECK_ID, app))
+            add(ankiKey(KEY_ANKI_DECK_NAME, app))
+            add(ankiKey(KEY_ANKI_MODEL_ID, app))
+            add(ankiKey(KEY_ANKI_MODEL_NAME, app))
+        }
+    }.toTypedArray()
+
+    /** The deck picked in [ankiApp]; -1 while none is. */
     var ankiDeckId: Long
-        get() = sp.getLong(KEY_ANKI_DECK_ID, -1L)
-        set(v) = sp.edit { putLong(KEY_ANKI_DECK_ID, v) }
+        get() = sp.getLong(ankiKey(KEY_ANKI_DECK_ID), -1L)
+        set(v) = sp.edit { putLong(ankiKey(KEY_ANKI_DECK_ID), v) }
+
+    /** [ankiApp] and the deck picked in it, from one read of the app:
+     *  what a card's send takes at its Save tap and keeps to the end. */
+    val ankiDeckTarget: AnkiDeckTarget
+        get() {
+            val app = ankiApp
+            return AnkiDeckTarget(app, sp.getLong(ankiKey(KEY_ANKI_DECK_ID, app), -1L))
+        }
 
     var ankiDeckName: String
-        get() = sp.getString(KEY_ANKI_DECK_NAME, "") ?: ""
-        set(v) = sp.edit { putString(KEY_ANKI_DECK_NAME, v) }
+        get() = sp.getString(ankiKey(KEY_ANKI_DECK_NAME), "") ?: ""
+        set(v) = sp.edit { putString(ankiKey(KEY_ANKI_DECK_NAME), v) }
 
     /**
      * The user-selected AnkiDroid note type id. `-1L` (the default) is a
@@ -1096,15 +1147,15 @@ class Prefs internal constructor(
      * [getAnkiFieldMapping] and writes per-field content sources.
      */
     var ankiModelId: Long
-        get() = sp.getLong(KEY_ANKI_MODEL_ID, -1L)
-        set(v) = sp.edit { putLong(KEY_ANKI_MODEL_ID, v) }
+        get() = sp.getLong(ankiKey(KEY_ANKI_MODEL_ID), -1L)
+        set(v) = sp.edit { putLong(ankiKey(KEY_ANKI_MODEL_ID), v) }
 
     /** Display label for the chosen card type. Empty when using the
      *  Default (PlayTranslate) sentinel. Refreshed by the section's
      *  healing pass when the model is renamed in AnkiDroid. */
     var ankiModelName: String
-        get() = sp.getString(KEY_ANKI_MODEL_NAME, "") ?: ""
-        set(v) = sp.edit { putString(KEY_ANKI_MODEL_NAME, v) }
+        get() = sp.getString(ankiKey(KEY_ANKI_MODEL_NAME), "") ?: ""
+        set(v) = sp.edit { putString(ankiKey(KEY_ANKI_MODEL_NAME), v) }
 
     /**
      * Returns the saved field mapping for [modelId], or empty when no
@@ -2341,10 +2392,13 @@ class Prefs internal constructor(
         private const val KEY_SELECTED_REGION_BY_DISPLAY = "selected_region_by_display"
         private const val KEY_ICON_POSITION_BY_DISPLAY   = "icon_position_by_display"
         private const val KEY_CONTROLS_BY_DISPLAY        = "controls_by_display"
+        private const val KEY_ANKI_APP             = "anki_app"
+        // The four below are AnkiDroid's; another Anki app's are these
+        // with its name after them (ankiKey).
         private const val KEY_ANKI_DECK_ID         = "anki_deck_id"
-        const val KEY_ANKI_DECK_NAME       = "anki_deck_name"
-        const val KEY_ANKI_MODEL_ID        = "anki_model_id"
-        const val KEY_ANKI_MODEL_NAME      = "anki_model_name"
+        private const val KEY_ANKI_DECK_NAME       = "anki_deck_name"
+        private const val KEY_ANKI_MODEL_ID        = "anki_model_id"
+        private const val KEY_ANKI_MODEL_NAME      = "anki_model_name"
         private const val KEY_ANKI_FIELD_MAPPINGS  = "anki_field_mappings"   // JSON
         private const val KEY_ANKI_WORD_AUDIO      = "anki_word_audio_enabled"
         private const val KEY_ANKI_CARD_MODE       = "anki_default_card_mode"

@@ -390,7 +390,9 @@ class DetachedPageTest {
         assertNotEquals(View.VISIBLE, view(R.id.btnEditOriginal)?.visibility)
     }
 
-    @Test fun `the Anki pill without AnkiDroid raises an alert over the game`() {
+    // Mutations: the pill raises an alert of its own, or opens a card's
+    // review, while the chosen Anki app is not ready.
+    @Test fun `the Anki pill with the Anki app not ready opens the Anki page, and raises no alert over the game`() {
         page.vm.displayResult(result(), ctx)
         settle()
         val windowsBefore = wm.added.size
@@ -398,7 +400,12 @@ class DetachedPageTest {
         view(R.id.btnAnkiPill)!!.performClick()
         settle()
 
-        assertEquals("one overlay window, the alert", windowsBefore + 1, wm.added.size)
+        assertEquals("no overlay window: no alert", windowsBefore, wm.added.size)
+        // No floating workspace in this environment, so the page is its
+        // Activity.
+        val launched = org.robolectric.Shadows.shadowOf(ctx.applicationContext as android.app.Application)
+            .nextStartedActivity
+        assertEquals(AnkiSettingsActivity::class.java.name, launched?.component?.className)
     }
 
     @Test fun `a released page follows nothing`() {

@@ -585,16 +585,13 @@ class TranslationHistoryActivity : SettingsSubPageActivity() {
     }
 
     private fun addToAnki(entry: HistoryEntry) {
-        if (!AnkiManager(this).isAnkiDroidInstalled()) {
-            OverlayAlert.Builder(this)
-                .setTitle(getString(R.string.anki_not_installed_title))
-                .setMessage(getString(R.string.anki_not_installed_message))
-                .addCancelButton()
-                .show()
+        // The chosen Anki app is not ready: the Anki page, pushed over
+        // this list. Back returns to the row.
+        if (!AnkiManager(this).isReady) {
+            showAnkiSetup(this)
             return
         }
-        startActivity(Intent(this, AnkiPermissionActivity::class.java).apply {
-            putExtra(AnkiPermissionActivity.EXTRA_FORWARD_TARGET, AnkiPermissionActivity.TARGET_SENTENCE)
+        startActivity(Intent(this, SentenceAnkiReviewActivity::class.java).apply {
             putExtra(SentenceAnkiReviewActivity.EXTRA_SENTENCE, entry.sourceText)
             putExtra(SentenceAnkiReviewActivity.EXTRA_TRANSLATION, entry.translation ?: "")
             putExtra(SentenceAnkiReviewActivity.EXTRA_SOURCE_LANG, exactSourceLang(entry).code)
