@@ -4,11 +4,13 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 import com.playtranslate.R
+import com.playtranslate.displaySizePx
 import com.playtranslate.overlayThemedContext
 import com.playtranslate.themeColor
 import kotlin.math.abs
@@ -62,6 +64,16 @@ internal fun drawScreenSpaceDashes(
  * swipe still reaches the host (the crop dialog, the camera). Excluding the
  * whole view never protected more anyway: the system honours at most
  * 200 dp of exclusion per edge, from the bottom up.
+ *
+ * The top and bottom of the screen have no such way out: a touch that starts
+ * in the system's zone there is the system's first (the bars, the home
+ * gesture), so a handle resting against either edge is hard to pick up on
+ * its dot. Its touch zone reaches well inside the screen, and nothing showed
+ * that, so each handle of the box's top and bottom edges within
+ * [HINT_SHOW_DP] of the screen's top or bottom draws the reach as a tinted
+ * circle ([touchHints]). The hints belong to the box at rest: the touch that starts
+ * a drag hides them all, and the release draws those of where the box was
+ * left, so none appears or moves under a finger.
  */
 class RegionDragView(context: Context) : View(context) {
 
@@ -73,6 +85,15 @@ class RegionDragView(context: Context) : View(context) {
          *  portrait phone's width floor was under a fingertip. A box seeded
          *  smaller is kept until a drag grows it. */
         const val MIN_EXTENT_DP = 24f
+
+        /** The touch-area hints' opacity, of 255: a tint the game still
+         *  reads through, since a hint lies half inside the box. */
+        private const val HINT_ALPHA = 60
+
+        /** A handle is hinted while its dot is within this of the screen's
+         *  top or bottom, in dp. A number of its own, under the touch zone:
+         *  the zone sizes a hint, not how near the edge one shows. */
+        private const val HINT_SHOW_DP = 40f
     }
 
     // The box, as fractions of the view: edges ordered, inside 0..1. setRegion
@@ -163,6 +184,15 @@ class RegionDragView(context: Context) : View(context) {
         color = accentColor
         style = Paint.Style.STROKE
     }
+    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = accentColor
+        alpha = HINT_ALPHA
+        style = Paint.Style.FILL
+    }
+    // Every hinted handle's circle as one path: circles that overlap (on a
+    // short or a narrow box) fill once, where separate draws would stack
+    // their alpha in the overlap.
+    private val hintPath = Path()
     // Dash params in dp — fixed screen-space intervals
     private val dashLen = REGION_DASH_DP
     private val gapLen = REGION_GAP_DP
@@ -173,7 +203,7 @@ class RegionDragView(context: Context) : View(context) {
     private val rightHandleBand = Rect()
     private val gestureRectList = listOf(leftHandleBand, rightHandleBand)
 
-    private enum class DragTarget {
+    internal enum class DragTarget {
         NONE, MIDDLE,
         TOP, BOTTOM, LEFT, RIGHT,
         TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT
@@ -187,6 +217,19 @@ class RegionDragView(context: Context) : View(context) {
 
     private val touchZone get() = 52f * density
     private val cornerLen get() = 28f * density
+
+    /** How far each handle's dot sits outside the box, along its axis. */
+    private val handleOut get() = 3f * density
+
+    /** A hint's radius: the touch zone as it reaches from the dot. The zone
+     *  is measured from the box's edge and the dot sits [handleOut] outside
+     *  it, so a circle round the dot stays inside the zone at this radius. */
+    private val hintRadius get() = touchZone - handleOut
+
+    // The height of the screen this view is on, read at each layout (a
+    // rotation lays the view out again). 0 on no display: nothing is hinted.
+    private var screenHeightPx = 0
+    private val locationOnScreen = IntArray(2)
 
     /** Seeds the box as it comes, edges ordered and clamped to the screen. A
      *  box under [MIN_EXTENT_DP] is kept, not grown: the camera's crop editor
@@ -219,7 +262,68 @@ class RegionDragView(context: Context) : View(context) {
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
+        screenHeightPx = display?.let { context.createDisplayContext(it).displaySizePx().y } ?: 0
         updateGestureExclusion()
+    }
+
+    /** The eight handles: what a touch on each drags, and its dot's centre
+     *  in this view's px. */
+    private inline fun forEachHandle(visit: (target: DragTarget, x: Float, y: Float) -> Unit) {
+        val t = frameTop + frameH * topFraction
+        val b = frameTop + frameH * bottomFraction
+        val l = frameLeft + frameW * leftFraction
+        val r = frameLeft + frameW * rightFraction
+        val cx = (l + r) / 2f
+        val cy = (t + b) / 2f
+        val out = handleOut
+        visit(DragTarget.TOP_LEFT, l - out, t - out)
+        visit(DragTarget.TOP_RIGHT, r + out, t - out)
+        visit(DragTarget.BOTTOM_LEFT, l - out, b + out)
+        visit(DragTarget.BOTTOM_RIGHT, r + out, b + out)
+        visit(DragTarget.TOP, cx, t - out)
+        visit(DragTarget.BOTTOM, cx, b + out)
+        visit(DragTarget.LEFT, l - out, cy)
+        visit(DragTarget.RIGHT, r + out, cy)
+    }
+
+    /** The handles whose reach is hinted: those on the box's top and bottom
+     *  edges whose dots are within [HINT_SHOW_DP] of the top or the bottom
+     *  of a screen [screenHeight] px tall, on which this view's top edge is
+     *  [viewTopOnScreen] px down. The screen's edges, not the view's: the
+     *  Anki crop page sits in a card inset from them.
+     *
+     *  Never the two side handles. One is that near the screen's top or
+     *  bottom only on a box at most twice that distance tall, which is
+     *  shorter than two touch zones, and there it has no zone of its own
+     *  ([targetAt]: every touch beside it is within reach of the top or the
+     *  bottom edge, and the corners take it), so a circle round it would
+     *  show a reach it does not have. */
+    private inline fun forEachHintedHandle(
+        viewTopOnScreen: Int,
+        screenHeight: Int,
+        visit: (target: DragTarget, x: Float, y: Float) -> Unit,
+    ) {
+        val near = HINT_SHOW_DP * density
+        forEachHandle { target, x, y ->
+            val onScreen = viewTopOnScreen + y
+            val nearEdge = onScreen < near || onScreen > screenHeight - near
+            if (nearEdge && target != DragTarget.LEFT && target != DragTarget.RIGHT) visit(target, x, y)
+        }
+    }
+
+    /** A hinted handle: what it drags, and the circle drawn round its dot. */
+    internal data class TouchHint(val target: DragTarget, val x: Float, val y: Float, val radius: Float)
+
+    /** The hints [onDraw] draws, while nothing is being dragged, for this
+     *  view at [viewTopOnScreen] on a screen [screenHeight] px tall, as
+     *  data. */
+    internal fun touchHints(viewTopOnScreen: Int, screenHeight: Int): List<TouchHint> {
+        val hints = ArrayList<TouchHint>()
+        val radius = hintRadius
+        forEachHintedHandle(viewTopOnScreen, screenHeight) { target, x, y ->
+            hints.add(TouchHint(target, x, y, radius))
+        }
+        return hints
     }
 
     /** Keep the system's back gesture off the box's left and right handle
@@ -260,6 +364,19 @@ class RegionDragView(context: Context) : View(context) {
             drawRect(0f, 0f, w, h, darkPaint)
         }
 
+        // The reach of each handle resting against the screen's top or
+        // bottom, under the border and the dots. None during a drag, of a
+        // handle or of the whole box.
+        hintPath.rewind()
+        if (dragging == DragTarget.NONE && screenHeightPx > 0) {
+            getLocationOnScreen(locationOnScreen)
+            val hintR = hintRadius
+            forEachHintedHandle(locationOnScreen[1], screenHeightPx) { _, x, y ->
+                hintPath.addCircle(x, y, hintR, Path.Direction.CW)
+            }
+        }
+        canvas.drawPath(hintPath, hintPaint)
+
         // Card-colored solid border
         val half = cardBorderPaint.strokeWidth / 2f
         canvas.drawRect(l - half, t - half, r + half, b + half, cardBorderPaint)
@@ -273,18 +390,8 @@ class RegionDragView(context: Context) : View(context) {
         drawScreenSpaceDashes(canvas, accentDashPaint, l, t, l, b, dashPx, gapPx) // left
 
         // 8 dots (muted fill + accent border): 4 corners + 4 midpoints,
-        // each pushed 3dp outward from the box center along its axis.
-        val cx = (l + r) / 2f
-        val cy = (t + b) / 2f
-        val out = 3f * dp
-        drawDot(canvas, l - out, t - out, dotRadius)
-        drawDot(canvas, r + out, t - out, dotRadius)
-        drawDot(canvas, l - out, b + out, dotRadius)
-        drawDot(canvas, r + out, b + out, dotRadius)
-        drawDot(canvas, cx, t - out, dotRadius)
-        drawDot(canvas, cx, b + out, dotRadius)
-        drawDot(canvas, l - out, cy, dotRadius)
-        drawDot(canvas, r + out, cy, dotRadius)
+        // each pushed outward from the box center along its axis.
+        forEachHandle { _, x, y -> drawDot(canvas, x, y, dotRadius) }
     }
 
     private fun drawDot(canvas: Canvas, x: Float, y: Float, radius: Float) {
@@ -301,6 +408,44 @@ class RegionDragView(context: Context) : View(context) {
         return true
     }
 
+    /** What a touch landing at ([x], [y]) in this view drags. */
+    internal fun targetAt(x: Float, y: Float): DragTarget {
+        val t  = frameTop + frameH * topFraction
+        val b  = frameTop + frameH * bottomFraction
+        val l  = frameLeft + frameW * leftFraction
+        val r  = frameLeft + frameW * rightFraction
+        val tz = touchZone
+        // Of two opposite edges both within reach, the finger is on
+        // the nearer one. A box narrower than the touch zone has
+        // every touch within reach of both, and a fixed order gave
+        // its right handle to the left edge, which the minimum-size
+        // rule then held against the screen edge: no drag moved it.
+        val dTop    = abs(y - t)
+        val dBottom = abs(y - b)
+        val dLeft   = abs(x - l)
+        val dRight  = abs(x - r)
+        val nearTop    = dTop < tz && dTop <= dBottom
+        val nearBottom = dBottom < tz && dBottom < dTop
+        val nearLeft   = dLeft < tz && dLeft <= dRight
+        val nearRight  = dRight < tz && dRight < dLeft
+
+        return when {
+            // Corners first (highest priority)
+            nearTop    && nearLeft  -> DragTarget.TOP_LEFT
+            nearTop    && nearRight -> DragTarget.TOP_RIGHT
+            nearBottom && nearLeft  -> DragTarget.BOTTOM_LEFT
+            nearBottom && nearRight -> DragTarget.BOTTOM_RIGHT
+            // Edges
+            nearTop    && x in l..r -> DragTarget.TOP
+            nearBottom && x in l..r -> DragTarget.BOTTOM
+            nearLeft   && y in t..b -> DragTarget.LEFT
+            nearRight  && y in t..b -> DragTarget.RIGHT
+            // Interior — move the whole box
+            x in l..r && y in t..b -> DragTarget.MIDDLE
+            else -> DragTarget.NONE
+        }
+    }
+
     // onTouchEvent runs the drag state machine; there is no "click"
     // outcome to route through performClick. See performClick comment.
     @android.annotation.SuppressLint("ClickableViewAccessibility")
@@ -309,49 +454,20 @@ class RegionDragView(context: Context) : View(context) {
         val h  = frameH
         val x  = event.x
         val y  = event.y
-        val t  = frameTop + h * topFraction
-        val b  = frameTop + h * bottomFraction
-        val l  = frameLeft + w * leftFraction
-        val r  = frameLeft + w * rightFraction
-        val tz = touchZone
 
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                // Of two opposite edges both within reach, the finger is on
-                // the nearer one. A box narrower than the touch zone has
-                // every touch within reach of both, and a fixed order gave
-                // its right handle to the left edge, which the minimum-size
-                // rule then held against the screen edge: no drag moved it.
-                val dTop    = abs(y - t)
-                val dBottom = abs(y - b)
-                val dLeft   = abs(x - l)
-                val dRight  = abs(x - r)
-                val nearTop    = dTop < tz && dTop <= dBottom
-                val nearBottom = dBottom < tz && dBottom < dTop
-                val nearLeft   = dLeft < tz && dLeft <= dRight
-                val nearRight  = dRight < tz && dRight < dLeft
-
-                dragging = when {
-                    // Corners first (highest priority)
-                    nearTop    && nearLeft  -> DragTarget.TOP_LEFT
-                    nearTop    && nearRight -> DragTarget.TOP_RIGHT
-                    nearBottom && nearLeft  -> DragTarget.BOTTOM_LEFT
-                    nearBottom && nearRight -> DragTarget.BOTTOM_RIGHT
-                    // Edges
-                    nearTop    && x in l..r -> DragTarget.TOP
-                    nearBottom && x in l..r -> DragTarget.BOTTOM
-                    nearLeft   && y in t..b -> DragTarget.LEFT
-                    nearRight  && y in t..b -> DragTarget.RIGHT
-                    // Interior — move the whole box
-                    x in l..r && y in t..b -> {
-                        middleDragW = rightFraction - leftFraction
-                        middleDragH = bottomFraction - topFraction
-                        DragTarget.MIDDLE
-                    }
-                    else -> DragTarget.NONE
+                dragging = targetAt(x, y)
+                if (dragging == DragTarget.MIDDLE) {
+                    middleDragW = rightFraction - leftFraction
+                    middleDragH = bottomFraction - topFraction
                 }
                 lastX = x; lastY = y
-                if (dragging != DragTarget.NONE) onDragStart?.invoke()
+                if (dragging != DragTarget.NONE) {
+                    // The hints go with this touch, before any move.
+                    invalidate()
+                    onDragStart?.invoke()
+                }
                 return dragging != DragTarget.NONE
             }
 
@@ -399,8 +515,12 @@ class RegionDragView(context: Context) : View(context) {
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (dragging != DragTarget.NONE) onDragEnd?.invoke()
-                dragging = DragTarget.NONE
+                if (dragging != DragTarget.NONE) {
+                    dragging = DragTarget.NONE
+                    // At rest again: the hints of where the box was left.
+                    invalidate()
+                    onDragEnd?.invoke()
+                }
             }
         }
         return true
