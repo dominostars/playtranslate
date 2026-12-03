@@ -63,7 +63,10 @@ interface WorkspacePage {
 
     /** This page as a screen of the app: the launch behind the header's
      *  open-in-full button, which starts that screen and closes the
-     *  workspace, so Back from it returns to the game. Null, the default:
+     *  workspace. The screen goes on the app's own stack of screens
+     *  ([InAppStack]), so it is still there when the user comes back to
+     *  PlayTranslate, and Back from it goes to the app's screen beneath
+     *  it, not to the game. Null, the default:
      *  the page has no screen of its own in the app, and the header shows
      *  no button. Asked for when the header is laid out, and again at the
      *  tap, where the launch runs while the page is still up, so it reads

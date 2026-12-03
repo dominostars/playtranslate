@@ -130,15 +130,14 @@ fun presentSentenceAnkiReview(
     return SentenceAnkiShown.ACTIVITY
 }
 
-/** The Activity route for a sentence card: [SentenceAnkiReviewActivity]
- *  with the payload as size-gated intent extras (see
- *  [transportPayloadFor]). Lands on the foreground PT display when there
- *  is one, else [displayId]. The chosen Anki app being ready is the
- *  caller's ([presentSentenceAnkiReview]). */
-fun launchSentenceAnkiReview(app: Context, displayId: Int, args: SentenceAnkiArgs) {
-    SentenceAnkiReviewActivity.finishCurrentIfAny()
-    val intent = Intent(app, SentenceAnkiReviewActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+/** The launch of [SentenceAnkiReviewActivity] on a sentence card: the
+ *  payload as size-gated intent extras (see [transportPayloadFor]), with
+ *  nothing said of where the screen opens. One intent for its two
+ *  openers: a screen by itself over a game ([launchSentenceAnkiReview]),
+ *  and a screen of the app for a workspace editor opened there
+ *  ([InAppStack]). */
+fun sentenceAnkiReviewIntent(app: Context, args: SentenceAnkiArgs): Intent =
+    Intent(app, SentenceAnkiReviewActivity::class.java).apply {
         putExtra(SentenceAnkiReviewActivity.EXTRA_SENTENCE, args.original)
         args.screenText?.let { putExtra(SentenceAnkiReviewActivity.EXTRA_SCREEN_TEXT, it) }
         putExtra(SentenceAnkiReviewActivity.EXTRA_TRANSLATION, args.translation)
@@ -177,6 +176,16 @@ fun launchSentenceAnkiReview(app: Context, displayId: Int, args: SentenceAnkiArg
             putExtra(SentenceAnkiReviewActivity.EXTRA_ENRICHMENT, transport.enrichment)
         }
     }
+
+/** The Activity route for a sentence card from over a game:
+ *  [SentenceAnkiReviewActivity] as a screen by itself, in a task of its
+ *  own, which is why an earlier one is finished first. Lands on the
+ *  foreground PT display when there is one, else [displayId]. The chosen
+ *  Anki app being ready is the caller's ([presentSentenceAnkiReview]). */
+fun launchSentenceAnkiReview(app: Context, displayId: Int, args: SentenceAnkiArgs) {
+    SentenceAnkiReviewActivity.finishCurrentIfAny()
+    val intent = sentenceAnkiReviewIntent(app, args)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
     val targetDisplay = PlayTranslateApplication.foregroundDisplayId() ?: displayId
     val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(targetDisplay).toBundle()
     app.startActivity(intent, opts)

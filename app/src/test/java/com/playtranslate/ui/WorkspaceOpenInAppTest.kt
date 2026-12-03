@@ -11,6 +11,7 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
+import com.playtranslate.MainActivity
 import com.playtranslate.R
 import com.playtranslate.ask.Explanation
 import com.playtranslate.language.SourceLangId
@@ -39,6 +40,9 @@ import javax.imageio.ImageIO
  * ([WorkspacePage.appScreen], the header's open-in-full button,
  * 2026-12-01): which screen each page starts and what it hands it, which
  * pages have none, and that every page of the app is one or the other.
+ * Each screen goes on the app's own stack of screens, where it is still
+ * there when the user comes back to PlayTranslate (2026-12-03;
+ * [InAppStackTest] has the stack's own rules).
  *
  * What the user typed or changed on the page is not carried, by ruling:
  * the app's screen opens on what the page was opened with. A card editor's
@@ -78,16 +82,26 @@ class WorkspaceOpenInAppTest {
     private fun settle() = shadowOf(Looper.getMainLooper()).idle()
 
     /** Run [page]'s launch, as the header's button does, and take the
-     *  activity it started. */
+     *  screen it put on the app's own stack ([InAppStack]). No stack is
+     *  alive here, so the stack is started with the screen on it: the
+     *  app's main screen first, then the screen. */
     private fun open(page: WorkspacePage): Intent {
         val launch = page.appScreen(app, Display.DEFAULT_DISPLAY) ?: error("the page has no screen in the app")
         launch()
-        return shadowOf(app).nextStartedActivity ?: error("the launch started no activity")
+        // The shadow hands back the latest start first.
+        val started = generateSequence { shadowOf(app).nextStartedActivity }.toList().reversed()
+        assertEquals("the app's stack, started with the screen on it", 2, started.size)
+        assertEquals(MainActivity::class.java.name, started[0].component?.className)
+        return started[1]
     }
 
     private fun Intent.opens(activity: Class<*>) {
         assertEquals(activity.name, component?.className)
-        assertTrue("a new task: it is started from over a game", flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        // A task of its own is where the page could not be found again.
+        assertEquals(
+            "it asks for no task of its own: the app's stack takes it",
+            0, flags and (Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+        )
     }
 
     private fun lensArgs(explanation: Explanation? = null) = LensDetailArgs(
@@ -221,6 +235,9 @@ class WorkspaceOpenInAppTest {
         }
 
         val tagged = launch(returns = true)
+        // The lens's own launch, over a game: a screen by itself.
+        val alone = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+        assertEquals("in a task of its own", alone, tagged.flags and alone)
         assertTrue(tagged.getBooleanExtra(TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY, false))
         assertEquals(3, tagged.getIntExtra(TranslationResultActivity.EXTRA_TARGET_DISPLAY_ID, -1))
         // A sentence alone: no switcher.
@@ -229,6 +246,26 @@ class WorkspaceOpenInAppTest {
         val plain = launch(returns = false)
         assertFalse(plain.hasExtra(TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY))
         assertFalse(plain.hasExtra(TranslationResultActivity.EXTRA_TARGET_DISPLAY_ID))
+    }
+
+    // Each screen's intent was split from where it opens, for the app's
+    // stack: the launches from over a game must be what they were.
+    // Mutation: the sentence card's launch from over a game loses a flag.
+    @Test
+    fun `a sentence card started from over a game is still a screen by itself, in a task of its own`() {
+        launchSentenceAnkiReview(
+            app, Display.DEFAULT_DISPLAY,
+            SentenceAnkiArgs(
+                original = sentence, screenText = null, translation = "I played it best", screenshotPath = null,
+                sourceLangId = SourceLangId.JA, pendingTranslation = null, audioAnchorMs = null, words = null,
+                notes = "",
+            ),
+        )
+        val started = shadowOf(app).nextStartedActivity!!
+        assertEquals(SentenceAnkiReviewActivity::class.java.name, started.component?.className)
+        assertEquals(sentence, started.getStringExtra(SentenceAnkiReviewActivity.EXTRA_SENTENCE))
+        val alone = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+        assertEquals(alone, started.flags and alone)
     }
 
     // Mutations: a rebuilt screen follows the launch again; the launch's
@@ -266,7 +303,6 @@ class WorkspaceOpenInAppTest {
         val intent = open(AnkiEditorPage(args))
 
         intent.opens(WordAnkiReviewActivity::class.java)
-        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_MULTIPLE_TASK != 0)
         val sent = intent.getBundleExtra(WordAnkiReviewActivity.EXTRA_EDITOR_ARGS)!!
         assertEquals("弾く", sent.getString(WordAnkiReviewBinder.ARG_WORD))
         assertEquals(sentence, sent.getString(WordAnkiReviewBinder.ARG_SENTENCE_ORIGINAL))

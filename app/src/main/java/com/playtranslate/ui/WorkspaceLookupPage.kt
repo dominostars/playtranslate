@@ -85,7 +85,8 @@ class WorkspaceLookupPage internal constructor(
 
     /** The results screen on this page's sentence and word
      *  ([TranslationResultActivity] with its own Sentence/word switcher,
-     *  this page's counterpart). It opens on the saved side
+     *  this page's counterpart), on the app's own stack of screens
+     *  ([InAppStack]). It opens on the saved side
      *  ([Prefs.lookupPreferredView]), which seeds this page and which
      *  every tap here writes: the tab on show. The sentence's translation
      *  and words go with it where the sentence cache still holds them,
@@ -93,8 +94,7 @@ class WorkspaceLookupPage internal constructor(
      *  ([cachedSentence]), and so does the answer the opener held about
      *  the word. */
     override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = {
-        launchSentenceDetail(
-            ctx.applicationContext, displayId,
+        val launch =
             SentenceDetailLaunch(
                 sentence = args.sentence,
                 sentenceScreenText = args.sentenceContext.screenText,
@@ -108,8 +108,8 @@ class WorkspaceLookupPage internal constructor(
                     pageCardTarget(args.surface, args.lookupForm, args.lookupReading),
                 ],
                 cached = cachedSentence(args.sentence, args.sentenceContext.screenText),
-            ),
-        )
+            )
+        InAppStack.open(ctx, sentenceDetailIntent(ctx.applicationContext, displayId, launch))
     }
 
     override fun onCreateView(ctx: Context, parent: ViewGroup, host: WorkspaceHost): View {

@@ -350,7 +350,7 @@ internal class SentenceDetailLaunch(
     /** The over-game capture sheet stepped aside for this screen and comes
      *  back when the user backs out of it
      *  ([TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY]). False for
-     *  a launch whose Back returns to the game. */
+     *  a launch no sheet waits on: a page opened in the app. */
     val returnsToCaptureSheet: Boolean = false,
     /** The side of the Sentence/Word switcher the screen opens on; null
      *  opens on the saved one ([Prefs.lookupPreferredView]). */
@@ -358,20 +358,18 @@ internal class SentenceDetailLaunch(
 )
 
 /**
- * Starts [TranslationResultActivity] on a sentence, and on a word in it
- * when [launch] names one, as a new task on the display PlayTranslate is
- * in front on, else [displayId]. The one launch of that screen from over a
- * game: the lens's open and a Words row's where the floating workspace
- * cannot present ([SentenceDetailOpener]), and the workspace header's
- * open-in-full button on a word's page ([WorkspacePage.appScreen]). A
- * caller with a surface of its own in the way moves it first.
+ * The launch of [TranslationResultActivity] on a sentence, and on a word in
+ * it when [launch] names one: what the screen is opened on, with nothing
+ * said of where it opens. The one intent of that screen from over a game,
+ * for its two openers: the lens's open and a Words row's where the
+ * floating workspace cannot present, as a screen by itself
+ * ([launchSentenceDetail]), and the workspace header's open-in-full button
+ * on a word's page, as a screen of the app ([InAppStack]).
+ * [displayId] is the capture sheet's, read only for a launch that returns
+ * to it.
  */
-internal fun launchSentenceDetail(context: Context, displayId: Int, launch: SentenceDetailLaunch) {
-    // Replace any previously launched TRA (MULTIPLE_TASK otherwise leaves it
-    // alive in a hidden task on a possibly-wrong display).
-    TranslationResultActivity.finishCurrentIfAny()
-    val intent = Intent(context, TranslationResultActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+internal fun sentenceDetailIntent(context: Context, displayId: Int, launch: SentenceDetailLaunch): Intent =
+    Intent(context, TranslationResultActivity::class.java).apply {
         if (launch.returnsToCaptureSheet) {
             // Lets the detail screen call back so the overlay re-shows on return.
             putExtra(TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY, true)
@@ -421,6 +419,22 @@ internal fun launchSentenceDetail(context: Context, displayId: Int, launch: Sent
                 wr.values.map { it.third }.toIntArray())
         }
     }
+
+/**
+ * Starts [TranslationResultActivity] on [launch] as a screen by itself, in
+ * a task of its own, on the display PlayTranslate is in front on, else
+ * [displayId]: where the lens's open and a Words row's land when the
+ * floating workspace cannot present ([SentenceDetailOpener]). Back from it
+ * returns to what was under it, and the screen cannot be found again once
+ * left, which is why an earlier one is finished first. A caller with a
+ * surface of its own in the way moves it first.
+ */
+internal fun launchSentenceDetail(context: Context, displayId: Int, launch: SentenceDetailLaunch) {
+    // Replace any previously launched TRA (MULTIPLE_TASK otherwise leaves it
+    // alive in a hidden task on a possibly-wrong display).
+    TranslationResultActivity.finishCurrentIfAny()
+    val intent = sentenceDetailIntent(context, displayId, launch)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
     // Prefer any resumed PT activity's display, else the caller's display.
     val targetDisplay = PlayTranslateApplication.foregroundDisplayId() ?: displayId
     val opts = android.app.ActivityOptions.makeBasic()

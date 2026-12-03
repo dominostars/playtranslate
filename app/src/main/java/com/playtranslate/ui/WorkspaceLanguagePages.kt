@@ -34,18 +34,17 @@ sealed class LanguageListPage(private val isSource: Boolean) : WorkspacePage {
         ctx.getString(if (isSource) R.string.lang_translate_from else R.string.lang_translate_to)
 
     /** The app's language list ([LanguageSetupActivity]) in this page's
-     *  mode, with no selection delegate, as every launch of it from over a
-     *  game: a pick there is the saved setting's alone, as a pick here
+     *  mode, on the app's own stack of screens ([InAppStack]), with no
+     *  selection delegate, as every launch of it from over a game: a pick there is the saved setting's alone, as a pick here
      *  is, and a Settings screen's stale callback must not fire on it. */
     override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = {
         LanguageSetupActivity.selectionDelegate = null
-        launchOnForegroundDisplay(
+        InAppStack.open(
             ctx,
             Intent(ctx.applicationContext, LanguageSetupActivity::class.java).putExtra(
                 LanguageSetupActivity.EXTRA_MODE,
                 if (isSource) LanguageSetupActivity.MODE_SOURCE else LanguageSetupActivity.MODE_TARGET,
             ),
-            displayId,
         )
     }
 

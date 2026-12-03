@@ -137,13 +137,11 @@ class WordAnkiReviewActivity : AppCompatActivity() {
          * word editor of the floating workspace
          * ([AnkiEditorPage]), which the sheet here takes as its own: both
          * hosts build that one bundle ([WordAnkiReviewBinder.buildArgs]).
-         * A new task, as every launch of this screen from over a game is;
-         * the caller finishes an earlier one first ([finishCurrentIfAny])
-         * and picks the display.
+         * Where the screen opens is the caller's: that editor puts it on
+         * the app's own stack of screens ([InAppStack]).
          */
         fun intent(context: Context, editorArgs: Bundle): Intent =
             Intent(context, WordAnkiReviewActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                 .putExtra(EXTRA_EDITOR_ARGS, editorArgs)
 
         const val EXTRA_WORD = "extra_word"
