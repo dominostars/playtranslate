@@ -4267,6 +4267,16 @@ class OverlayUiController(
                 onCaptureDetailBackPressed(displayId)
             }
         }
+        // The page went to its screen in the app (the header's open-in-full
+        // button, 2026-12-01): Back from that screen returns to the game, so
+        // a sheet waiting on this workspace's close is dropped, and the
+        // workspace goes as our own teardown, which shows no sheet again.
+        ws.onOpenedInApp = {
+            if (workspace === ws) {
+                pendingReshow = null
+                dismissWorkspace()
+            }
+        }
         workspace = ws
         workspaceDisplayId = displayId
         workspaceGeometry = DisplayGeometry(size.x, size.y, display.rotation)

@@ -1,6 +1,7 @@
 package com.playtranslate.ui
 
 import android.content.Context
+import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -31,6 +32,22 @@ sealed class LanguageListPage(private val isSource: Boolean) : WorkspacePage {
 
     override fun title(ctx: Context): CharSequence =
         ctx.getString(if (isSource) R.string.lang_translate_from else R.string.lang_translate_to)
+
+    /** The app's language list ([LanguageSetupActivity]) in this page's
+     *  mode, with no selection delegate, as every launch of it from over a
+     *  game: a pick there is the saved setting's alone, as a pick here
+     *  is, and a Settings screen's stale callback must not fire on it. */
+    override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = {
+        LanguageSetupActivity.selectionDelegate = null
+        launchOnForegroundDisplay(
+            ctx,
+            Intent(ctx.applicationContext, LanguageSetupActivity::class.java).putExtra(
+                LanguageSetupActivity.EXTRA_MODE,
+                if (isSource) LanguageSetupActivity.MODE_SOURCE else LanguageSetupActivity.MODE_TARGET,
+            ),
+            displayId,
+        )
+    }
 
     override fun onCreateView(ctx: Context, parent: ViewGroup, host: WorkspaceHost): View {
         hostRef = host

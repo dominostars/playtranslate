@@ -1,0 +1,513 @@
+package com.playtranslate.ui
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.Looper
+import android.view.Display
+import android.view.WindowManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import androidx.test.core.app.ApplicationProvider
+import com.playtranslate.R
+import com.playtranslate.ask.Explanation
+import com.playtranslate.language.SourceLangId
+import com.playtranslate.overlay.OverlayHost
+import com.playtranslate.vocab.HiddenWordsStore
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+
+/**
+ * A page of the floating workspace opened as a screen of the app
+ * ([WorkspacePage.appScreen], the header's open-in-full button,
+ * 2026-12-01): which screen each page starts and what it hands it, which
+ * pages have none, and that every page of the app is one or the other.
+ *
+ * What the user typed or changed on the page is not carried, by ruling:
+ * the app's screen opens on what the page was opened with. A card editor's
+ * screenshot is the one thing that needs care, because the page deletes
+ * its pinned copy as it closes: it hands a second copy on.
+ */
+@RunWith(RobolectricTestRunner::class)
+class WorkspaceOpenInAppTest {
+
+    class Host : Activity() {
+        override fun onCreate(savedInstanceState: Bundle?) {
+            setTheme(R.style.Theme_PlayTranslate)
+            super.onCreate(savedInstanceState)
+        }
+    }
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val sentence = "一番うまく弾けた"
+    private val screenText = "彼は言った。一番うまく弾けた"
+
+    @Before
+    fun setUp(): Unit = runBlocking {
+        HiddenWordsStore.resetForTest(app)
+        LastSentenceCache.clear()
+        LanguageSetupActivity.selectionDelegate = null
+        while (shadowOf(app).nextStartedActivity != null) Unit
+    }
+
+    @After
+    fun tearDown() {
+        settle()
+        LastSentenceCache.clear()
+        LanguageSetupActivity.selectionDelegate = null
+        runBlocking { HiddenWordsStore.resetForTest(app) }
+    }
+
+    private fun settle() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** Run [page]'s launch, as the header's button does, and take the
+     *  activity it started. */
+    private fun open(page: WorkspacePage): Intent {
+        val launch = page.appScreen(app, Display.DEFAULT_DISPLAY) ?: error("the page has no screen in the app")
+        launch()
+        return shadowOf(app).nextStartedActivity ?: error("the launch started no activity")
+    }
+
+    private fun Intent.opens(activity: Class<*>) {
+        assertEquals(activity.name, component?.className)
+        assertTrue("a new task: it is started from over a game", flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+    }
+
+    private fun lensArgs(explanation: Explanation? = null) = LensDetailArgs(
+        word = "弾く",
+        reading = "ひく",
+        surface = "弾けた",
+        lookupForm = "弾く",
+        lookupReading = "ひく",
+        sentence = sentence,
+        screenshotPath = "/shots/drag.jpg",
+        audioAnchorMs = null,
+        sentenceContext = SentenceContext(
+            original = sentence, translation = null, wordResults = null, screenText = screenText,
+        ).explaining(pageCardTarget("弾けた", "弾く", "ひく"), explanation),
+    )
+
+    /** A capture's frame on disk, where the capture surfaces write theirs. */
+    private fun screenshot(): File {
+        val f = File(app.cacheDir, "screenshots/capture-d0.png")
+        f.parentFile!!.mkdirs()
+        ImageIO.write(BufferedImage(20, 10, BufferedImage.TYPE_INT_RGB), "png", f)
+        return f
+    }
+
+    // ── The word's pages: the results screen ─────────────────────────────
+
+    // Mutations: the page hands over no word; it tags the launch as the
+    // capture sheet's; it reads the cache for the sentence with no screen
+    // text; it leaves the opener's answer behind.
+    @Test
+    fun `the lookup page opens the results screen on its sentence and word, with what the cache holds of the sentence`() {
+        LastSentenceCache.setFromTranslationResult(
+            sentence, "I played it best", "DeepL", screenText,
+            mapOf("一番" to Triple("いちばん", "most", 5)), null, null,
+        )
+        val answer = Explanation("Here it is the potential form.", "Claude")
+
+        val intent = open(WorkspaceLookupPage(lensArgs(answer)))
+
+        intent.opens(TranslationResultActivity::class.java)
+        assertEquals(sentence, intent.getStringExtra(TranslationResultActivity.EXTRA_SENTENCE_TEXT))
+        assertEquals(screenText, intent.getStringExtra(TranslationResultActivity.EXTRA_SENTENCE_SCREEN_TEXT))
+        assertEquals("/shots/drag.jpg", intent.getStringExtra(TranslationResultActivity.EXTRA_SCREENSHOT_PATH))
+        assertEquals("弾く", intent.getStringExtra(TranslationResultActivity.EXTRA_DRAG_WORD))
+        assertEquals("ひく", intent.getStringExtra(TranslationResultActivity.EXTRA_DRAG_READING))
+        assertEquals("弾けた", intent.getStringExtra(TranslationResultActivity.EXTRA_DRAG_SURFACE))
+        assertEquals("弾く", intent.getStringExtra(TranslationResultActivity.EXTRA_DRAG_LOOKUP_FORM))
+        assertEquals("ひく", intent.getStringExtra(TranslationResultActivity.EXTRA_DRAG_LOOKUP_READING))
+        assertEquals(answer, intent.extras?.getExplanation(TranslationResultActivity.EXTRA_DRAG_EXPLANATION))
+        assertEquals(
+            "I played it best",
+            intent.getStringExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_TRANSLATION),
+        )
+        assertEquals(
+            "DeepL",
+            intent.getStringExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_TRANSLATION_SOURCE),
+        )
+        assertArrayEquals(
+            arrayOf("一番"),
+            intent.getStringArrayExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_WORDS),
+        )
+        // Back from it returns to the game, not to a sheet.
+        assertFalse(intent.hasExtra(TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY))
+        // It opens on the saved side, which is the tab the page shows.
+        assertFalse(intent.hasExtra(TranslationResultActivity.EXTRA_DRAG_INITIAL_VIEW))
+    }
+
+    @Test
+    fun `with the cache on another sentence the lookup page hands over no translation`() {
+        LastSentenceCache.setFromTranslationResult("別の文", "Another", "DeepL", null, null, null, null)
+
+        val intent = open(WorkspaceLookupPage(lensArgs()))
+
+        assertEquals(sentence, intent.getStringExtra(TranslationResultActivity.EXTRA_SENTENCE_TEXT))
+        assertFalse(intent.hasExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_TRANSLATION))
+        assertFalse(intent.hasExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_WORDS))
+    }
+
+    // Mutations: the word page opens on the saved side; it is given a
+    // screen with no sentence to show.
+    @Test
+    fun `a word's page opens the results screen on the word, and has no screen in the app without a sentence`() {
+        val answer = Explanation("Here it is the potential form.", "Claude")
+        val context = SentenceContext(
+            original = sentence, translation = null, wordResults = null, screenText = screenText,
+        ).explaining(pageCardTarget("弾けた", "弾く", "ひく"), answer)
+        val page = WorkspaceWordDetailPage(
+            word = "弾く", reading = "ひく", surface = "弾けた", lookupForm = "弾く", lookupReading = "ひく",
+            screenshotPath = "/shots/capture-d0.jpg",
+            sentenceContext = { context },
+        )
+
+        val intent = open(page)
+
+        intent.opens(TranslationResultActivity::class.java)
+        assertEquals(sentence, intent.getStringExtra(TranslationResultActivity.EXTRA_SENTENCE_TEXT))
+        assertEquals(screenText, intent.getStringExtra(TranslationResultActivity.EXTRA_SENTENCE_SCREEN_TEXT))
+        assertEquals("弾く", intent.getStringExtra(TranslationResultActivity.EXTRA_DRAG_WORD))
+        assertEquals("弾けた", intent.getStringExtra(TranslationResultActivity.EXTRA_DRAG_SURFACE))
+        assertEquals("/shots/capture-d0.jpg", intent.getStringExtra(TranslationResultActivity.EXTRA_SCREENSHOT_PATH))
+        assertEquals(answer, intent.extras?.getExplanation(TranslationResultActivity.EXTRA_DRAG_EXPLANATION))
+        assertEquals(
+            "the page shows the word alone",
+            LookupView.WORD.name, intent.getStringExtra(TranslationResultActivity.EXTRA_DRAG_INITIAL_VIEW),
+        )
+        assertFalse(intent.hasExtra(TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY))
+
+        // A dictionary word, reached by a link in a definition.
+        assertNull(WorkspaceWordDetailPage("弾く", "ひく").appScreen(app, Display.DEFAULT_DISPLAY))
+        assertNull(
+            "a context with no sentence is none",
+            WorkspaceWordDetailPage("弾く", "ひく", sentenceContext = { SentenceContext(null, null, null) })
+                .appScreen(app, Display.DEFAULT_DISPLAY),
+        )
+    }
+
+    // Mutation: the tag is written whatever the launch says.
+    @Test
+    fun `only a launch that says so is tagged as the capture sheet's`() {
+        fun launch(returns: Boolean): Intent {
+            launchSentenceDetail(
+                app, 3,
+                SentenceDetailLaunch(
+                    sentence = sentence, sentenceScreenText = null, screenshotPath = null,
+                    word = null, reading = null, surface = null, lookupForm = null, lookupReading = null,
+                    explanation = null, cached = cachedSentence(sentence, null),
+                    returnsToCaptureSheet = returns,
+                ),
+            )
+            return shadowOf(app).nextStartedActivity!!
+        }
+
+        val tagged = launch(returns = true)
+        assertTrue(tagged.getBooleanExtra(TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY, false))
+        assertEquals(3, tagged.getIntExtra(TranslationResultActivity.EXTRA_TARGET_DISPLAY_ID, -1))
+        // A sentence alone: no switcher.
+        assertFalse(tagged.hasExtra(TranslationResultActivity.EXTRA_DRAG_WORD))
+
+        val plain = launch(returns = false)
+        assertFalse(plain.hasExtra(TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY))
+        assertFalse(plain.hasExtra(TranslationResultActivity.EXTRA_TARGET_DISPLAY_ID))
+    }
+
+    // Mutations: a rebuilt screen follows the launch again; the launch's
+    // side is ignored.
+    @Test
+    fun `the side the results screen opens on is the launch's on a fresh open, and the saved one after`() {
+        val pick = TranslationResultActivity.Companion::initialLookupView
+        assertEquals(LookupView.WORD, pick("WORD", false, LookupView.SENTENCE))
+        assertEquals(LookupView.SENTENCE, pick("SENTENCE", false, LookupView.WORD))
+        assertEquals("no side asked for", LookupView.SENTENCE, pick(null, false, LookupView.SENTENCE))
+        assertEquals("a name that is no side", LookupView.SENTENCE, pick("NEITHER", false, LookupView.SENTENCE))
+        assertEquals(
+            "built again, it is where the user left it",
+            LookupView.SENTENCE, pick("WORD", true, LookupView.SENTENCE),
+        )
+    }
+
+    // ── The card editors ─────────────────────────────────────────────────
+
+    // Mutations: the page hands on its own pin, which it deletes as it
+    // closes; it hands the app the bundle it keeps, not a copy.
+    @Test
+    fun `the word editor opens the app's on its own arguments, with a second copy of its screenshot`() {
+        val args = WordAnkiReviewBinder.buildArgs(
+            "弾く", "ひく", "Godan verb", "to play", screenshot().absolutePath,
+            sentenceOriginal = sentence, sentenceTranslation = "I played it best",
+            sourceLangId = SourceLangId.JA, notes = "Here it is the potential form.",
+        )
+        // As an editor that is open: its screenshot pinned, the pin in its
+        // arguments.
+        val state = AnkiScreenshotState.open(app, args, findPicture = { _, _ -> null })!!
+        val own = args.getString(AnkiScreenshotState.ARG_SCREENSHOT_PATH)!!
+        assertTrue("precondition: the editor pinned its screenshot", AnkiScreenshotPin.isPin(app, own))
+
+        val intent = open(AnkiEditorPage(args))
+
+        intent.opens(WordAnkiReviewActivity::class.java)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_MULTIPLE_TASK != 0)
+        val sent = intent.getBundleExtra(WordAnkiReviewActivity.EXTRA_EDITOR_ARGS)!!
+        assertEquals("弾く", sent.getString(WordAnkiReviewBinder.ARG_WORD))
+        assertEquals(sentence, sent.getString(WordAnkiReviewBinder.ARG_SENTENCE_ORIGINAL))
+        assertEquals("Here it is the potential form.", sent.getAnkiNotes())
+        val copy = sent.getString(AnkiScreenshotState.ARG_SCREENSHOT_PATH)!!
+        assertNotEquals("a copy, not the page's own pin", own, copy)
+        assertTrue("which the app's editor adopts as a pin", AnkiScreenshotPin.isPin(app, copy))
+        assertEquals("the page's own arguments still name its own", own, args.getString(AnkiScreenshotState.ARG_SCREENSHOT_PATH))
+
+        // The page closes, as it does right after the launch.
+        state.release(app, final = true)
+        assertFalse("precondition: the page let go of its pin", File(own).exists())
+        assertTrue("the copy outlives the page", File(copy).isFile)
+    }
+
+    // Mutation: the activity reads its single extras where it was handed
+    // an editor's arguments.
+    @Test
+    fun `the app's word editor takes an editor's arguments as its own, and adopts the screenshot handed to it`() {
+        val args = WordAnkiReviewBinder.buildArgs(
+            "弾く", "ひく", "Godan verb", "to play", screenshot().absolutePath,
+            sentenceOriginal = sentence, sentenceTranslation = "I played it best",
+            sourceLangId = SourceLangId.JA, notes = "Here it is the potential form.",
+        )
+        val intent = open(AnkiEditorPage(args))
+        val copy = intent.getBundleExtra(WordAnkiReviewActivity.EXTRA_EDITOR_ARGS)!!
+            .getString(AnkiScreenshotState.ARG_SCREENSHOT_PATH)!!
+
+        val controller = Robolectric.buildActivity(WordAnkiReviewActivity::class.java, intent).setup()
+        settle()
+
+        val sheet = controller.get().supportFragmentManager
+            .findFragmentByTag(WordAnkiReviewSheet.TAG) as WordAnkiReviewSheet
+        assertEquals("弾く", sheet.requireArguments().getString(WordAnkiReviewBinder.ARG_WORD))
+        assertEquals(
+            "adopted, not pinned again",
+            copy, sheet.requireArguments().getString(AnkiScreenshotState.ARG_SCREENSHOT_PATH),
+        )
+        val decor = sheet.requireDialog().window!!.decorView
+        assertEquals("Here it is the potential form.", decor.findViewById<EditText>(R.id.etAnkiWordNotes).text.toString())
+        controller.pause().stop().destroy()
+    }
+
+    /** [page] built in a workspace, as over a game: none of the app's own
+     *  screens is in front (the activity that stands in for the overlay
+     *  window here is paused), so a launch goes to the workspace's own
+     *  display. */
+    private fun shown(page: WorkspacePage): OverlayWorkspace {
+        val host = Robolectric.buildActivity(Host::class.java).setup()
+        val activity = host.get()
+        val container = FrameLayout(activity)
+        activity.setContentView(container)
+        val workspace = OverlayWorkspace(
+            activity, activity.getSystemService(WindowManager::class.java), Display.DEFAULT_DISPLAY,
+            OverlayHost(app, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY),
+            sheetHost = ActivitySheetHost(container),
+        )
+        workspace.show(1000, 2000) { page }
+        settle()
+        host.pause()
+        return workspace
+    }
+
+    /** A built sentence editor's screenshot, as the editor holds it. */
+    private fun screenshotOf(page: AnkiSentenceEditorPage): AnkiScreenshotState =
+        AnkiSentenceEditorPage::class.java.getDeclaredField("screenshot")
+            .apply { isAccessible = true }.get(page) as AnkiScreenshotState
+
+    private fun sentenceEditor(screenshotPath: String?) = AnkiSentenceEditorPage(
+        original = sentence,
+        translation = "I played it best",
+        wordResults = mapOf("一番" to Triple("いちばん", "most", 5)),
+        surfaceForms = mapOf("一番" to "一番"),
+        wordEnrichment = emptyMap(),
+        screenshotPath = screenshotPath,
+        sourceLangId = SourceLangId.JA,
+        audioAnchorMs = 1_234L,
+        notes = "一番\nMost of all.",
+        screenText = screenText,
+    )
+
+    // Mutations: the page hands over the path it was given, or its own
+    // pin; it leaves the words or the note behind.
+    @Test
+    fun `the sentence editor opens the app's on what it was opened with, with a second copy of its screenshot`() {
+        val shot = screenshot()
+        val page = sentenceEditor(shot.absolutePath)
+        val workspace = shown(page)
+        val own = screenshotOf(page).attachment!!.path
+        assertTrue("precondition: the built editor pinned its screenshot", AnkiScreenshotPin.isPin(app, own))
+
+        val intent = open(page)
+
+        intent.opens(SentenceAnkiReviewActivity::class.java)
+        assertEquals(sentence, intent.getStringExtra(SentenceAnkiReviewActivity.EXTRA_SENTENCE))
+        assertEquals(screenText, intent.getStringExtra(SentenceAnkiReviewActivity.EXTRA_SCREEN_TEXT))
+        assertEquals("I played it best", intent.getStringExtra(SentenceAnkiReviewActivity.EXTRA_TRANSLATION))
+        assertEquals(SourceLangId.JA.code, intent.getStringExtra(SentenceAnkiReviewActivity.EXTRA_SOURCE_LANG))
+        assertEquals(1_234L, intent.getLongExtra(SentenceAnkiReviewActivity.EXTRA_AUDIO_ANCHOR_MS, 0L))
+        assertArrayEquals(arrayOf("一番"), intent.getStringArrayExtra(SentenceAnkiReviewActivity.EXTRA_WORDS))
+        assertEquals("一番\nMost of all.", intent.extras?.getAnkiNotes())
+        val copy = intent.getStringExtra(SentenceAnkiReviewActivity.EXTRA_SCREENSHOT_PATH)!!
+        assertNotEquals("not the capture's own file, which the next capture overwrites", shot.absolutePath, copy)
+        assertNotEquals("nor the page's own pin", own, copy)
+        assertTrue(AnkiScreenshotPin.isPin(app, copy))
+
+        workspace.dismiss()
+        assertFalse("precondition: the page let go of its pin", File(own).exists())
+        assertTrue("the copy outlives the page", File(copy).isFile)
+    }
+
+    // A Codex adversarial finding, 2026-12-02: the app's editor put back on
+    // the card a screenshot the user had taken off it here. Mutation: the
+    // page hands on its pin whatever became of the screenshot.
+    @Test
+    fun `a sentence editor whose screenshot the user removed hands none on`() {
+        val page = sentenceEditor(screenshot().absolutePath)
+        val workspace = shown(page)
+        val state = screenshotOf(page)
+        assertTrue("precondition: the editor opened with its screenshot", state.attachment != null)
+
+        state.remove()
+        val intent = open(page)
+
+        intent.opens(SentenceAnkiReviewActivity::class.java)
+        assertEquals(sentence, intent.getStringExtra(SentenceAnkiReviewActivity.EXTRA_SENTENCE))
+        assertFalse(intent.hasExtra(SentenceAnkiReviewActivity.EXTRA_SCREENSHOT_PATH))
+        workspace.dismiss()
+    }
+
+    // Mutation: with its screenshot's file gone the page hands on the path
+    // it was handed.
+    @Test
+    fun `a sentence editor whose screenshot was gone hands none on`() {
+        val page = sentenceEditor(File(app.cacheDir, "screenshots/never-written.png").absolutePath)
+        val workspace = shown(page)
+
+        val intent = open(page)
+
+        assertFalse(intent.hasExtra(SentenceAnkiReviewActivity.EXTRA_SCREENSHOT_PATH))
+        workspace.dismiss()
+    }
+
+    // ── The settings pages ───────────────────────────────────────────────
+
+    @Test
+    fun `the Anki page opens the app's Anki page`() {
+        open(AnkiSettingsPage()).opens(AnkiSettingsActivity::class.java)
+    }
+
+    // Mutations: both lists open the game-language list; a Settings
+    // screen's delegate is left to fire on the pick.
+    @Test
+    fun `each language list opens the app's in its own mode, with no delegate left to fire`() {
+        val stale = object : LanguageSetupActivity.Delegate {
+            override fun onSourceSelectionDone(sourceId: SourceLangId) = Unit
+            override fun onTargetSelectionDone(targetCode: String) = Unit
+        }
+
+        LanguageSetupActivity.selectionDelegate = stale
+        val from = open(SourceListPage())
+        from.opens(LanguageSetupActivity::class.java)
+        assertEquals(LanguageSetupActivity.MODE_SOURCE, from.getStringExtra(LanguageSetupActivity.EXTRA_MODE))
+        assertNull(LanguageSetupActivity.selectionDelegate)
+
+        LanguageSetupActivity.selectionDelegate = stale
+        val to = open(TargetListPage())
+        to.opens(LanguageSetupActivity::class.java)
+        assertEquals(LanguageSetupActivity.MODE_TARGET, to.getStringExtra(LanguageSetupActivity.EXTRA_MODE))
+        assertNull(LanguageSetupActivity.selectionDelegate)
+    }
+
+    // ── Every page is placed ─────────────────────────────────────────────
+
+    /** Every page of the workspace, and where its screen in the app comes
+     *  from: its own [WorkspacePage.appScreen], one it inherits, or the
+     *  reason it has none. A page added to the app fails
+     *  [every page of the workspace says whether it has a screen in the app]
+     *  until it is put here. */
+    private enum class InApp { OWN, INHERITED, NONE }
+
+    private val pages = mapOf(
+        "WorkspaceLookupPage" to InApp.OWN,
+        "WorkspaceWordDetailPage" to InApp.OWN,
+        "AnkiEditorPage" to InApp.OWN,
+        "AnkiSentenceEditorPage" to InApp.OWN,
+        "AnkiSettingsPage" to InApp.OWN,
+        "LanguageListPage" to InApp.OWN,
+        "SourceListPage" to InApp.INHERITED,
+        "TargetListPage" to InApp.INHERITED,
+        // A tab of the lookup page, never a page of the stack: the lookup
+        // page answers for it.
+        "WorkspaceSentencePage" to InApp.NONE,
+        // Its Delete and Save own the header's end, where the button is.
+        "AskPresetEditorPage" to InApp.NONE,
+        // Pages that exist only on top of the editor that pushed them.
+        "AudioPickerPage" to InApp.NONE,
+        "ScreenshotCropPage" to InApp.NONE,
+        "AnkiDeckPickerPage" to InApp.NONE,
+        "AnkiCardTypePickerPage" to InApp.NONE,
+        "AnkiFieldMappingPage" to InApp.NONE,
+        "AnkiContentSourcePage" to InApp.NONE,
+    )
+
+    @Test
+    fun `every page of the workspace says whether it has a screen in the app`() {
+        // testDebugUnitTest runs with the module dir as cwd; fall back to the
+        // repo-root-relative path just in case.
+        val root = listOf(
+            File("src/main/java/com/playtranslate"),
+            File("app/src/main/java/com/playtranslate"),
+        ).firstOrNull { it.isDirectory }
+            ?: error("source root not found (cwd=${File(".").absolutePath})")
+        val topLevelClass = Regex("""(?m)^(?:(?:sealed|internal|open|abstract|private) )*class (\w+)""")
+        // The supertype, on the class's own line or on the line that
+        // closes its constructor.
+        val isPage = Regex(
+            """(?m)^(?:\)|(?:(?:sealed|internal|open|abstract|private) )*class \w+[^\n]*?) ?: (?:WorkspacePage|LanguageListPage)\b""",
+        )
+        val found = HashMap<String, InApp>()
+        root.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { file ->
+            val text = file.readText()
+            val starts = topLevelClass.findAll(text).toList()
+            starts.forEachIndexed { i, match ->
+                val end = starts.getOrNull(i + 1)?.range?.first ?: text.length
+                val body = text.substring(match.range.first, end)
+                // The declaration: up to the line that opens the body, or
+                // the one line of a class with none.
+                val lines = body.lines()
+                val opens = lines.indexOfFirst { it.trimEnd().endsWith("{") }
+                val declaration = lines.take(if (opens < 0) 1 else opens + 1).joinToString("\n")
+                if (!isPage.containsMatchIn(declaration)) return@forEachIndexed
+                val name = match.groupValues[1]
+                found[name] = when {
+                    "override fun appScreen(" in body -> InApp.OWN
+                    ": LanguageListPage" in declaration -> InApp.INHERITED
+                    else -> InApp.NONE
+                }
+            }
+        }
+        assertTrue("precondition: the scan finds the pages", found.size >= 10)
+        assertEquals(pages.toSortedMap(), found.toSortedMap())
+    }
+}

@@ -61,6 +61,17 @@ interface WorkspacePage {
      *  pop it; the header returns with the page beneath. */
     val hidesHeader: Boolean get() = false
 
+    /** This page as a screen of the app: the launch behind the header's
+     *  open-in-full button, which starts that screen and closes the
+     *  workspace, so Back from it returns to the game. Null, the default:
+     *  the page has no screen of its own in the app, and the header shows
+     *  no button. Asked for when the header is laid out, and again at the
+     *  tap, where the launch runs while the page is still up, so it reads
+     *  the page as it stands then. What the user typed or changed on the
+     *  page is not carried: the app's screen opens on what the page was
+     *  opened with. [ctx] and [displayId] are the workspace's own. */
+    fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = null
+
     /** Close any in-page popover (the page is being hidden without being
      *  destroyed, e.g. a tab switch). */
     fun dismissPopovers() {}
@@ -127,7 +138,9 @@ interface WorkspaceHost {
      *  whichever page is on top then.
      *  Callable during [WorkspacePage.onCreateView] like [setHeaderView];
      *  per-page, restored on pop. Null clears it. A host with no header of
-     *  its own to put it in shows none, the default. */
+     *  its own to put it in shows none, the default. The header's end is
+     *  one control wide: while a page has one here, the header shows no
+     *  open-in-full button for it ([WorkspacePage.appScreen]). */
     fun setHeaderEndView(view: View?) {}
 
     /** Suspends until the workspace's enter animation has settled (returns

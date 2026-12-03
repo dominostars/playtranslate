@@ -1,0 +1,13 @@
+<!-- Material Symbols Outlined "open_in_full" (24px, weight 400), its
+     path shifted into a 0..960 viewport as this project's other Material
+     Symbols glyphs are. Not auto-mirrored: the workspace header that
+     shows it places its buttons at absolute left and right. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M120,840v-320h80v184l504,-504H520v-80h320v320h-80v-184L256,760h184v80H120Z" />
+</vector>

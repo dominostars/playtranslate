@@ -97,6 +97,41 @@ class WorkspaceWordDetailPage(
 
     override fun title(ctx: Context): CharSequence = if (titleRevealed) word else ""
 
+    /** The results screen on this page's word in its sentence
+     *  ([TranslationResultActivity], which shows a word beside its
+     *  sentence under a Sentence/word switcher), opened on the word: this
+     *  page shows the word alone, whatever side the switcher was last left
+     *  on. None for a word with no sentence (a dictionary word, reached by
+     *  a link in a definition): no screen of the app shows a word by
+     *  itself. The sentence's translation and words go where the sentence
+     *  cache still holds them, and the answer about this word that the
+     *  page's sentence holds. */
+    override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? {
+        // One read, at the ask: the header asks again at the tap, so the
+        // launch is of the sentence as it stands then (the context is live
+        // where the opener's is).
+        val context = sentenceContext() ?: return null
+        val sentence = context.original ?: return null
+        return {
+            launchSentenceDetail(
+                ctx.applicationContext, displayId,
+                SentenceDetailLaunch(
+                    sentence = sentence,
+                    sentenceScreenText = context.screenText,
+                    screenshotPath = screenshotPath,
+                    word = word,
+                    reading = reading,
+                    surface = surface,
+                    lookupForm = lookupForm,
+                    lookupReading = lookupReading,
+                    explanation = context.explanations[pageCardTarget(surface, lookupForm, lookupReading)],
+                    cached = cachedSentence(sentence, context.screenText),
+                    initialView = LookupView.WORD,
+                ),
+            )
+        }
+    }
+
     override fun onCreateView(ctx: Context, parent: ViewGroup, host: WorkspaceHost): View {
         hostRef = host
         // Page-scoped, not workspace-scoped: the deck-badge collector and

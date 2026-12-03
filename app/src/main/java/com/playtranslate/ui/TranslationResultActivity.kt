@@ -422,7 +422,11 @@ class TranslationResultActivity :
             sentenceContainer.visibility = if (showSentence) View.VISIBLE else View.GONE
             wordContainer.visibility = if (showSentence) View.GONE else View.VISIBLE
         }
-        val initial = prefs.lookupPreferredView
+        val initial = initialLookupView(
+            intent.getStringExtra(EXTRA_DRAG_INITIAL_VIEW),
+            restored = savedInstanceState != null,
+            saved = prefs.lookupPreferredView,
+        )
         show(initial)
         buildAnkiModeToggle(
             container = findViewById(R.id.segmentedTabContainer),
@@ -732,6 +736,26 @@ class TranslationResultActivity :
         /** The reading that narrowed [EXTRA_DRAG_LOOKUP_FORM]'s lookup
          *  ([WordDetailBinder.Args.lookupReading]); absent when none. */
         const val EXTRA_DRAG_LOOKUP_READING = "extra_drag_lookup_reading"
+        /** The side of the Sentence/Word switcher this launch opens on, a
+         *  [LookupView] name: written where the opener was showing one side
+         *  alone (a word's page of the floating workspace, opened in the
+         *  app, asks for the word). Absent, the screen opens on the saved
+         *  side ([initialLookupView]). */
+        const val EXTRA_DRAG_INITIAL_VIEW = "extra_drag_initial_view"
+
+        /**
+         * The side of the Sentence/Word switcher to show first.
+         * [requested] is [EXTRA_DRAG_INITIAL_VIEW]'s value: it decides a
+         * fresh launch, and nothing after it. A screen built again
+         * ([restored], a rotation) follows [saved], the preference every
+         * tap on the switcher writes, so the side the user left it on is
+         * the side it comes back on. A name that is no [LookupView] is
+         * as none.
+         */
+        internal fun initialLookupView(requested: String?, restored: Boolean, saved: LookupView): LookupView {
+            if (restored) return saved
+            return LookupView.entries.firstOrNull { it.name == requested } ?: saved
+        }
         const val EXTRA_DRAG_SENTENCE_TRANSLATION = "extra_drag_sentence_translation"
         /** Display name of the backend that produced [EXTRA_DRAG_SENTENCE_TRANSLATION]
          *  in the lens. Surfaces as "Translated by …" below the cached translation
