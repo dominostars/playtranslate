@@ -228,11 +228,10 @@ internal class SentenceDetailOpener(
         // A translation only as this sentence's own: made within the screen
         // text it was cut from here, not the same words' from another
         // screen ([LastSentenceCache.translationFor]).
-        val cached = LastSentenceCache.translationFor(sentence, cur.sentenceScreenText)
-        val cachedTranslation = cached?.text
-        val cachedTranslationSource = cached?.backendDisplayName
-        val cachedWordResults = LastSentenceCache.takeIf { it.original == sentence }
-            ?.wordResults?.takeIf { it.isNotEmpty() }
+        val cached = cachedSentence(sentence, cur.sentenceScreenText)
+        val cachedTranslation = cached.translation
+        val cachedTranslationSource = cached.translationSource
+        val cachedWordResults = cached.wordResults
         // The workspace page's Anki flow wants the ATOMIC words payload
         // (results + surfaces + enrichment) — snapshotted here for the same
         // stomp reason as the fields above.
@@ -278,66 +277,170 @@ internal class SentenceDetailOpener(
                 return
             }
         }
-        // Replace any previously launched TRA (MULTIPLE_TASK otherwise leaves it
-        // alive in a hidden task on a possibly-wrong display).
-        TranslationResultActivity.finishCurrentIfAny()
-        val intent = Intent(context, TranslationResultActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
-            if (tagDetailReturn) {
-                // Lets the detail screen call back so the overlay re-shows on return.
-                putExtra(TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY, true)
-                putExtra(TranslationResultActivity.EXTRA_TARGET_DISPLAY_ID, displayId)
-            }
-            putExtra(TranslationResultActivity.EXTRA_SENTENCE_TEXT, sentence)
-            cur.sentenceScreenText?.let {
-                putExtra(TranslationResultActivity.EXTRA_SENTENCE_SCREEN_TEXT, it)
-            }
-            putExtra(TranslationResultActivity.EXTRA_SCREENSHOT_PATH, cur.screenshotPath)
-            // Word context → the activity surfaces the Sentence/Word toggle.
-            // The key rides with the word: the embedded word page resolves
-            // with it.
-            word?.let {
-                putExtra(TranslationResultActivity.EXTRA_DRAG_WORD, it)
-                putExtra(TranslationResultActivity.EXTRA_DRAG_LOOKUP_FORM, cur.lookupForm ?: it)
-                cur.lookupReading?.let { r -> putExtra(TranslationResultActivity.EXTRA_DRAG_LOOKUP_READING, r) }
-            }
-            if (!reading.isNullOrEmpty()) {
-                putExtra(TranslationResultActivity.EXTRA_DRAG_READING, reading)
-            }
-            cur.surface?.let { putExtra(TranslationResultActivity.EXTRA_DRAG_SURFACE, it) }
-            if (word != null) {
-                putExtras(
-                    Bundle().apply {
-                        putExplanation(TranslationResultActivity.EXTRA_DRAG_EXPLANATION, cur.explanation)
-                    },
-                )
-            }
-            cachedTranslation?.let {
-                putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_TRANSLATION, it)
-            }
-            cachedTranslationSource?.let {
-                putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_TRANSLATION_SOURCE, it)
-            }
-            cachedWordResults?.let { wr ->
-                putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_WORDS,
-                    wr.keys.toTypedArray())
-                putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_READINGS,
-                    wr.values.map { it.first }.toTypedArray())
-                putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_MEANINGS,
-                    wr.values.map { it.second }.toTypedArray())
-                putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_FREQ_SCORES,
-                    wr.values.map { it.third }.toIntArray())
-            }
-        }
-        // Prefer any resumed PT activity's display, else the caller's display.
-        val targetDisplay = PlayTranslateApplication.foregroundDisplayId() ?: displayId
-        val opts = android.app.ActivityOptions.makeBasic()
-            .setLaunchDisplayId(targetDisplay)
-            .toBundle()
         route.prepareActivityLaunch()
-        context.startActivity(intent, opts)
+        launchSentenceDetail(
+            context, displayId,
+            SentenceDetailLaunch(
+                sentence = sentence,
+                sentenceScreenText = cur.sentenceScreenText,
+                screenshotPath = cur.screenshotPath,
+                word = word,
+                reading = reading,
+                surface = cur.surface,
+                lookupForm = cur.lookupForm,
+                lookupReading = cur.lookupReading,
+                explanation = cur.explanation,
+                cached = cached,
+                returnsToCaptureSheet = tagDetailReturn,
+            ),
+        )
         onLaunched()
     }
+}
+
+/**
+ * What the sentence cache holds for one sentence, read in one go
+ * ([cachedSentence]): the translation and the service that made it, and the
+ * sentence's words. Each is null where the cache has none for that
+ * sentence.
+ */
+internal class CachedSentence(
+    val translation: String?,
+    val translationSource: String?,
+    val wordResults: Map<String, Triple<String, String, Int>>?,
+)
+
+/**
+ * [LastSentenceCache]'s values for [sentence], for a launch of
+ * [TranslationResultActivity] that seeds the screen with them
+ * ([launchSentenceDetail]). A translation only as this sentence's own: made
+ * within the screen text it was cut from ([screenText]), not the same
+ * words' from another screen ([LastSentenceCache.translationFor]). The one
+ * read for every caller: the lens's open and the workspace pages' open in
+ * the app.
+ */
+internal fun cachedSentence(sentence: String, screenText: String?): CachedSentence {
+    val cached = LastSentenceCache.translationFor(sentence, screenText)
+    return CachedSentence(
+        translation = cached?.text,
+        translationSource = cached?.backendDisplayName,
+        wordResults = LastSentenceCache.takeIf { it.original == sentence }
+            ?.wordResults?.takeIf { it.isNotEmpty() },
+    )
+}
+
+/** What [launchSentenceDetail] opens [TranslationResultActivity] on. */
+internal class SentenceDetailLaunch(
+    val sentence: String,
+    /** The screen text [sentence] was cut from; null where it had none. */
+    val sentenceScreenText: String?,
+    val screenshotPath: String?,
+    /** The word the screen is opened on: with one, the activity shows its
+     *  Sentence/Word switcher. Null opens the sentence alone. */
+    val word: String?,
+    val reading: String?,
+    val surface: String?,
+    /** The key the embedded word page resolves with; [word] when null. */
+    val lookupForm: String?,
+    val lookupReading: String?,
+    /** The answer the opener held about [word] in [sentence]; null with
+     *  none. */
+    val explanation: Explanation?,
+    val cached: CachedSentence,
+    /** The over-game capture sheet stepped aside for this screen and comes
+     *  back when the user backs out of it
+     *  ([TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY]). False for
+     *  a launch no sheet waits on: a page opened in the app. */
+    val returnsToCaptureSheet: Boolean = false,
+    /** The side of the Sentence/Word switcher the screen opens on; null
+     *  opens on the saved one ([Prefs.lookupPreferredView]). */
+    val initialView: LookupView? = null,
+)
+
+/**
+ * The launch of [TranslationResultActivity] on a sentence, and on a word in
+ * it when [launch] names one: what the screen is opened on, with nothing
+ * said of where it opens. The one intent of that screen from over a game,
+ * for its two openers: the lens's open and a Words row's where the
+ * floating workspace cannot present, as a screen by itself
+ * ([launchSentenceDetail]), and the workspace header's open-in-full button
+ * on a word's page, as a screen of the app ([InAppStack]).
+ * [displayId] is the capture sheet's, read only for a launch that returns
+ * to it.
+ */
+internal fun sentenceDetailIntent(context: Context, displayId: Int, launch: SentenceDetailLaunch): Intent =
+    Intent(context, TranslationResultActivity::class.java).apply {
+        if (launch.returnsToCaptureSheet) {
+            // Lets the detail screen call back so the overlay re-shows on return.
+            putExtra(TranslationResultActivity.EXTRA_FROM_CAPTURE_OVERLAY, true)
+            putExtra(TranslationResultActivity.EXTRA_TARGET_DISPLAY_ID, displayId)
+        }
+        putExtra(TranslationResultActivity.EXTRA_SENTENCE_TEXT, launch.sentence)
+        launch.sentenceScreenText?.let {
+            putExtra(TranslationResultActivity.EXTRA_SENTENCE_SCREEN_TEXT, it)
+        }
+        putExtra(TranslationResultActivity.EXTRA_SCREENSHOT_PATH, launch.screenshotPath)
+        // Word context → the activity surfaces the Sentence/Word toggle.
+        // The key rides with the word: the embedded word page resolves
+        // with it.
+        launch.word?.let {
+            putExtra(TranslationResultActivity.EXTRA_DRAG_WORD, it)
+            putExtra(TranslationResultActivity.EXTRA_DRAG_LOOKUP_FORM, launch.lookupForm ?: it)
+            launch.lookupReading?.let { r -> putExtra(TranslationResultActivity.EXTRA_DRAG_LOOKUP_READING, r) }
+        }
+        if (!launch.reading.isNullOrEmpty()) {
+            putExtra(TranslationResultActivity.EXTRA_DRAG_READING, launch.reading)
+        }
+        launch.surface?.let { putExtra(TranslationResultActivity.EXTRA_DRAG_SURFACE, it) }
+        if (launch.word != null) {
+            putExtras(
+                Bundle().apply {
+                    putExplanation(TranslationResultActivity.EXTRA_DRAG_EXPLANATION, launch.explanation)
+                },
+            )
+        }
+        launch.initialView?.let {
+            putExtra(TranslationResultActivity.EXTRA_DRAG_INITIAL_VIEW, it.name)
+        }
+        launch.cached.translation?.let {
+            putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_TRANSLATION, it)
+        }
+        launch.cached.translationSource?.let {
+            putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_TRANSLATION_SOURCE, it)
+        }
+        launch.cached.wordResults?.let { wr ->
+            putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_WORDS,
+                wr.keys.toTypedArray())
+            putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_READINGS,
+                wr.values.map { it.first }.toTypedArray())
+            putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_MEANINGS,
+                wr.values.map { it.second }.toTypedArray())
+            putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_FREQ_SCORES,
+                wr.values.map { it.third }.toIntArray())
+        }
+    }
+
+/**
+ * Starts [TranslationResultActivity] on [launch] as a screen by itself, in
+ * a task of its own, on the display PlayTranslate is in front on, else
+ * [displayId]: where the lens's open and a Words row's land when the
+ * floating workspace cannot present ([SentenceDetailOpener]). Back from it
+ * returns to what was under it, and the screen cannot be found again once
+ * left, which is why an earlier one is finished first. A caller with a
+ * surface of its own in the way moves it first.
+ */
+internal fun launchSentenceDetail(context: Context, displayId: Int, launch: SentenceDetailLaunch) {
+    // Replace any previously launched TRA (MULTIPLE_TASK otherwise leaves it
+    // alive in a hidden task on a possibly-wrong display).
+    TranslationResultActivity.finishCurrentIfAny()
+    val intent = sentenceDetailIntent(context, displayId, launch)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+    // Prefer any resumed PT activity's display, else the caller's display.
+    val targetDisplay = PlayTranslateApplication.foregroundDisplayId() ?: displayId
+    val opts = android.app.ActivityOptions.makeBasic()
+        .setLaunchDisplayId(targetDisplay)
+        .toBundle()
+    context.startActivity(intent, opts)
 }
 
 /**

@@ -3581,6 +3581,14 @@
          it. -->
     <string name="cd_close">Close</string>
 
+    <!-- contentDescription for the button at the right end of the header
+         of a page shown over the game (a word's page, an Anki card
+         editor, the language list). It closes that page and opens the
+         same screen inside the PlayTranslate app. Shown as an icon of two
+         arrows pointing apart; this text is only read by screen
+         readers. -->
+    <string name="cd_open_in_app">Open in app</string>
+
     <!-- ═══════════════════════════════════════════════════════════════
          REGION-PICKER ROW — per-row icon contentDescriptions.
          ═══════════════════════════════════════════════════════════════ -->

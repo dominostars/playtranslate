@@ -1,6 +1,8 @@
 package com.playtranslate.ui
 
+import android.content.Context
 import android.content.DialogInterface
+import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import com.playtranslate.Prefs
@@ -23,13 +25,29 @@ class WordAnkiReviewActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         // Register before any early-return so [finishCurrentIfAny] can
-        // reach this instance even after a saved-state restore.
-        tracker.bind(this)
+        // reach this instance even after a saved-state restore. Not a
+        // screen on the app's own stack: the user comes back to that one,
+        // so a later launch does not finish it ([InAppStack.holds]).
+        if (!InAppStack.holds(intent)) tracker.bind(this)
 
         if (savedInstanceState != null) {
             // Sheet is already restored by the FragmentManager — attach dismiss listener
             val existing = supportFragmentManager.findFragmentByTag(WordAnkiReviewSheet.TAG)
             (existing as? WordAnkiReviewSheet)?.onDismissListener = DialogInterface.OnDismissListener { finish() }
+            return
+        }
+
+        // An editor opened in the app from the floating workspace's own
+        // ([intent]): its arguments, whole, are this sheet's.
+        intent.getBundleExtra(EXTRA_EDITOR_ARGS)?.let { editorArgs ->
+            // The bundle arrived inside the intent's own, which reads its
+            // values with the framework's class loader until told of ours
+            // (the sentence's pending translation is a Serializable of
+            // this app's).
+            editorArgs.classLoader = javaClass.classLoader
+            val sheet = WordAnkiReviewSheet().apply { arguments = editorArgs }
+            sheet.onDismissListener = DialogInterface.OnDismissListener { finish() }
+            sheet.show(supportFragmentManager, WordAnkiReviewSheet.TAG)
             return
         }
 
@@ -108,6 +126,25 @@ class WordAnkiReviewActivity : AppCompatActivity() {
          *  sheet orphaned in a hidden task. */
         private val tracker = CurrentActivityTracker<WordAnkiReviewActivity>()
         fun finishCurrentIfAny() = tracker.finishCurrent()
+
+        /** A whole editor's arguments ([WordAnkiReviewBinder.buildArgs]'s
+         *  bundle, as an editor already open holds it, its screenshot's pin
+         *  and crop included): the launch of an editor that was open over
+         *  the game and is opened in the app ([intent]). With it, none of
+         *  the extras below is read. */
+        internal const val EXTRA_EDITOR_ARGS = "extra_editor_args"
+
+        /**
+         * The launch of this screen on [editorArgs], the arguments of a
+         * word editor of the floating workspace
+         * ([AnkiEditorPage]), which the sheet here takes as its own: both
+         * hosts build that one bundle ([WordAnkiReviewBinder.buildArgs]).
+         * Where the screen opens is the caller's: that editor puts it on
+         * the app's own stack of screens ([InAppStack]).
+         */
+        fun intent(context: Context, editorArgs: Bundle): Intent =
+            Intent(context, WordAnkiReviewActivity::class.java)
+                .putExtra(EXTRA_EDITOR_ARGS, editorArgs)
 
         const val EXTRA_WORD = "extra_word"
         const val EXTRA_READING = "extra_reading"

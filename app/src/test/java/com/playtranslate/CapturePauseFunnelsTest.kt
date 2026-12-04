@@ -381,6 +381,46 @@ class CapturePauseFunnelsTest {
         assertNotNull("and wired for a second visit to the page", back!!.onNavigateToAnkiSetup)
     }
 
+    // The workspace header's open-in-full button (2026-12-01): the page's
+    // screen in the app takes over, and Back from it returns to the game.
+    // Mutations: the sheet's stash outlives the page's move to the app;
+    // the workspace stays up under the app's screen.
+    @Test fun `a sheet that stepped aside for a page stays gone once the page opens in the app`() {
+        capture()
+        val sheet = panel() as com.playtranslate.ui.CaptureResultOverlay
+        // The stash that never expires, so nothing but the open in the app
+        // can be what drops it.
+        sheet.onNavigateToAnkiSetup!!(result(), null)
+        settle()
+        var launched = 0
+        var destroyed = false
+        val page = object : com.playtranslate.ui.WorkspacePage {
+            override fun title(ctx: Context): CharSequence = "Page"
+            override fun onCreateView(
+                ctx: Context, parent: android.view.ViewGroup, host: com.playtranslate.ui.WorkspaceHost,
+            ): android.view.View = android.view.View(ctx)
+            override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = { launched++ }
+            override fun onDestroy() { destroyed = true }
+        }
+        assertTrue(controller().openWorkspace(Display.DEFAULT_DISPLAY) { page })
+        settle()
+        val workspace = field<com.playtranslate.ui.OverlayWorkspace>("workspace")
+        val button = com.playtranslate.ui.OverlayWorkspace::class.java.getDeclaredField("openInAppBtn")
+            .apply { isAccessible = true }.get(workspace) as android.view.View
+
+        button.performClick()
+        settle()
+
+        assertEquals(1, launched)
+        assertTrue("the workspace went with its page", destroyed)
+        assertNull(field<Any?>("workspace"))
+        assertNull("its close shows no sheet again", panel())
+
+        controller().onCaptureDetailBackPressed(Display.DEFAULT_DISPLAY)
+        settle()
+        assertNull("nor does a Back that comes later", panel())
+    }
+
     @Test fun `a sheet that stepped aside for a word's page still stays gone after its wait`() {
         capture()
         controller().stashCaptureOverlayForReshow(Display.DEFAULT_DISPLAY, result(), CaptureService.DEFAULT_REGION)

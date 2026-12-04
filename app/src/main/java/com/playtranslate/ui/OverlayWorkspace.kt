@@ -73,6 +73,12 @@ class OverlayWorkspace(
     /** Invoked once, on any dismissal path. */
     var onDismiss: (() -> Unit)? = null
 
+    /** The top page went to its screen in the app (the header's
+     *  open-in-full button, [openTopPageInApp]), which is already started:
+     *  the owner closes this workspace as a teardown of its own, not the
+     *  user's close. Unset, the workspace closes itself. */
+    var onOpenedInApp: (() -> Unit)? = null
+
     private var dismissed = false
     private var animatingOut = false
 
@@ -117,6 +123,13 @@ class OverlayWorkspace(
      *  [updateHeader] swaps [leftIcon] per depth. */
     private val backBtn = FrameLayout(ctx)
     private val leftIcon = ImageView(ctx)
+
+    /** The header's right button, on a page that has a screen of its own
+     *  in the app ([WorkspacePage.appScreen]): it starts that screen and
+     *  the workspace closes ([openTopPageInApp]). The mirror of [backBtn]
+     *  on the other side; [updateHeader] shows it per top page, at any
+     *  depth, and never beside a page's own end control. */
+    private val openInAppBtn = FrameLayout(ctx)
     private val titleView = TextView(ctx)
     private val headerFrame = FrameLayout(ctx)
     private val headerHairline = View(ctx)
@@ -214,6 +227,28 @@ class OverlayWorkspace(
             backBtn,
             FrameLayout.LayoutParams(dp(48f), dp(48f), Gravity.LEFT or Gravity.CENTER_VERTICAL)
                 .apply { leftMargin = dp(4f) },
+        )
+        // The open-in-full button: the back button's mirror at the absolute
+        // RIGHT, in the well the title already keeps clear on that side
+        // (TITLE_SIDE_DP), so no title or centred control moves for it.
+        openInAppBtn.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_open_in_full)
+                imageTintList = ColorStateList.valueOf(ctx.themeColor(R.attr.ptText))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                val inset = dp(12f)
+                setPadding(inset, inset, inset, inset)
+            },
+            FrameLayout.LayoutParams(dp(48f), dp(48f), Gravity.CENTER),
+        )
+        openInAppBtn.contentDescription = ctx.getString(R.string.cd_open_in_app)
+        openInAppBtn.foreground = borderlessRipple()
+        openInAppBtn.isVisible = false
+        openInAppBtn.setOnClickListener { openTopPageInApp() }
+        header.addView(
+            openInAppBtn,
+            FrameLayout.LayoutParams(dp(48f), dp(48f), Gravity.RIGHT or Gravity.CENTER_VERTICAL)
+                .apply { rightMargin = dp(HEADER_END_INSET_DP) },
         )
         titleView.setTextColor(ctx.themeColor(R.attr.ptText))
         titleView.textSize = 16f
@@ -449,6 +484,10 @@ class OverlayWorkspace(
             currentHeaderEndView = end
             syncTitleClearance()
         }
+        // The open-in-full button, for a top page with a screen of its own
+        // in the app. The header's end is one control wide: a page that
+        // put its own there keeps it, and gets no button.
+        openInAppBtn.isVisible = end == null && top.page.appScreen(ctx, displayId) != null
         titleView.visibility = if (custom != null) View.GONE else View.VISIBLE
         titleView.text = top.page.title(ctx)
         // Left button dual-role: X on the root page (dismiss), chevron when
@@ -474,6 +513,23 @@ class OverlayWorkspace(
         lp.leftMargin = side
         lp.rightMargin = side
         titleView.layoutParams = lp
+    }
+
+    /** The header's open-in-full button: the top page's screen in the app
+     *  takes over from this workspace. The page starts it first, while it
+     *  is still up, so the launch reads the page as it stands; then the
+     *  workspace goes, every page of it, as its owner's teardown
+     *  ([onOpenedInApp]) and not as the user's close, so nothing that
+     *  stepped aside for the workspace comes back under the app's screen.
+     *  Nothing happens under a modal (its scrim covers the header for a
+     *  finger, and a controller's cursor could still be on the button) or
+     *  while the workspace is on its way out. */
+    private fun openTopPageInApp() {
+        if (dismissed || animatingOut || hasModal) return
+        val open = stack.lastOrNull()?.page?.appScreen(ctx, displayId) ?: return
+        open()
+        val closeAsOwner = onOpenedInApp
+        if (closeAsOwner != null) closeAsOwner() else dismiss()
     }
 
     /** Modal → page.onBack → pop (dismiss at depth 1) — the workspace mirror
@@ -600,7 +656,9 @@ class OverlayWorkspace(
         // fallback land a fresh cursor there.
         override fun headerNavActions(): List<NavAction> =
             if (isPopoverOpen) emptyList()
-            else collectWorkspaceNavActions(currentHeaderView) + collectWorkspaceNavActions(currentHeaderEndView)
+            else collectWorkspaceNavActions(currentHeaderView) +
+                collectWorkspaceNavActions(currentHeaderEndView) +
+                collectWorkspaceNavActions(openInAppBtn)
 
         override fun viewInScrollViewport(v: View): Boolean {
             val sv = stack.lastOrNull()?.page?.scrollView() ?: return false
@@ -946,7 +1004,8 @@ class OverlayWorkspace(
         const val HEADER_H_DP = 44f
 
         /** The title's margin on each side, at the least: the back
-         *  button's well. */
+         *  button's well, and the open-in-full button's on the other
+         *  side (48dp, set [HEADER_END_INSET_DP] in). */
         const val TITLE_SIDE_DP = 56f
 
         /** A page's end control sits this far in from the card's edge, as

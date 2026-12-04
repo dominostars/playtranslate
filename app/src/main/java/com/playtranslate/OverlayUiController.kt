@@ -4267,6 +4267,17 @@ class OverlayUiController(
                 onCaptureDetailBackPressed(displayId)
             }
         }
+        // The page went to its screen in the app (the header's open-in-full
+        // button, 2026-12-01): the user is in the app now, on its own stack
+        // of screens, and Back there stays in the app. So a sheet waiting on
+        // this workspace's close is dropped, and the workspace goes as our
+        // own teardown, which shows no sheet again.
+        ws.onOpenedInApp = {
+            if (workspace === ws) {
+                pendingReshow = null
+                dismissWorkspace()
+            }
+        }
         workspace = ws
         workspaceDisplayId = displayId
         workspaceGeometry = DisplayGeometry(size.x, size.y, display.rotation)

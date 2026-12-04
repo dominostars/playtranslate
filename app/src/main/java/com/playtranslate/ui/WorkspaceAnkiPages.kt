@@ -181,6 +181,18 @@ private fun requestPermissionParked(
     )
 }
 
+/**
+ * A copy of a card editor's screenshot for the editor of the app that
+ * takes the card over ([WorkspacePage.appScreen]): a pin of its own
+ * ([AnkiScreenshotPin]), which that editor adopts as it opens
+ * ([AnkiScreenshotState.open] takes a path that is already a pin as its
+ * own). A copy and not the page's own pin, because the page lets go of
+ * its pin as it closes, as on every close, and it closes before the app's
+ * editor has opened. A copy no editor ever adopts is the pin store's
+ * stale sweep's.
+ */
+private fun secondPin(app: Context, path: String): String? = AnkiScreenshotPin.pin(app, path)
+
 // ── The audio-source picker ──────────────────────────────────────────────
 
 /** The Anki cell's audio picker over the game — [AudioSourcePickerView]
@@ -363,6 +375,25 @@ class AnkiEditorPage(private val args: Bundle) : WorkspacePage {
 
     override val isCardEditor: Boolean get() = true
 
+    /** The word editor of the app ([WordAnkiReviewActivity]), on the app's
+     *  own stack of screens ([InAppStack]), on this editor's own
+     *  arguments: the one bundle both hosts build
+     *  ([WordAnkiReviewBinder.buildArgs]), as it stands at the tap, so with
+     *  what the editor wrote back into it (the screenshot's crop or its
+     *  removal). Nothing typed or picked here is in those arguments, and
+     *  none of it goes: the app's editor opens the card as this one did.
+     *  The screenshot goes as a second pin of this editor's
+     *  ([secondPin]). */
+    override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = {
+        val app = ctx.applicationContext
+        val editorArgs = Bundle(args).apply {
+            getString(AnkiScreenshotState.ARG_SCREENSHOT_PATH)?.let {
+                putString(AnkiScreenshotState.ARG_SCREENSHOT_PATH, secondPin(app, it))
+            }
+        }
+        InAppStack.open(app, WordAnkiReviewActivity.intent(app, editorArgs))
+    }
+
     override fun onCreateView(ctx: Context, parent: ViewGroup, host: WorkspaceHost): View {
         hostRef = host
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -522,6 +553,37 @@ class AnkiSentenceEditorPage(
         ctx.getString(R.string.anki_sheet_title_new_card)
 
     override val isCardEditor: Boolean get() = true
+
+    /** The sentence editor of the app ([SentenceAnkiReviewActivity]), on
+     *  the app's own stack of screens ([InAppStack]), with the intent every
+     *  over-game surface starts it with where the workspace cannot present
+     *  ([sentenceAnkiReviewIntent]), on what this editor was opened with. Nothing typed, picked or filled in here goes: the
+     *  app's editor opens the card as this one did, and fills a missing
+     *  translation and the words as this one did. The screenshot goes as
+     *  a second pin of this editor's ([secondPin]): the frame it pinned
+     *  as it opened, whole, and none once the user took it off the card
+     *  here, the one change made here that does go: left behind, it
+     *  would put back on the card what was taken off it. */
+    override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = {
+        val app = ctx.applicationContext
+        // The screenshot as it stands: this editor's pin, or none (the
+        // file was gone as it opened, or the user removed it).
+        val shot = screenshot?.attachment?.path
+        val card =
+            SentenceAnkiArgs(
+                original = original,
+                screenText = screenText,
+                translation = translation,
+                screenshotPath = shot?.let { secondPin(app, it) },
+                sourceLangId = sourceLangId,
+                pendingTranslation = pendingTranslation,
+                audioAnchorMs = audioAnchorMs,
+                words = LastSentenceCache.WordsPayload(wordResults, surfaceForms, wordEnrichment)
+                    .takeIf { wordResults.isNotEmpty() },
+                notes = notes,
+            )
+        InAppStack.open(app, sentenceAnkiReviewIntent(app, card))
+    }
 
     override fun onCreateView(ctx: Context, parent: ViewGroup, host: WorkspaceHost): View {
         hostRef = host
@@ -780,6 +842,14 @@ class AnkiSettingsPage : WorkspacePage {
 
     override fun title(ctx: Context): CharSequence =
         ctx.getString(R.string.settings_cell_anki)
+
+    /** The Anki Flashcards page of the app ([AnkiSettingsActivity]), on
+     *  the app's own stack of screens ([InAppStack]): both are
+     *  [AnkiSettingsContent] over the saved settings, so the app's page
+     *  shows what this one does. */
+    override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = {
+        InAppStack.open(ctx, Intent(ctx.applicationContext, AnkiSettingsActivity::class.java))
+    }
 
     override fun onCreateView(ctx: Context, parent: ViewGroup, host: WorkspaceHost): View {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
