@@ -38,6 +38,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowInputDevice
 import org.robolectric.util.ReflectionHelpers
 import java.time.Duration
@@ -345,6 +346,44 @@ class CaptureDefinitionsRoutingTest {
         idleLong()
 
         assertEquals(listOf(CaptureResultOverlay.DismissReason.USER), dismissals)
+    }
+
+    /** On a screen with room beside the expanded bar: the default one here
+     *  is as wide as the bar, which goes without hints. */
+    @Config(qualifiers = "w1280dp-h720dp")
+    @Test fun `Definitions holds the keys with no controller nav, so its pill carries the shoulder hints, and the next mode takes them`() {
+        prefs.captureOverlayPillCollapsed = false
+        attachPad()
+        shadowOf(ctx.getSystemService(InputManager::class.java))
+            .addInputDeviceKeys(42, intArrayOf(KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1))
+        prefs.captureOverlayMode = OverlayMode.DEFINITIONS
+        val o = create(controller = false)
+        bind(o, top)
+        val root: ViewGroup = o.field("root")
+        val hints: ShoulderHintsView = o.field("shoulderHints")
+        fun hint(): Rect? {
+            idleLong()
+            root.measure(
+                View.MeasureSpec.makeMeasureSpec(screen.x, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(screen.y, View.MeasureSpec.EXACTLY),
+            )
+            root.layout(0, 0, screen.x, screen.y)
+            root.viewTreeObserver.dispatchOnPreDraw()
+            return hints.keyForTest
+        }
+        assertTrue("precondition: the keys are the sheet's", focusable(o))
+        assertTrue("precondition: no controller nav", o.field<Any?>("nav") == null)
+        val shown = hint()
+        val pill = pillOf(o)
+        assertTrue(
+            "the buttons step it here, so it says so: screen=$screen pill=${pill.left}..${pill.right} bar=${pill.stepHintAlpha}",
+            shown != null,
+        )
+
+        key(o, KeyEvent.KEYCODE_BUTTON_R1)
+        assertTrue("precondition: the step left Definitions", o.overlayMode != OverlayMode.DEFINITIONS)
+        assertFalse("precondition: the keys went back to the game", focusable(o))
+        assertTrue("and the hints with them", hint() == null)
     }
 
     @Test fun `a pick before the read lands gives the keys back`() {

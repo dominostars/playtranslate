@@ -34,7 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import java.time.Duration
 
 /**
- * [OverlayModePill]: the segments and the X while expanded, the mode's glyph
+ * [OverlayModePill]: the segments and the arrow while expanded, the mode's glyph
  * while collapsed, the two callbacks, an idempotent render, and the morph
  * between the two states: one capsule, the disc the bar's height, its end
  * edge where the host pins it. While the capture reads, the disc with a
@@ -42,7 +42,8 @@ import java.time.Duration
  * goes, its bar closing on the way out. The shoulder buttons' step: the
  * segment on that side picked as a tap picks it, wrapping, mirrored right
  * to left, collapsed or expanded left as it was, and none while the pill
- * takes no tap.
+ * takes no tap. What a host's sign of the step reads: how far the bar
+ * shows, and where the expanded bar is whatever the capsule's width.
  */
 @RunWith(RobolectricTestRunner::class)
 class OverlayModePillTest {
@@ -71,10 +72,10 @@ class OverlayModePillTest {
         descendants(p).filterIsInstance<ImageView>()
             .firstOrNull { it.contentDescription == ctx.getString(R.string.capture_overlay_pill_collapse_cd) }
 
-    /** The bar: the segments and the X. */
+    /** The bar: the segments and the arrow. */
     private fun bar(p: OverlayModePill): View = closeButton(p)!!.parent as View
 
-    /** The disc's glyph: the one ImageView that is not the X. */
+    /** The disc's glyph: the one ImageView that is not the arrow. */
     private fun disc(p: OverlayModePill): ImageView =
         descendants(p).filterIsInstance<ImageView>().single { it !== closeButton(p) }
 
@@ -155,7 +156,7 @@ class OverlayModePillTest {
         idleFor(MORPH_RUN_OUT_MS)
     }
 
-    @Test fun `expanded shows one segment per option and the X`() {
+    @Test fun `expanded shows one segment per option and the arrow`() {
         val p = pill()
         p.render(options, OverlayMode.TRANSLATION, collapsed = false)
         assertEquals(View.VISIBLE, p.visibility)
@@ -176,7 +177,7 @@ class OverlayModePillTest {
         assertTrue(collapses.isEmpty())
     }
 
-    @Test fun `the X collapses to the selected mode's glyph and says so`() {
+    @Test fun `the arrow collapses to the selected mode's glyph and says so`() {
         val p = pill()
         p.render(options, OverlayMode.FURIGANA, collapsed = false)
         closeButton(p)!!.performClick()
@@ -282,7 +283,7 @@ class OverlayModePillTest {
         return Rect(x, y, x + v.width, y + v.height)
     }
 
-    @Test fun `the track and the X sit concentric in the capsule's round ends, either direction`() {
+    @Test fun `the track and the arrow sit concentric in the capsule's round ends, either direction`() {
         for (rtl in listOf(false, true)) {
             val h = Hosted(rtl)
             h.pill.render(options, OverlayMode.FURIGANA, collapsed = false)
@@ -300,13 +301,13 @@ class OverlayModePillTest {
             assertTrue("an inset at all", inset > 0)
             assertEquals("the track's bottom inset ($rtl)", inset, p.height - t.bottom)
             assertEquals("the track's start inset ($rtl)", inset, if (rtl) p.width - t.right else t.left)
-            assertEquals("the X's top inset ($rtl)", inset, x.top)
-            assertEquals("the X's bottom inset ($rtl)", inset, p.height - x.bottom)
-            assertEquals("the X's end inset ($rtl)", inset, if (rtl) x.left else p.width - x.right)
+            assertEquals("the arrow's top inset ($rtl)", inset, x.top)
+            assertEquals("the arrow's bottom inset ($rtl)", inset, p.height - x.bottom)
+            assertEquals("the arrow's end inset ($rtl)", inset, if (rtl) x.left else p.width - x.right)
         }
     }
 
-    @Test fun `the X shrinks the bar into the disc at the end edge`() {
+    @Test fun `the arrow shrinks the bar into the disc at the end edge`() {
         val h = Hosted()
         h.pill.render(options, OverlayMode.TRANSLATION, collapsed = false)
         h.layout()
@@ -324,7 +325,7 @@ class OverlayModePillTest {
         assertEquals(barH, h.pill.height)
         assertEquals("the bar is clipped, not squeezed", barW, bar(h.pill).width)
         assertEquals("the bar ends at the end edge", h.pill.width, bar(h.pill).right)
-        assertEquals("the glyph comes in where the X was, at the end edge", h.pill.width, disc(h.pill).right)
+        assertEquals("the glyph comes in where the arrow was, at the end edge", h.pill.width, disc(h.pill).right)
         assertFalse("never both contents at once", shown(bar(h.pill), h.pill) && shown(disc(h.pill), h.pill))
 
         idleFor(MORPH_RUN_OUT_MS)
@@ -379,7 +380,7 @@ class OverlayModePillTest {
         assertEquals("the end edge stays put", end, h.pill.left)
         assertEquals("the bar is clipped, not squeezed", barW, bar(h.pill).width)
         assertEquals("the bar starts at the end edge", 0, bar(h.pill).left)
-        assertEquals("the glyph comes in where the X was, at the end edge", 0, disc(h.pill).left)
+        assertEquals("the glyph comes in where the arrow was, at the end edge", 0, disc(h.pill).left)
 
         idleFor(MORPH_RUN_OUT_MS)
         h.layout()
@@ -388,7 +389,7 @@ class OverlayModePillTest {
         assertEquals("the disc at the end edge", 0, disc(h.pill).left)
     }
 
-    @Test fun `the X and the disc take a real tap where they sit`() {
+    @Test fun `the arrow and the disc take a real tap where they sit`() {
         val activity = Robolectric.buildActivity(Host::class.java).setup().get()
         val p = pill()
         val root = FrameLayout(activity).apply {
@@ -405,7 +406,7 @@ class OverlayModePillTest {
         p.render(options, OverlayMode.TRANSLATION, collapsed = false)
         idleFor(MORPH_RUN_OUT_MS)
         tapAt(root, closeButton(p)!!)
-        assertTrue("the X takes it, not a faded-out disc over it", p.collapsed)
+        assertTrue("the arrow takes it, not a faded-out disc over it", p.collapsed)
         tapAt(root, disc(p))
         assertFalse("the disc takes it", p.collapsed)
         assertEquals(listOf(true, false), collapses)
@@ -749,6 +750,80 @@ class OverlayModePillTest {
         assertFalse("one mode", single.canStep)
         single.step(toRight = true)
         assertTrue(picked.isEmpty())
+    }
+
+    @Test fun `the step hint is as visible as the bar, whole expanded and none on the disc, in a read, with one mode or with no pill`() {
+        val p = pill()
+        assertEquals("nothing rendered", 0f, p.stepHintAlpha, 0f)
+        p.render(options, OverlayMode.TRANSLATION, collapsed = false)
+        idleFor(MORPH_RUN_OUT_MS)
+        assertEquals("expanded", 1f, p.stepHintAlpha, 0f)
+        p.render(options, OverlayMode.TRANSLATION, collapsed = true)
+        assertEquals("the disc", 0f, p.stepHintAlpha, 0f)
+        p.render(options, OverlayMode.TRANSLATION, collapsed = false, loading = true)
+        idleFor(MORPH_RUN_OUT_MS)
+        assertEquals("reading, whatever the user left", 0f, p.stepHintAlpha, 0f)
+        p.render(options, OverlayMode.TRANSLATION, collapsed = false)
+        idleFor(MORPH_RUN_OUT_MS)
+        assertEquals("the read over", 1f, p.stepHintAlpha, 0f)
+        p.leave()
+        idleFor(MORPH_RUN_OUT_MS)
+        assertEquals("gone", 0f, p.stepHintAlpha, 0f)
+
+        val single = pill()
+        single.render(listOf("Translation" to OverlayMode.TRANSLATION), OverlayMode.TRANSLATION, collapsed = false)
+        idleFor(MORPH_RUN_OUT_MS)
+        assertEquals("one mode: nowhere to step", 0f, single.stepHintAlpha, 0f)
+    }
+
+    @Test fun `the step hint fades with the bar through the morph, and with the pill's own fade`() {
+        val h = Hosted()
+        h.pill.render(options, OverlayMode.TRANSLATION, collapsed = false)
+        idleFor(MORPH_RUN_OUT_MS)
+        h.layout()
+        closeButton(h.pill)!!.performClick()
+        seekMorph(h.pill, 0.3f)
+        val closing = h.pill.stepHintAlpha
+        assertTrue("part way with the bar: $closing", closing > 0f && closing < 1f)
+        assertEquals("the bar's own alpha", bar(h.pill).alpha, closing, 0f)
+        idleFor(MORPH_RUN_OUT_MS)
+        assertEquals(0f, h.pill.stepHintAlpha, 0f)
+
+        val faded = pill()
+        faded.render(options, OverlayMode.TRANSLATION, collapsed = false)
+        idleFor(MORPH_RUN_OUT_MS)
+        faded.alpha = 0.25f
+        assertEquals("the pill's fade takes it too", 0.25f, faded.stepHintAlpha, 0f)
+    }
+
+    @Test fun `the expanded bar's bounds stay put at the end edge whatever the capsule's width, either direction`() {
+        for (rtl in listOf(false, true)) {
+            val h = Hosted(rtl)
+            h.pill.render(options, OverlayMode.TRANSLATION, collapsed = false)
+            h.layout()
+            val p = h.pill
+            val whole = Rect(p.left, p.top, p.right, p.bottom)
+            val out = Rect()
+            p.expandedBounds(out)
+            assertEquals("rtl=$rtl: expanded, the pill's own bounds", whole, out)
+
+            closeButton(p)!!.performClick()
+            seekMidMorph(p)
+            h.layout()
+            assertTrue("precondition: the capsule is narrower", p.width < whole.width())
+            p.expandedBounds(out)
+            assertEquals("rtl=$rtl: mid-morph", whole, out)
+
+            idleFor(MORPH_RUN_OUT_MS)
+            h.layout()
+            assertEquals("precondition: the disc", p.height, p.width)
+            p.expandedBounds(out)
+            assertEquals("rtl=$rtl: on the disc", whole, out)
+        }
+        val none = pill()
+        val out = Rect(1, 2, 3, 4)
+        none.expandedBounds(out)
+        assertTrue("nothing offered: empty", out.isEmpty)
     }
 
     private companion object {

@@ -3,6 +3,7 @@ package com.playtranslate.ui
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
@@ -12,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import androidx.core.content.ContextCompat
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.playtranslate.OverlayMode
 import com.playtranslate.R
@@ -22,8 +24,9 @@ import kotlin.math.roundToInt
 /**
  * The capture's overlay-mode control, floating over the game display while
  * a capture holds it: expanded, a bar of the segments of every mode the
- * capture offers ([buildPillToggle]) with an X at the end; collapsed by that
- * X, a disc with the selected mode's glyph that a tap expands again. It is
+ * capture offers ([buildPillToggle]) with an arrow at the end, pointing at
+ * the edge the bar closes into; collapsed by that arrow, a disc with the
+ * selected mode's glyph that a tap expands again. It is
  * panel chrome that floats over the game: the one-screen sheet hosts it in
  * its root above the panel, which parks itself out of reach, and on two
  * screens the game display's window hosts it above the boxes, the app's
@@ -32,10 +35,10 @@ import kotlin.math.roundToInt
  *
  * Both states are one capsule, a pill at every width, which this view
  * draws and clips its content to. The bar is measured whole in either
- * state, so the disc is the bar's height, and as wide. A tap on the X or
+ * state, so the disc is the bar's height, and as wide. A tap on the arrow or
  * on the disc morphs one into the other: the capsule's width runs between
  * the disc's and the bar's, its contents held to its end edge, where the
- * host pins it and where the X and the disc both sit; the bar keeps its
+ * host pins it and where the arrow and the disc both sit; the bar keeps its
  * size and is clipped, never squeezed; the two contents fade through, so
  * they never show or take a tap together. [render] sets a collapsed state
  * outright.
@@ -53,7 +56,9 @@ import kotlin.math.roundToInt
  *
  * A controller picks with the shoulder buttons, through the host's key
  * path: [step] picks the segment beside the selected one as a tap on it
- * would, collapsed or not.
+ * would, collapsed or not. A host that shows the buttons beside the bar
+ * ([ShoulderHintsView]) reads where and how far from [expandedBounds] and
+ * [stepHintAlpha].
  *
  * Idempotent: [render] rebuilds only when the options, the selection, the
  * collapsed state or the loading state changed, so a host may call it from
@@ -98,7 +103,7 @@ internal class OverlayModePill(context: Context) : FrameLayout(context) {
         setStroke((1 * dp).toInt(), context.themeColor(R.attr.ptDivider))
     }
 
-    /** The segments and the X; null while nothing is offered. */
+    /** The segments and the arrow; null while nothing is offered. */
     private var bar: View? = null
 
     /** The bar's segments, for a pick without a touch ([step]); null with
@@ -252,6 +257,31 @@ internal class OverlayModePill(context: Context) : FrameLayout(context) {
         toggle.select((toggle.selectedIndex + if (forward) 1 else -1).mod(options.size))
     }
 
+    /** How far the bar shows, from not at all (the disc) to whole: its
+     *  share of the morph ([applyReveal]). */
+    private val barAlpha: Float
+        get() = ((reveal - FADE_SPLIT) / (1f - FADE_SPLIT)).coerceIn(0f, 1f)
+
+    /** How visible a host's sign that a [step] is on offer is
+     *  ([ShoulderHintsView]): as visible as the bar, through a morph and
+     *  the pill's own fades, so only the expanded pill carries it, and a
+     *  read or the way out takes it as they take the bar; nothing with no
+     *  second mode to step to, or with the pill not up. */
+    val stepHintAlpha: Float
+        get() = if (visibility == View.VISIBLE && options.size > 1) barAlpha * alpha else 0f
+
+    /** The bounds the expanded bar has in the host, into [out], whatever
+     *  the capsule's width is now: the capsule grows from its end edge,
+     *  which stays where the host pins it. Empty with nothing offered. */
+    fun expandedBounds(out: Rect) {
+        val width = bar?.measuredWidth ?: 0
+        if (layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+            out.set(left, top, left + width, bottom)
+        } else {
+            out.set(right - width, top, right, bottom)
+        }
+    }
+
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = takesNoTouch
 
     override fun onTouchEvent(ev: MotionEvent): Boolean = takesNoTouch || super.onTouchEvent(ev)
@@ -267,7 +297,7 @@ internal class OverlayModePill(context: Context) : FrameLayout(context) {
         requestLayout()
     }
 
-    /** The user's tap on the X (collapse) or on the disc: report it and
+    /** The user's tap on the arrow (collapse) or on the disc: report it and
      *  morph there from wherever the capsule stands. Nothing while loading:
      *  the disc is the spinner's then. */
     private fun setCollapsedByTap(collapsed: Boolean) {
@@ -318,12 +348,11 @@ internal class OverlayModePill(context: Context) : FrameLayout(context) {
 
     /** The contents for [reveal] and [spin], and a relayout for the width.
      *  They fade through: the disc's content over the disc's end of the
-     *  morph and the bar over the rest (the disc's content sits where the X
-     *  does), and in the disc the glyph over its half of [spin] and the
+     *  morph and the bar over the rest (the disc's content sits where the
+     *  arrow does), and in the disc the glyph over its half of [spin] and the
      *  spinner over the other. */
     private fun applyReveal() {
         val bar = bar ?: return
-        val barAlpha = ((reveal - FADE_SPLIT) / (1f - FADE_SPLIT)).coerceIn(0f, 1f)
         val discAlpha = (1f - reveal / FADE_SPLIT).coerceIn(0f, 1f)
         show(bar, barAlpha)
         show(glyph, discAlpha * (1f - 2f * spin).coerceIn(0f, 1f))
@@ -388,10 +417,10 @@ internal class OverlayModePill(context: Context) : FrameLayout(context) {
         )
     }
 
-    /** The segments and the X inside the capsule, which is their background:
-     *  one inset all round, so the track sits in the capsule's start end
-     *  and the X's square, the track's height, in its other end, each
-     *  concentric with it. */
+    /** The segments and the arrow inside the capsule, which is their
+     *  background: one inset all round, so the track sits in the capsule's
+     *  start end and the arrow's square, the track's height, in its other
+     *  end, each concentric with it. */
     private fun buildBar(options: List<Pair<String, OverlayMode>>, selected: OverlayMode): View {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -402,7 +431,7 @@ internal class OverlayModePill(context: Context) : FrameLayout(context) {
         val toggleHost = FrameLayout(context).apply {
             // Wide enough for every label at its full size, and no narrower
             // than the segments always were. On a screen too narrow for it
-            // the weight gives way, so the X stays on screen and the labels
+            // the weight gives way, so the arrow stays on screen and the labels
             // shrink as they always could.
             layoutParams = LinearLayout.LayoutParams(
                 maxOf((SEGMENT_DP * dp).toInt() * options.size, pillToggleFitWidthPx(context, options.map { it.first })),
@@ -416,15 +445,20 @@ internal class OverlayModePill(context: Context) : FrameLayout(context) {
             onSelect?.invoke(mode)
         }
         row.addView(toggleHost)
-        val closeSize = pillToggleHeightPx(context)
-        val closePad = (closeSize - (GLYPH_DP * dp).roundToInt()) / 2
+        val arrowSize = pillToggleHeightPx(context)
+        val arrowPad = (arrowSize - (ARROW_DP * dp).roundToInt()) / 2
         row.addView(ImageView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(closeSize, closeSize).apply {
+            layoutParams = LinearLayout.LayoutParams(arrowSize, arrowSize).apply {
                 marginStart = (4 * dp).toInt()
             }
-            setImageResource(R.drawable.ic_close)
+            // Toward the end edge, so it turns with the layout's direction:
+            // set on a copy, which leaves the app's other chevrons alone.
+            setImageDrawable(
+                ContextCompat.getDrawable(context, R.drawable.ic_chevron_right)?.mutate()
+                    ?.apply { isAutoMirrored = true },
+            )
             imageTintList = ColorStateList.valueOf(context.themeColor(R.attr.ptTextMuted))
-            setPadding(closePad, closePad, closePad, closePad)
+            setPadding(arrowPad, arrowPad, arrowPad, arrowPad)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = context.getString(R.string.capture_overlay_pill_collapse_cd)
             isClickable = true
@@ -440,14 +474,17 @@ internal class OverlayModePill(context: Context) : FrameLayout(context) {
         const val TOP_DP = 12
         const val END_DP = 16
 
-        /** The capsule's buffer around the track and the X, the same on
+        /** The capsule's buffer around the track and the arrow, the same on
          *  every side. */
         const val INSET_DP = 4
         /** Each segment's least width in the expanded control; longer
          *  labels widen it ([pillToggleFitWidthPx]). */
         const val SEGMENT_DP = 78
-        /** The disc's glyph, the size the X draws at. */
+        /** The disc's glyph. */
         private const val GLYPH_DP = 20
+        /** The arrow's box, the chevron's own size: its strokes fill less of
+         *  the box than a glyph's do. */
+        private const val ARROW_DP = 24
         private const val MORPH_MS = 250L
         /** The spinner and the glyph changing places in a disc. */
         private const val SWAP_MS = 200L

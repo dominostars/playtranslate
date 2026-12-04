@@ -414,8 +414,18 @@ class CaptureResultOverlay(
         lookupHost = CaptureOverlayLayer.LookupHost(rawCtx, wm, overlayHost, displayId),
     )
 
-    /** The overlay-mode control, a root child above everything. */
+    /** The overlay-mode control, a root child above everything but its own
+     *  hints. */
     private val modePill = OverlayModePill(ctx)
+
+    /** The L1 and R1 key beside the expanded pill, while those buttons
+     *  step it ([syncShoulderHints]); a root child right above the pill. */
+    private val shoulderHints = ShoulderHintsView(ctx)
+
+    /** A controller with both shoulder buttons was attached at show(): read
+     *  once there, as the controller nav's device is, so one attached later
+     *  gets its hints on the next sheet. */
+    private var shoulderButtons = false
 
     /** The host has a mode control of its own (the camera and import tools'
      *  Overlays row, which picks through [selectOverlayMode]), so this sheet
@@ -921,6 +931,9 @@ class CaptureResultOverlay(
         // bottom-anchored dialogue reaches. The status-bar inset is added
         // when the insets arrive.
         root.addView(modePill, OverlayModePill.hostLayoutParams(ctx))
+        // Its hints over it: they lap its tips. A plain non-clickable View,
+        // as the ring is, so every touch falls through it.
+        root.addView(shoulderHints, FrameLayout.LayoutParams(MATCH, MATCH))
         modePill.onSelect = { selectOverlayMode(it) }
         modePill.onCollapsedChanged = { prefs.captureOverlayPillCollapsed = it }
     }
@@ -1191,6 +1204,7 @@ class CaptureResultOverlay(
         // async flag flip to race), which also lands the OverlayHost
         // focusable-overlay paper trail on add.
         val navActive = controllerNavEnabled && hasNavInputDevice(ctx)
+        shoulderButtons = hasShoulderButtons(ctx)
         // Definitions holds the keys from the first frame, while the read
         // runs too ([holdsKeysForDefinitions]).
         sheetHost.attach(root, screenW, screenH, focusable = navActive || holdsKeysForDefinitions)
@@ -1228,8 +1242,14 @@ class CaptureResultOverlay(
         // re-reads the panel's live position every frame, so the shadow follows
         // through any move (handle drag, body swipe/fling, resize, entrance/exit)
         // with no per-mover wiring to forget. The controller focus ring rides the
-        // same hook for the same reason.
-        edgeSync = ViewTreeObserver.OnPreDrawListener { syncSheetEdge(); nav?.syncRing(); true }.also {
+        // same hook for the same reason, and the pill's shoulder hints, which
+        // follow its morph and its fades.
+        edgeSync = ViewTreeObserver.OnPreDrawListener {
+            syncSheetEdge()
+            nav?.syncRing()
+            syncShoulderHints()
+            true
+        }.also {
             root.viewTreeObserver.addOnPreDrawListener(it)
         }
         // Ease in from the bottom — a plain decelerate, no overshoot/bounce.
@@ -3174,8 +3194,23 @@ class CaptureResultOverlay(
             root, focusable = typing || nav != null || holdsKeysForDefinitions, wantsIme = typing,
         )
         // Every change of [typingIn] runs this, so the pill, which turns on
-        // it too, is re-read here.
+        // it too, is re-read here, and the shoulder hints with it.
         syncAnkiPill()
+        syncShoulderHints()
+    }
+
+    /** The mode pill's L1 and R1 hints show while those buttons step it
+     *  ([stepOverlayMode]): a controller that has both was attached at
+     *  show(), the keys are this window's (the controller nav's, or
+     *  Definitions') and no field's. What the pill itself adds (expanded,
+     *  not reading, not on its way out, a second mode to step to) the view
+     *  reads off the pill ([ShoulderHintsView.sync]). Derived every frame
+     *  on the pre-draw hook, and where the focus policy is set, so nothing
+     *  is kept that a state could leave behind. */
+    private fun syncShoulderHints() {
+        val armed = shoulderButtons && (nav != null || holdsKeysForDefinitions) &&
+            typingIn == TypingIn.NOTHING
+        shoulderHints.sync(modePill, armed)
     }
 
     /** The floating Anki pill shows while the results do (a status hides

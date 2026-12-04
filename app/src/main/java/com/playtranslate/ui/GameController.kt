@@ -37,6 +37,23 @@ fun hasNavInputDevice(ctx: Context): Boolean {
     return false
 }
 
+/** True when a connected game controller declares both shoulder buttons, L1
+ *  and R1 ([InputDevice.hasKeys], what its key layout maps). The capture
+ *  sheet asks before it shows that they step its mode pill
+ *  ([ShoulderHintsView]); the buttons step it whatever this answers, so a
+ *  controller that has them and does not declare them only goes without the
+ *  hint. Evaluated at the moment of asking, as [hasNavInputDevice] is. */
+fun hasShoulderButtons(ctx: Context): Boolean {
+    val inputManager = ctx.getSystemService(InputManager::class.java) ?: return false
+    for (id in inputManager.inputDeviceIds) {
+        val device = inputManager.getInputDevice(id) ?: continue
+        if (device.sources and InputDevice.SOURCE_GAMEPAD != InputDevice.SOURCE_GAMEPAD) continue
+        val declared = device.hasKeys(KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1)
+        if (declared[0] && declared[1]) return true
+    }
+    return false
+}
+
 /** Keycode classification for controller navigation. Raw gamepad codes are
  *  matched directly — the framework's Generic.kcm fallbacks (BUTTON_B→BACK,
  *  BUTTON_A→DPAD_CENTER) only fire for UNhandled events, and relying on them

@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
  * the font they draw in (native graphics, so the measure is a real font's):
  * every label shows at its full size, never shrunk or cut, the longest
  * ("Translations", "Definitions") included. On a screen too narrow for that
- * the segments give way, so the X stays on screen and the labels shrink as
+ * the segments give way, so the arrow stays on screen and the labels shrink as
  * they always could.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -86,13 +86,13 @@ class OverlayModePillWidthTest {
         }
     }
 
-    @Test fun `on a screen too narrow for that the X stays on screen`() {
+    @Test fun `on a screen too narrow for that the arrow stays on screen`() {
         val width = 240
         val pill = laidOut(listOf("Translations", "Furigana", "Definitions", "None"), width)
         val close = descendants(pill).filterIsInstance<ImageView>()
             .single { it.contentDescription == ctx.getString(R.string.capture_overlay_pill_collapse_cd) }
         assertTrue("the pill fits the screen", pill.width <= width)
-        assertTrue("the X ends inside the pill", leftIn(close, pill) + close.width <= pill.width)
-        assertTrue("the X has its width", close.width > 0)
+        assertTrue("the arrow ends inside the pill", leftIn(close, pill) + close.width <= pill.width)
+        assertTrue("the arrow has its width", close.width > 0)
     }
 }

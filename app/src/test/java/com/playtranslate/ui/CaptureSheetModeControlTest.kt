@@ -2,9 +2,11 @@ package com.playtranslate.ui
 
 import android.content.Context
 import android.graphics.Rect
+import android.hardware.input.InputManager
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Display
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -33,6 +35,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -40,6 +44,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowChoreographer
+import org.robolectric.shadows.ShadowInputDevice
+import org.robolectric.util.ReflectionHelpers
 import java.time.Duration
 
 /**
@@ -49,7 +55,9 @@ import java.time.Duration
  * with until it leaves the park or switches to Translations. The pill as
  * the capture's sign of work: up with a spinner from the first status, the
  * control once the text is read, gone for no text or a failure, and out
- * with the sheet as it closes.
+ * with the sheet as it closes. The shoulder buttons' hints at the pill's
+ * tips: there while a controller that declares the buttons drives the
+ * sheet and they step the pill, and not otherwise.
  */
 @RunWith(RobolectricTestRunner::class)
 class CaptureSheetModeControlTest {
@@ -98,11 +106,13 @@ class CaptureSheetModeControlTest {
         mode: OverlayMode,
         posture: Float = CaptureResultGeometry.NO_POSTURE,
         readings: List<TextBox> = emptyList(),
+        controller: Boolean = false,
     ): CaptureResultOverlay {
         prefs.captureOverlayMode = mode
         prefs.capturePanelPosture = posture
         val o = CaptureResultOverlay(ctx, wm, Display.DEFAULT_DISPLAY, host)
         sheet = o
+        o.controllerNavEnabled = controller
         layerOf(o).readingBoxes = { _, _ -> readings }
         o.show(1280, 720)
         idle()
@@ -504,9 +514,14 @@ class CaptureSheetModeControlTest {
     }
 
     /** A sheet whose capture has read "hello", its boxes painted in [mode]
-     *  (the readings land for Furigana), parked for a collapsed [posture]. */
-    private fun read(mode: OverlayMode, posture: Float = CaptureResultGeometry.NO_POSTURE): Pair<CaptureResultOverlay, MutableStateFlow<CaptureState>> {
-        val o = open(mode, posture, readings = listOf(readingBox))
+     *  (the readings land for Furigana), parked for a collapsed [posture];
+     *  with [controller] the over-game flow's controller nav is asked for. */
+    private fun read(
+        mode: OverlayMode,
+        posture: Float = CaptureResultGeometry.NO_POSTURE,
+        controller: Boolean = false,
+    ): Pair<CaptureResultOverlay, MutableStateFlow<CaptureState>> {
+        val o = open(mode, posture, readings = listOf(readingBox), controller = controller)
         val (flow, s) = session()
         o.observe(s)
         flow.value = translating(data(""))
@@ -600,6 +615,122 @@ class CaptureSheetModeControlTest {
         press(o, KeyEvent.KEYCODE_BUTTON_R1)
         assertTrue("a press that steps nothing closes nothing", popovers.isShowing)
         assertEquals(OverlayMode.TRANSLATION, o.overlayMode)
+    }
+
+    // ── The shoulder buttons' hints ──────────────────────────────────────
+
+    /** A gamepad attached before show, so the sheet's controller nav arms
+     *  where it is asked for; with [shoulders] it declares L1 and R1. */
+    private fun attachPad(shoulders: Boolean) {
+        val pad = ShadowInputDevice.makeInputDeviceNamed("pad")
+        ReflectionHelpers.setField(pad, "mId", 42)
+        ReflectionHelpers.setField(pad, "mSources", InputDevice.SOURCE_GAMEPAD)
+        val input = shadowOf(ctx.getSystemService(InputManager::class.java))
+        input.addInputDevice(pad)
+        if (shoulders) {
+            input.addInputDeviceKeys(42, intArrayOf(KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1))
+        }
+    }
+
+    /** Where the pill's L1 and R1 key rests in the sheet's next frame:
+     *  what is animating run out, the layout a traversal runs, then the
+     *  pre-draw hook. Null with none. */
+    private fun shoulderKey(o: CaptureResultOverlay): Rect? {
+        idleLong()
+        val root: View = field(o, "root")
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
+        )
+        root.layout(0, 0, 1280, 720)
+        root.viewTreeObserver.dispatchOnPreDraw()
+        return field<ShoulderHintsView>(o, "shoulderHints").keyForTest
+    }
+
+    @Test fun `the expanded pill carries the L1 and R1 key beside it while a controller that has them drives the sheet`() {
+        attachPad(shoulders = true)
+        val (o, _) = read(OverlayMode.TRANSLATION, controller = true)
+        val key = shoulderKey(o)!!
+        val p = pillOf(o)
+        assertTrue("precondition: the pill is the bar", shownSegments(p).isNotEmpty())
+        assertTrue("off the pill's left tip, on the screen: $key", key.left >= 0 && key.right < p.left)
+        assertTrue("level with the pill", key.top > p.top && key.bottom < p.bottom)
+
+        press(o, KeyEvent.KEYCODE_BUTTON_R1)
+        assertEquals(OverlayMode.FURIGANA, o.overlayMode)
+        assertNotNull("still there after a step", shoulderKey(o))
+    }
+
+    @Test fun `no hints for a controller that declares no L1 and R1, though the buttons step`() {
+        attachPad(shoulders = false)
+        val (o, _) = read(OverlayMode.TRANSLATION, controller = true)
+        assertNull(shoulderKey(o))
+        press(o, KeyEvent.KEYCODE_BUTTON_R1)
+        assertEquals(OverlayMode.FURIGANA, o.overlayMode)
+        assertNull(shoulderKey(o))
+    }
+
+    @Test fun `no hints with no controller attached`() {
+        val (o, _) = read(OverlayMode.TRANSLATION, controller = true)
+        assertNull(shoulderKey(o))
+    }
+
+    @Test fun `no hints where the sheet does not hold the keys`() {
+        attachPad(shoulders = true)
+        val (o, _) = read(OverlayMode.TRANSLATION, controller = false)
+        assertNull("no controller nav, and Translations gives the keys to the game", shoulderKey(o))
+    }
+
+    @Test fun `no hints on a pill the user collapsed, a step there included`() {
+        prefs.captureOverlayPillCollapsed = true
+        attachPad(shoulders = true)
+        val (o, _) = read(OverlayMode.TRANSLATION, controller = true)
+        assertNull(shoulderKey(o))
+        press(o, KeyEvent.KEYCODE_BUTTON_R1)
+        assertEquals("precondition: the step took", OverlayMode.FURIGANA, o.overlayMode)
+        assertNull(shoulderKey(o))
+    }
+
+    @Test fun `no hints while the capture still reads, and they come with the bar`() {
+        attachPad(shoulders = true)
+        val o = open(OverlayMode.TRANSLATION, readings = listOf(readingBox), controller = true)
+        val (flow, s) = session()
+        o.observe(s)
+        idle()
+        assertTrue("precondition: the pill is the spinner", spinnerShown(pillOf(o)))
+        assertNull(shoulderKey(o))
+        flow.value = translating(data(""))
+        idle()
+        settle(layerOf(o))
+        assertNotNull(shoulderKey(o))
+    }
+
+    @Test fun `the hints go while the source is edited and come back after`() {
+        attachPad(shoulders = true)
+        val (o, _) = read(OverlayMode.TRANSLATION, controller = true)
+        assertNotNull(shoulderKey(o))
+        CaptureResultOverlay::class.java.getDeclaredMethod("startInPlaceEdit")
+            .apply { isAccessible = true }.invoke(o)
+        idle()
+        assertNull("the keys are the field's", shoulderKey(o))
+        CaptureResultOverlay::class.java.getDeclaredMethod("cancelEdit")
+            .apply { isAccessible = true }.invoke(o)
+        idle()
+        assertNotNull(shoulderKey(o))
+    }
+
+    @Test fun `the hints go out with the pill as the sheet closes`() {
+        attachPad(shoulders = true)
+        val (o, _) = read(OverlayMode.TRANSLATION, controller = true)
+        assertNotNull(shoulderKey(o))
+        val hints: ShoulderHintsView = field(o, "shoulderHints")
+        val root: View = field(o, "root")
+        assertEquals(1f, hints.alpha, 0f)
+        o.animateOutAndDismiss()
+        // A frame of the exit: the pill's bar part closed.
+        field<android.animation.ValueAnimator?>(pillOf(o), "morph")!!.setCurrentFraction(0.3f)
+        root.viewTreeObserver.dispatchOnPreDraw()
+        assertTrue("going with the bar: ${hints.alpha}", hints.alpha < 1f)
     }
 
     // ── None's hold ──────────────────────────────────────────────────────
