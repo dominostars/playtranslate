@@ -5364,6 +5364,11 @@
     <!-- Cell in the Voice service group when the service answered with an
          empty list of voices. -->
     <string name="voice_service_no_voices">No voices</string>
+    <!-- Subtitle of that cell: why the list is empty and what to do about
+         it. Some services list only the voices an account has added to
+         itself. "Service settings" is the row named in
+         voice_service_settings_row, where voice ids can be typed. -->
+    <string name="voice_service_no_voices_subtitle">The service listed no voices for this account. Add voices to your account on the service\'s site, or type voice ids in Service settings.</string>
 
     <!-- Row in the device voices group of the voice page when the device
          has no text-to-speech engine. Its subtitle is
@@ -5419,12 +5424,14 @@
     <!-- Voice service settings page. -->
 
     <!-- Row choosing which kind of request the service takes. Its value
-         is one of the two names below. -->
+         is one of the names below. -->
     <string name="voice_service_row_service">Service</string>
     <!-- A service that takes the same request as OpenAI's speech API. -->
     <string name="voice_service_preset_openai"><xliff:g id="brand_openai" example="OpenAI">OpenAI</xliff:g>-compatible</string>
     <!-- A service that takes the same request as ElevenLabs's speech API. -->
     <string name="voice_service_preset_elevenlabs"><xliff:g id="brand_elevenlabs" example="ElevenLabs">ElevenLabs</xliff:g>-compatible</string>
+    <!-- The BreezeBlue speech service itself: a brand name, not translated. -->
+    <string name="voice_service_preset_breezeblue" translatable="false">BreezeBlue</string>
 
     <!-- Label over the field holding the address the speech request is
          sent to. -->

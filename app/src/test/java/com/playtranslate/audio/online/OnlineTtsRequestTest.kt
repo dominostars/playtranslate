@@ -30,6 +30,11 @@ class OnlineTtsRequestTest {
     private val elevenLabs = OnlineTtsConfig(
         preset = OnlineTtsPreset.ELEVENLABS, model = OnlineTtsChoice("eleven_multilingual_v2", "Multilingual v2"),
     )
+    private val breezeBlue = OnlineTtsConfig(
+        preset = OnlineTtsPreset.BREEZEBLUE,
+        model = OnlineTtsChoice("breeze-tts-2-multilingual", "Breeze TTS 2 Multilingual"),
+        instructions = "ゆっくり話してください。",
+    )
 
     private fun values(
         text: String = "こんにちは",
@@ -46,7 +51,7 @@ class OnlineTtsRequestTest {
     private fun body(config: OnlineTtsConfig, values: Values): JsonObject =
         PtJson.lenient.parseToJsonElement(OnlineTtsRequest.render(config, values)!!.body!!) as JsonObject
 
-    // ── The two presets as requests ──────────────────────────────────────
+    // ── The presets as requests ──────────────────────────────────────────
 
     @Test fun `the OpenAI preset is a POST with a bearer key and every value in its field`() {
         val r = OnlineTtsRequest.render(openAi, values(speed = 1.5f))!!
@@ -85,6 +90,37 @@ class OnlineTtsRequestTest {
         )
     }
 
+    @Test fun `the BreezeBlue preset is the ElevenLabs request at its own host, with the instructions as typed`() {
+        val sent = values(voice = "voc_xge7cc62rn8h", config = breezeBlue, speed = 1.5f)
+        val r = OnlineTtsRequest.render(breezeBlue, sent)!!
+        assertEquals(
+            "https://api.breeze.blue/v1/text-to-speech/voc_xge7cc62rn8h?output_format=mp3_24000_128",
+            r.url.toString(),
+        )
+        assertEquals("sk-test", r.headers.single { it.first == "xi-api-key" }.second)
+        val json = body(breezeBlue, sent)
+        assertEquals(
+            "the service refuses a body with a field it does not name",
+            setOf("text", "model_id", "language_code", "instructions", "voice_settings"),
+            json.keys,
+        )
+        assertEquals("こんにちは", json["text"]!!.jsonPrimitive.content)
+        assertEquals("breeze-tts-2-multilingual", json["model_id"]!!.jsonPrimitive.content)
+        assertEquals("the text's language, as a code", "ja", json["language_code"]!!.jsonPrimitive.content)
+        assertEquals(
+            "no language is named ahead of them: it has its own field",
+            "ゆっくり話してください。",
+            json["instructions"]!!.jsonPrimitive.content,
+        )
+        assertEquals(setOf("speed"), json["voice_settings"]!!.jsonObject.keys)
+        assertEquals("1.5", json["voice_settings"]!!.jsonObject["speed"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `the BreezeBlue preset sends empty instructions when the user typed none`() {
+        val plain = breezeBlue.copy(instructions = "")
+        assertEquals("", body(plain, values(config = plain))["instructions"]!!.jsonPrimitive.content)
+    }
+
     // ── The speed a service takes ────────────────────────────────────────
 
     private fun elevenLabsSpeed(slider: Float): String =
@@ -107,6 +143,13 @@ class OnlineTtsRequestTest {
         assertEquals("0.5", sent(0.5f))
         assertEquals("2.0", sent(2f))
         assertNull(OnlineTtsPreset.OPENAI.spec.speedRange)
+    }
+
+    @Test fun `the BreezeBlue preset sends the slider's whole range as it is`() {
+        fun sent(slider: Float) = body(breezeBlue, values(config = breezeBlue, speed = slider))["voice_settings"]!!
+            .jsonObject["speed"]!!.jsonPrimitive.content
+        assertEquals("0.5", sent(0.5f))
+        assertEquals("2.0", sent(2f))
     }
 
     @Test fun `two speeds past a service's limit are one clip, and two inside it are two`() {
@@ -138,6 +181,8 @@ class OnlineTtsRequestTest {
         assertEquals("Speak in English. Speak slowly.", asked(openAi, "en", "English")["instructions"]!!.jsonPrimitive.content)
         assertEquals("fr", asked(elevenLabs, "fr", "French")["language_code"]!!.jsonPrimitive.content)
         assertEquals("en", asked(elevenLabs, "en", "English")["language_code"]!!.jsonPrimitive.content)
+        assertEquals("fr", asked(breezeBlue, "fr", "French")["language_code"]!!.jsonPrimitive.content)
+        assertEquals("en", asked(breezeBlue, "en", "English")["language_code"]!!.jsonPrimitive.content)
     }
 
     @Test fun `the same text in another language is another clip`() {
@@ -233,10 +278,15 @@ class OnlineTtsRequestTest {
 
     // ── What stops a save ────────────────────────────────────────────────
 
-    @Test fun `both presets with a model save clean, with a key and without one`() {
+    @Test fun `every preset with a model saves clean, with a key and without one`() {
         assertEquals(emptyList<Issue>(), OnlineTtsRequest.validate(openAi, "sk-test"))
         assertEquals(emptyList<Issue>(), OnlineTtsRequest.validate(elevenLabs, "sk-test"))
+        assertEquals(emptyList<Issue>(), OnlineTtsRequest.validate(breezeBlue, "sk-test"))
         assertEquals(emptyList<Issue>(), OnlineTtsRequest.validate(openAi, ""))
+        assertEquals(
+            "a fixture of every preset is above",
+            OnlineTtsPreset.entries.toSet(), setOf(openAi.preset, elevenLabs.preset, breezeBlue.preset),
+        )
     }
 
     @Test fun `a URL is refused unless it is https or http on the user's own network`() {
@@ -323,6 +373,11 @@ class OnlineTtsRequestTest {
             setOf(Token.TEXT, Token.VOICE, Token.MODEL, Token.SPEED, Token.LANGUAGE, Token.KEY),
             OnlineTtsRequest.tokensIn(elevenLabs),
         )
+        assertEquals(
+            "ElevenLabs's, and the instructions",
+            setOf(Token.TEXT, Token.VOICE, Token.MODEL, Token.INSTRUCTIONS, Token.SPEED, Token.LANGUAGE, Token.KEY),
+            OnlineTtsRequest.tokensIn(breezeBlue),
+        )
     }
 
     // ── A preset's text is stored as null ────────────────────────────────
@@ -374,6 +429,13 @@ class OnlineTtsRequestTest {
         assertEquals(
             OnlineTtsChoice("eleven_multilingual_v2", "Multilingual"),
             elevenSpec.pickModel(listOf(OnlineTtsChoice("eleven_v3"), OnlineTtsChoice("eleven_multilingual_v2", "Multilingual"))),
+        )
+        // BreezeBlue's two models, in the order it lists them: the one that
+        // takes every language, not the one that takes two.
+        val multilingual = OnlineTtsChoice("breeze-tts-2-multilingual", "Breeze TTS 2 Multilingual")
+        assertEquals(
+            multilingual,
+            OnlineTtsPreset.BREEZEBLUE.spec.pickModel(listOf(OnlineTtsChoice("breeze-tts-2", "Breeze TTS 2"), multilingual)),
         )
     }
 
@@ -466,6 +528,21 @@ class OnlineTtsRequestTest {
         )
     }
 
+    @Test fun `the BreezeBlue lists are the account's own voices and the service's models, asked with its key header`() {
+        val spec = OnlineTtsPreset.BREEZEBLUE.spec
+        val voices = OnlineTtsRequest.renderList(breezeBlue, spec.voices, "k")!!
+        assertEquals(
+            "nothing of the speech URL's own query comes along",
+            "https://api.breeze.blue/v1/voices?voice_type=personal&page_size=100",
+            voices.url.toString(),
+        )
+        assertEquals("k", voices.headers.single { it.first == "xi-api-key" }.second)
+        assertEquals(
+            "https://api.breeze.blue/v1/models",
+            OnlineTtsRequest.renderList(breezeBlue, spec.models, "k")!!.url.toString(),
+        )
+    }
+
     @Test fun `a key the URL keeps in its query goes with a list request, and nothing else of that query does`() {
         val keyed = openAi.copy(
             url = "https://tts.example.com/v1/audio/speech?api_key={key}&voice={voice}&input={text}",
@@ -504,7 +581,8 @@ class OnlineTtsRequestTest {
     @Test fun `a list request carries a key kept in a header or in the URL's query, and not one kept in the body`() {
         assertTrue("the presets keep it in a header", OnlineTtsRequest.listSendsKey(openAi))
         assertTrue(OnlineTtsRequest.listSendsKey(elevenLabs))
-        val body = "Content-Type: application/json\n\n{\"input\":\"{text}\",\"voice\":\"{voice}\"}"
+        assertTrue(OnlineTtsRequest.listSendsKey(breezeBlue))
+        val body ="Content-Type: application/json\n\n{\"input\":\"{text}\",\"voice\":\"{voice}\"}"
         assertTrue(
             OnlineTtsRequest.listSendsKey(openAi.copy(url = "https://tts.example.com/speak?k={key}", request = body)),
         )
@@ -559,6 +637,44 @@ class OnlineTtsRequestTest {
                 """[{"model_id":"eleven_multilingual_v2","name":"Multilingual v2","can_do_text_to_speech":true},
                     {"model_id":"scribe_v1","name":"Scribe","can_do_text_to_speech":false},
                     {"model_id":"unknown","name":"No flag"}]""",
+            ),
+        )
+    }
+
+    // The replies are the service's own of 2026-12-04, cut down to a voice
+    // and two languages a model.
+    @Test fun `the BreezeBlue voices carry their names, a new account's list is empty, and every model listed is read`() {
+        val spec = OnlineTtsPreset.BREEZEBLUE.spec
+        assertEquals(
+            listOf(OnlineTtsChoice("voc_xge7cc62rn8h", "和人")),
+            OnlineTtsRequest.parseList(
+                spec.voices,
+                """{"voices":[{"voice_id":"voc_xge7cc62rn8h","name":"和人","origin":"designed","voice_type":"default",
+                    "tags":[],"labels":{},"is_favorited":false,"language_code":"ja","tone":["calm"],"accent":null}],
+                    "has_more":false,"next_page_token":null,"total":1,"page":1,"page_size":100}""",
+            ),
+        )
+        assertEquals(
+            emptyList<OnlineTtsChoice>(),
+            OnlineTtsRequest.parseList(
+                spec.voices,
+                """{"voices":[],"has_more":false,"next_page_token":null,"total":0,"page":1,"page_size":100}""",
+            ),
+        )
+        assertEquals(
+            "its items hold no flag saying which models speak: all of them do",
+            listOf(
+                OnlineTtsChoice("breeze-tts-2", "Breeze TTS 2"),
+                OnlineTtsChoice("breeze-tts-2-multilingual", "Breeze TTS 2 Multilingual"),
+            ),
+            OnlineTtsRequest.parseList(
+                spec.models,
+                """[{"model_id":"breeze-tts-2","name":"Breeze TTS 2",
+                     "languages":[{"language_id":"en","name":"EN"},{"language_id":"zh","name":"ZH"}],
+                     "description":"Breeze model Breeze TTS 2"},
+                    {"model_id":"breeze-tts-2-multilingual","name":"Breeze TTS 2 Multilingual",
+                     "languages":[{"language_id":"af","name":"AF"},{"language_id":"ar","name":"AR"}],
+                     "description":"Breeze model Breeze TTS 2 Multilingual"}]""",
             ),
         )
     }

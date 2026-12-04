@@ -95,19 +95,22 @@ class OnlineTtsPresetSpec(
  * The request shapes the app can prefill. A preset is a starting point, not
  * a service: its URL and its request text are editable, so OPENAI also
  * serves a self-hosted server that speaks the same request (Kokoro-FastAPI),
- * and ELEVENLABS any service shaped like it.
+ * and ELEVENLABS any service shaped like it. BREEZEBLUE is one service: its
+ * request is ElevenLabs's with one more field, but its lists are its own.
  *
  * Serialized by name. Keep OPENAI first: it is the default of a new config.
  */
 @Serializable
 enum class OnlineTtsPreset {
     OPENAI,
-    ELEVENLABS;
+    ELEVENLABS,
+    BREEZEBLUE;
 
     val spec: OnlineTtsPresetSpec
         get() = when (this) {
             OPENAI -> OPENAI_SPEC
             ELEVENLABS -> ELEVENLABS_SPEC
+            BREEZEBLUE -> BREEZEBLUE_SPEC
         }
 
     private companion object {
@@ -191,6 +194,50 @@ enum class OnlineTtsPreset {
             // read 2026-11-13).
             preferredModels = listOf("eleven_flash_v2_5", "eleven_multilingual_v2"),
             speedRange = 0.7f..1.2f,
+        )
+
+        /**
+         * BreezeBlue's `POST /v1/text-to-speech/{voice_id}` (its API
+         * description at `api.breeze.blue/openapi.json`, read 2026-12-03):
+         * the ElevenLabs request with an `instructions` field beside the
+         * text. A preset of its own because its lists are not ElevenLabs's:
+         * its voices are at `/v1/voices` (`/v2/voices` answers 404), and
+         * its model items hold no `can_do_text_to_speech`, so every model
+         * it lists is taken as one that speaks.
+         *
+         * The voices asked for are the account's own
+         * (`voice_type=personal`), not the service's catalog: that is over
+         * fifteen thousand voices, a hundred to a page, and an account that
+         * saved none of them lists none (asked with a key, 2026-12-04).
+         *
+         * `language_code` is the text's language as a two-letter code. By
+         * the description a model named in the request refuses a code it
+         * does not support, so the model preferred is the one that takes
+         * every language of the service (51, the app's game languages among
+         * them); `breeze-tts-2` takes English and Chinese only. The
+         * instructions go as the user typed them, with no language named
+         * ahead of them as the OpenAI preset names one: the language has
+         * its own field, and the service asks for instructions in the
+         * language of the text.
+         *
+         * The speed goes in `voice_settings`, and the service takes 0.5 to
+         * 2.0 of it, which is all the slider gives. `mp3_24000_128` is MP3
+         * at the rate the service makes its audio at.
+         */
+        val BREEZEBLUE_SPEC = OnlineTtsPresetSpec(
+            url = "https://api.breeze.blue/v1/text-to-speech/{voice}?output_format=mp3_24000_128",
+            request = """
+                xi-api-key: {key}
+                Content-Type: application/json
+
+                {"text":"{text}","model_id":"{model}","language_code":"{language}","instructions":"{instructions}","voice_settings":{"speed":{speed}}}
+            """.trimIndent(),
+            voices = OnlineTtsListSpec(
+                ref = "/v1/voices?voice_type=personal&page_size=100",
+                arrayField = "voices", idField = "voice_id", nameField = "name",
+            ),
+            models = OnlineTtsListSpec(ref = "/v1/models", arrayField = null, idField = "model_id", nameField = "name"),
+            preferredModels = listOf("breeze-tts-2-multilingual"),
         )
     }
 }

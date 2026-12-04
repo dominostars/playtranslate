@@ -350,7 +350,14 @@ class TtsVoiceActivity : AppCompatActivity() {
             )
             is ServiceState.Loaded ->
                 if (voices.isEmpty()) {
-                    addStatusRow(serviceRows, getString(R.string.voice_service_no_voices), null, onClick = null)
+                    // A service that lists only an account's own voices
+                    // lists none to a new account: say where they come from.
+                    addStatusRow(
+                        serviceRows,
+                        getString(R.string.voice_service_no_voices),
+                        getString(R.string.voice_service_no_voices_subtitle),
+                        onClick = null,
+                    )
                 }
             ServiceState.NotConnected -> Unit
         }

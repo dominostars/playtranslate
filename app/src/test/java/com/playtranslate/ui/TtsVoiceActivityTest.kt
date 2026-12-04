@@ -263,6 +263,24 @@ class TtsVoiceActivityTest {
         )
     }
 
+    @Test fun `a service that lists no voices for the account says so, and where its voices come from`() {
+        // BreezeBlue lists an account's own voices, and a new account has
+        // none: its reply of 2026-12-04.
+        connect(OnlineTtsConfig(OnlineTtsPreset.BREEZEBLUE, model = OnlineTtsChoice("breeze-tts-2-multilingual")))
+        voicesBody = """{"voices":[],"has_more":false,"next_page_token":null,"total":0,"page":1,"page_size":100}"""
+        val page = open()
+        pumpUntil("the empty list") { service(page).any { it.title == "No voices" } }
+        assertEquals(listOf("No voices", "Service settings"), service(page).map { it.title })
+        assertEquals(
+            ctx.getString(R.string.voice_service_no_voices_subtitle),
+            service(page).first().subtitle,
+        )
+        assertEquals(
+            "https://api.breeze.blue/v1/voices?voice_type=personal&page_size=100",
+            seen.single().request.url.toString(),
+        )
+    }
+
     @Test fun `a service with built-in voices lists them whatever it answers the list call`() {
         // The OpenAI-compatible preset on a service that has no call that
         // lists voices and answers the request with a success that is no

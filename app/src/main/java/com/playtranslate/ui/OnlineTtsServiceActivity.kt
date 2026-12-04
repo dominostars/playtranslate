@@ -223,6 +223,7 @@ class OnlineTtsServiceActivity : SettingsSubPageActivity() {
     private fun presetLabel(p: OnlineTtsPreset): Int = when (p) {
         OnlineTtsPreset.OPENAI -> R.string.voice_service_preset_openai
         OnlineTtsPreset.ELEVENLABS -> R.string.voice_service_preset_elevenlabs
+        OnlineTtsPreset.BREEZEBLUE -> R.string.voice_service_preset_breezeblue
     }
 
     private fun showServiceMenu(anchor: View) {

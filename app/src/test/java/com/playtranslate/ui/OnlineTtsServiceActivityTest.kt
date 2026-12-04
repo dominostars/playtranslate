@@ -177,6 +177,16 @@ class OnlineTtsServiceActivityTest {
         assertTrue(page.shown(R.id.sectionVoiceServiceModel))
     }
 
+    @Test fun `the BreezeBlue preset is named by its service and has an instructions row`() {
+        val page = open()
+        page.applyPreset(OnlineTtsPreset.BREEZEBLUE)
+        assertEquals("BreezeBlue", page.rowValue(R.id.rowService))
+        assertEquals(OnlineTtsPreset.BREEZEBLUE.spec.url, page.text(R.id.etVoiceServiceUrl))
+        assertTrue(page.shown(R.id.sectionVoiceServiceInstructions))
+        assertTrue(page.shown(R.id.sectionVoiceServiceKey))
+        assertTrue(page.shown(R.id.sectionVoiceServiceModel))
+    }
+
     // ── A preset ─────────────────────────────────────────────────────────
 
     @Test fun `another kind of service brings its URL and request, drops the model and the key, keeps the instructions`() {
@@ -310,6 +320,31 @@ class OnlineTtsServiceActivityTest {
             OnlineTtsService.config(prefs)!!.model,
         )
         assertEquals("https://api.elevenlabs.io/v1/models", seen.single().request.url.toString())
+    }
+
+    @Test fun `the BreezeBlue preset picks the model that takes every language, from a list that flags none as speaking`() {
+        // The service's own reply of 2026-12-04, two languages a model.
+        modelsReply = CannedReply(
+            200,
+            """[{"model_id":"breeze-tts-2","name":"Breeze TTS 2",
+                 "languages":[{"language_id":"en","name":"EN"},{"language_id":"zh","name":"ZH"}],
+                 "description":"Breeze model Breeze TTS 2"},
+                {"model_id":"breeze-tts-2-multilingual","name":"Breeze TTS 2 Multilingual",
+                 "languages":[{"language_id":"af","name":"AF"},{"language_id":"ar","name":"AR"}],
+                 "description":"Breeze model Breeze TTS 2 Multilingual"}]""",
+        )
+        val page = open()
+        page.applyPreset(OnlineTtsPreset.BREEZEBLUE)
+        page.type(R.id.etVoiceServiceKey, "bz-SECRET")
+        page.saveAndWait()
+        assertTrue(page.isFinishing)
+        assertEquals(
+            OnlineTtsChoice("breeze-tts-2-multilingual", "Breeze TTS 2 Multilingual"),
+            OnlineTtsService.config(prefs)!!.model,
+        )
+        val asked = seen.single().request
+        assertEquals("https://api.breeze.blue/v1/models", asked.url.toString())
+        assertEquals("bz-SECRET", asked.header("xi-api-key"))
     }
 
     @Test fun `a server that lists one model gets that one`() {
