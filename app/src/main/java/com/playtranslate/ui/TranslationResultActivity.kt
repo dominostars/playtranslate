@@ -128,6 +128,11 @@ class TranslationResultActivity :
     private var intentSeededTranslation: String? = null
     private var intentSeededWordResults: Map<String, Triple<String, String, Int>>? = null
 
+    /** The side of the Sentence/Word switcher that is showing; null outside
+     *  the word tabs. Kept in the screen's saved state
+     *  ([STATE_LOOKUP_VIEW]), so a screen built again comes back on it. */
+    private var shownLookupView: LookupView? = null
+
     /** The sentence mode's translation: the shared deliberate-sentence flow
      *  over [vm]. A History row tap pins the attach to EXACTLY that row
      *  (pair-matched); a lookup attaches by key. The service binding is read
@@ -298,8 +303,10 @@ class TranslationResultActivity :
         }
 
         // Register before any other onCreate work so [finishCurrentIfAny]
-        // can reach this instance.
-        tracker.bind(this)
+        // can reach this instance. Not a screen on the app's own stack:
+        // the user comes back to that one, so a later launch does not
+        // finish it ([InAppStack.holds]).
+        if (!InAppStack.holds(intent)) tracker.bind(this)
 
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener {
             signalCaptureOverlayReturnIfNeeded()
@@ -340,6 +347,11 @@ class TranslationResultActivity :
         val svcIntent = Intent(this, CaptureService::class.java)
         ContextCompat.startForegroundService(this, svcIntent)
         serviceBindRequested = bindService(svcIntent, serviceConnection, Context.BIND_AUTO_CREATE)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        shownLookupView?.let { outState.putString(STATE_LOOKUP_VIEW, it.name) }
     }
 
     /** Signals the capture overlay's controller to re-show on a user-initiated
@@ -418,13 +430,14 @@ class TranslationResultActivity :
         // tap back; the floating workspace's lookup page shares the pref.
         val prefs = Prefs(this)
         fun show(view: LookupView) {
+            shownLookupView = view
             val showSentence = view == LookupView.SENTENCE
             sentenceContainer.visibility = if (showSentence) View.VISIBLE else View.GONE
             wordContainer.visibility = if (showSentence) View.GONE else View.VISIBLE
         }
         val initial = initialLookupView(
-            intent.getStringExtra(EXTRA_DRAG_INITIAL_VIEW),
-            restored = savedInstanceState != null,
+            requested = intent.getStringExtra(EXTRA_DRAG_INITIAL_VIEW),
+            shown = savedInstanceState?.getString(STATE_LOOKUP_VIEW),
             saved = prefs.lookupPreferredView,
         )
         show(initial)
@@ -743,18 +756,26 @@ class TranslationResultActivity :
          *  side ([initialLookupView]). */
         const val EXTRA_DRAG_INITIAL_VIEW = "extra_drag_initial_view"
 
+        /** Saved state: the [LookupView] name of the side that was showing
+         *  ([shownLookupView]). */
+        private const val STATE_LOOKUP_VIEW = "state_lookup_view"
+
         /**
          * The side of the Sentence/Word switcher to show first.
-         * [requested] is [EXTRA_DRAG_INITIAL_VIEW]'s value: it decides a
-         * fresh launch, and nothing after it. A screen built again
-         * ([restored], a rotation) follows [saved], the preference every
-         * tap on the switcher writes, so the side the user left it on is
-         * the side it comes back on. A name that is no [LookupView] is
-         * as none.
+         * [shown] is the side the screen was showing when it was put away
+         * ([STATE_LOOKUP_VIEW]): a screen built again (a rotation, or the
+         * system bringing it back) comes back on that side, whether the
+         * launch or a tap put it there. The saved preference does not
+         * decide this: a screen opened on the word's side while the
+         * preference says Sentence would turn to Sentence on a rotation.
+         * With none, a fresh launch, [requested]
+         * ([EXTRA_DRAG_INITIAL_VIEW]) decides, and with neither [saved],
+         * the preference every tap on the switcher writes. A name that is
+         * no [LookupView] is as none.
          */
-        internal fun initialLookupView(requested: String?, restored: Boolean, saved: LookupView): LookupView {
-            if (restored) return saved
-            return LookupView.entries.firstOrNull { it.name == requested } ?: saved
+        internal fun initialLookupView(requested: String?, shown: String?, saved: LookupView): LookupView {
+            fun named(name: String?) = LookupView.entries.firstOrNull { it.name == name }
+            return named(shown) ?: named(requested) ?: saved
         }
         const val EXTRA_DRAG_SENTENCE_TRANSLATION = "extra_drag_sentence_translation"
         /** Display name of the backend that produced [EXTRA_DRAG_SENTENCE_TRANSLATION]

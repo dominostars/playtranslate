@@ -2,16 +2,21 @@ package com.playtranslate.ui
 
 import android.app.Activity
 import android.app.Application
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
 import android.view.Display
+import android.view.View
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.playtranslate.CaptureService
 import com.playtranslate.MainActivity
+import com.playtranslate.Prefs
 import com.playtranslate.R
 import com.playtranslate.ask.Explanation
 import com.playtranslate.language.SourceLangId
@@ -30,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.Shadows.shadowOf
 import java.awt.image.BufferedImage
 import java.io.File
@@ -268,19 +274,73 @@ class WorkspaceOpenInAppTest {
         assertEquals(alone, started.flags and alone)
     }
 
-    // Mutations: a rebuilt screen follows the launch again; the launch's
-    // side is ignored.
+    // Mutations: the launch's side is ignored; a screen built again follows
+    // the saved preference, or the launch over the side it was showing.
     @Test
-    fun `the side the results screen opens on is the launch's on a fresh open, and the saved one after`() {
+    fun `the side the results screen opens on is the one it was showing, else the launch's, else the saved one`() {
         val pick = TranslationResultActivity.Companion::initialLookupView
-        assertEquals(LookupView.WORD, pick("WORD", false, LookupView.SENTENCE))
-        assertEquals(LookupView.SENTENCE, pick("SENTENCE", false, LookupView.WORD))
-        assertEquals("no side asked for", LookupView.SENTENCE, pick(null, false, LookupView.SENTENCE))
-        assertEquals("a name that is no side", LookupView.SENTENCE, pick("NEITHER", false, LookupView.SENTENCE))
+        assertEquals(LookupView.WORD, pick("WORD", null, LookupView.SENTENCE))
+        assertEquals(LookupView.SENTENCE, pick("SENTENCE", null, LookupView.WORD))
+        assertEquals("no side asked for", LookupView.SENTENCE, pick(null, null, LookupView.SENTENCE))
+        assertEquals("a name that is no side", LookupView.SENTENCE, pick("NEITHER", null, LookupView.SENTENCE))
         assertEquals(
-            "built again, it is where the user left it",
-            LookupView.SENTENCE, pick("WORD", true, LookupView.SENTENCE),
+            "built again, it is where the launch put it, whatever the saved side",
+            LookupView.WORD, pick("WORD", "WORD", LookupView.SENTENCE),
         )
+        assertEquals(
+            "built again, it is where a tap put it, not where the launch did",
+            LookupView.SENTENCE, pick("WORD", "SENTENCE", LookupView.WORD),
+        )
+        assertEquals("a kept name that is no side", LookupView.WORD, pick("WORD", "NEITHER", LookupView.SENTENCE))
+    }
+
+    // The screen itself, through being built again as a rotation builds
+    // it. Mutations: the screen keeps no side; the side is not noted as it
+    // is shown; the kept side is not read back.
+    @Test
+    fun `a word's page opened in the app is still on the word after the screen is built again, where Sentence is the saved side`() {
+        // No service to connect to: the screen stays as it opened, and
+        // translates nothing.
+        shadowOf(app).declareComponentUnbindable(ComponentName(app, CaptureService::class.java))
+        val prefs = Prefs(app)
+        prefs.lookupPreferredView = LookupView.SENTENCE
+        val page = WorkspaceWordDetailPage(
+            word = "弾く", reading = "ひく", surface = "弾けた", lookupForm = "弾く", lookupReading = "ひく",
+            sentenceContext = { SentenceContext(original = sentence, translation = null, wordResults = null) },
+        )
+        val controller = Robolectric.buildActivity(TranslationResultActivity::class.java, open(page)).setup()
+        settle()
+        fun showing(): LookupView {
+            val word = controller.get().findViewById<View>(R.id.wordDetailContainer).visibility == View.VISIBLE
+            val sentenceSide = controller.get().findViewById<View>(R.id.resultFragmentContainer).visibility == View.VISIBLE
+            assertNotEquals("one side shows", word, sentenceSide)
+            return if (word) LookupView.WORD else LookupView.SENTENCE
+        }
+        fun segment(label: String): TextView {
+            val found = ArrayList<View>()
+            controller.get().findViewById<View>(R.id.segmentedTabContainer)
+                .findViewsWithText(found, label, View.FIND_VIEWS_WITH_TEXT)
+            return found.filterIsInstance<TextView>().single { it.isClickable }
+        }
+        assertEquals(LookupView.WORD, showing())
+
+        val first = controller.get()
+        controller.recreate()
+        settle()
+
+        assertNotEquals("the screen was built again", first, controller.get())
+        assertEquals("still the word", LookupView.WORD, showing())
+        assertEquals("opening it wrote no preference", LookupView.SENTENCE, prefs.lookupPreferredView)
+
+        // A tap moves it, and it stays where the tap put it.
+        segment(app.getString(R.string.anki_mode_sentence)).performClick()
+        settle()
+        prefs.lookupPreferredView = LookupView.WORD   // changed since, on another surface
+        controller.recreate()
+        settle()
+
+        assertEquals("where the user left it", LookupView.SENTENCE, showing())
+        controller.pause().stop().destroy()
     }
 
     // ── The card editors ─────────────────────────────────────────────────
@@ -444,6 +504,104 @@ class WorkspaceOpenInAppTest {
 
         assertFalse(intent.hasExtra(SentenceAnkiReviewActivity.EXTRA_SCREENSHOT_PATH))
         workspace.dismiss()
+    }
+
+    // ── A screen kept in the app is not a replaceable one ────────────────
+    //
+    // A Codex finding, 2026-12-03. The results and card review screens
+    // each track their current instance, and a launch of one as a screen
+    // by itself finishes it first: such a screen cannot be found again
+    // once left. A screen on the app's stack can, and the user chose to
+    // keep it there, so it is not the one a later launch finishes. Each
+    // test has the other half too: a screen by itself still gives way.
+
+    /** The screen [intent] starts, built and then left for another, as it
+     *  is when a later launch comes. */
+    private fun <T : Activity> left(activity: Class<T>, intent: Intent): ActivityController<T> =
+        Robolectric.buildActivity(activity, intent).setup().also {
+            settle()
+            it.pause()
+        }
+
+    // Mutations: a screen on the app's stack is not marked; the results
+    // screen registers whatever its launch says; it never registers.
+    @Test
+    fun `a results screen kept in the app is not finished by a later one started by itself, which replaces only its own kind`() {
+        shadowOf(app).declareComponentUnbindable(ComponentName(app, CaptureService::class.java))
+        val later = SentenceDetailLaunch(
+            sentence = "別の文", sentenceScreenText = null, screenshotPath = null,
+            word = null, reading = null, surface = null, lookupForm = null, lookupReading = null,
+            explanation = null, cached = cachedSentence("別の文", null),
+        )
+        val kept = left(TranslationResultActivity::class.java, open(WorkspaceLookupPage(lensArgs())))
+
+        // As a lens inside one of the app's screens opens a word.
+        launchSentenceDetail(app, Display.DEFAULT_DISPLAY, later)
+
+        assertFalse("the page the user kept stays", kept.get().isFinishing)
+        val alone = left(TranslationResultActivity::class.java, shadowOf(app).nextStartedActivity!!)
+        launchSentenceDetail(app, Display.DEFAULT_DISPLAY, later)
+        assertTrue("a screen by itself gives way to the next", alone.get().isFinishing)
+        assertFalse(kept.get().isFinishing)
+        alone.stop().destroy()
+        kept.stop().destroy()
+    }
+
+    // Mutations: the word editor registers whatever its launch says; it
+    // never registers.
+    @Test
+    fun `a word editor kept in the app is not finished by a later one started by itself, which replaces only its own kind`() {
+        val args = WordAnkiReviewBinder.buildArgs(
+            "弾く", "ひく", "Godan verb", "to play", screenshot().absolutePath,
+            sentenceOriginal = sentence, sentenceTranslation = "I played it best",
+            sourceLangId = SourceLangId.JA, notes = "",
+        )
+        val kept = left(WordAnkiReviewActivity::class.java, open(AnkiEditorPage(args)))
+
+        // What every launch of this editor as a screen by itself does first.
+        WordAnkiReviewActivity.finishCurrentIfAny()
+
+        assertFalse("the editor the user kept stays", kept.get().isFinishing)
+        val alone = left(
+            WordAnkiReviewActivity::class.java,
+            Intent(app, WordAnkiReviewActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                .putExtra(WordAnkiReviewActivity.EXTRA_WORD, "弾く")
+                .putExtra(WordAnkiReviewActivity.EXTRA_READING, "ひく")
+                .putExtra(WordAnkiReviewActivity.EXTRA_DEFINITION, "to play")
+                .putExtra(WordAnkiReviewActivity.EXTRA_SOURCE_LANG, SourceLangId.JA.code),
+        )
+        WordAnkiReviewActivity.finishCurrentIfAny()
+        assertTrue("a screen by itself gives way to the next", alone.get().isFinishing)
+        assertFalse(kept.get().isFinishing)
+        alone.stop().destroy()
+        kept.stop().destroy()
+    }
+
+    // Mutations: the sentence editor registers whatever its launch says;
+    // it never registers.
+    @Test
+    fun `a sentence editor kept in the app is not finished by a later one started by itself, which replaces only its own kind`() {
+        val later = SentenceAnkiArgs(
+            original = "別の文", screenText = null, translation = "Another", screenshotPath = null,
+            sourceLangId = SourceLangId.JA, pendingTranslation = null, audioAnchorMs = null, words = null,
+            notes = "",
+        )
+        val page = sentenceEditor(screenshotPath = null)
+        val workspace = shown(page)
+        val kept = left(SentenceAnkiReviewActivity::class.java, open(page))
+        workspace.dismiss()
+
+        // As a sentence card started where the workspace cannot present.
+        launchSentenceAnkiReview(app, Display.DEFAULT_DISPLAY, later)
+
+        assertFalse("the editor the user kept stays", kept.get().isFinishing)
+        val alone = left(SentenceAnkiReviewActivity::class.java, shadowOf(app).nextStartedActivity!!)
+        launchSentenceAnkiReview(app, Display.DEFAULT_DISPLAY, later)
+        assertTrue("a screen by itself gives way to the next", alone.get().isFinishing)
+        assertFalse(kept.get().isFinishing)
+        alone.stop().destroy()
+        kept.stop().destroy()
     }
 
     // ── The settings pages ───────────────────────────────────────────────

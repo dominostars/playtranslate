@@ -25,8 +25,10 @@ class WordAnkiReviewActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         // Register before any early-return so [finishCurrentIfAny] can
-        // reach this instance even after a saved-state restore.
-        tracker.bind(this)
+        // reach this instance even after a saved-state restore. Not a
+        // screen on the app's own stack: the user comes back to that one,
+        // so a later launch does not finish it ([InAppStack.holds]).
+        if (!InAppStack.holds(intent)) tracker.bind(this)
 
         if (savedInstanceState != null) {
             // Sheet is already restored by the FragmentManager — attach dismiss listener

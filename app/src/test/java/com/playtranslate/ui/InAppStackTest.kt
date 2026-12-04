@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.playtranslate.MainActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -51,10 +52,14 @@ class InAppStackTest {
         @RealObject lateinit var task: ActivityManager.AppTask
 
         @Implementation
-        fun getTaskInfo(): ActivityManager.RecentTaskInfo =
-            roots[task]?.let { root ->
+        fun getTaskInfo(): ActivityManager.RecentTaskInfo? {
+            // A task that is gone answers null by the platform's
+            // documentation, or throws.
+            if (task in answeringNull) return null
+            return roots[task]?.let { root ->
                 ActivityManager.RecentTaskInfo().apply { baseIntent = Intent().setComponent(root) }
             } ?: throw IllegalArgumentException("Unable to find task")
+        }
 
         @Implementation
         fun startActivity(context: Context, intent: Intent, options: Bundle?) {
@@ -64,6 +69,7 @@ class InAppStackTest {
 
         companion object {
             val roots = IdentityHashMap<ActivityManager.AppTask, ComponentName>()
+            val answeringNull = ArrayList<ActivityManager.AppTask>()
             val gone = ArrayList<ActivityManager.AppTask>()
             val starts = ArrayList<Pair<ActivityManager.AppTask, Intent>>()
         }
@@ -74,6 +80,7 @@ class InAppStackTest {
     @Before
     fun setUp() {
         RecordingAppTask.roots.clear()
+        RecordingAppTask.answeringNull.clear()
         RecordingAppTask.gone.clear()
         RecordingAppTask.starts.clear()
         while (shadowOf(app).nextStartedActivity != null) Unit
@@ -101,7 +108,8 @@ class InAppStackTest {
     private fun startedFresh(): List<Intent> =
         generateSequence { shadowOf(app).nextStartedActivity }.toList().reversed()
 
-    // Mutation: the stack is started anew whether or not it is alive.
+    // Mutations: the stack is started anew whether or not it is alive; the
+    // screen is not marked as on the app's stack.
     @Test
     fun `with the app's stack alive the screen is added to it and nothing else is started`() {
         val stack = task(MainActivity::class.java)
@@ -113,6 +121,8 @@ class InAppStackTest {
         assertEquals(1, RecordingAppTask.starts.size)
         assertSame(stack, RecordingAppTask.starts[0].first)
         assertSame(screen, RecordingAppTask.starts[0].second)
+        assertTrue("it says it is on the app's stack", InAppStack.holds(RecordingAppTask.starts[0].second))
+        assertFalse("a launch from anywhere else does not", InAppStack.holds(screen()))
         assertTrue("no second main screen, no task of the screen's own", startedFresh().isEmpty())
     }
 
@@ -156,11 +166,13 @@ class InAppStackTest {
         assertEquals(setOf(Intent.CATEGORY_LAUNCHER), main.categories)
         assertTrue("it starts the stack", main.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
         assertSame("then the screen, on top of it", screen, started[1])
+        assertTrue("which says it is on the app's stack", InAppStack.holds(started[1]))
         assertEquals("which asks for no task of its own", 0, started[1].flags and Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-    // Mutation: a stack that went between the listing and the start leaves
-    // the tap with nothing opened.
+    // Mutations: a stack that went between the listing and the start leaves
+    // the tap with nothing opened; a task that throws when asked what it
+    // holds stops the open; one that answers null does.
     @Test
     fun `a stack that is gone by the start, or by the time it is asked what it holds, is started anew`() {
         val stack = task(MainActivity::class.java)
@@ -171,6 +183,14 @@ class InAppStackTest {
         assertEquals(2, startedFresh().size)
 
         alive(task(root = null))
+        InAppStack.open(app, screen())
+        assertTrue(RecordingAppTask.starts.isEmpty())
+        assertEquals(2, startedFresh().size)
+
+        // Gone the other way the platform has of saying it: no answer.
+        val silent = task(MainActivity::class.java)
+        RecordingAppTask.answeringNull += silent
+        alive(silent)
         InAppStack.open(app, screen())
         assertTrue(RecordingAppTask.starts.isEmpty())
         assertEquals(2, startedFresh().size)

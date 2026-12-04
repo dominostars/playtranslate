@@ -40,10 +40,26 @@ import com.playtranslate.MainActivity
 internal object InAppStack {
     private const val TAG = "InAppStack"
 
+    /** On the launch intent of every screen [open] starts ([holds]). */
+    private const val EXTRA_ON_APP_STACK = "extra_on_app_stack"
+
+    /**
+     * True for a screen [open] put on the app's stack, told by its launch
+     * intent, which a screen built again still has. The user finds such a
+     * screen again and comes back to it, so it is not one a later launch
+     * of its kind may finish in its place. The results and card review
+     * screens ask this before they register as the current one
+     * ([CurrentActivityTracker]): a launch of one as a screen by itself,
+     * from over a game or from a lens inside one of the app's screens,
+     * finishes the current one first.
+     */
+    fun holds(launch: Intent): Boolean = launch.getBooleanExtra(EXTRA_ON_APP_STACK, false)
+
     /** Open [screen] on top of the app's stack. [screen] says what to open
      *  and nothing of where: no new-task flag. */
     fun open(context: Context, screen: Intent) {
         val app = context.applicationContext
+        screen.putExtra(EXTRA_ON_APP_STACK, true)
         val stack = stackOf(app)
         if (stack != null) {
             try {
@@ -69,14 +85,16 @@ internal object InAppStack {
      * declared with the app's task affinity, as the main screen and the
      * settings pages are. Not a task of a screen declared with none (a
      * results or review screen started by itself over a game), which the
-     * app's task list holds too.
+     * app's task list holds too. A task that went since the listing is
+     * passed over: asked what it holds, it answers null by the platform's
+     * documentation, or throws.
      */
     private fun stackOf(app: Context): ActivityManager.AppTask? {
         val own = app.applicationInfo.taskAffinity ?: return null
         val tasks = app.getSystemService(ActivityManager::class.java)?.appTasks ?: return null
         return tasks.firstOrNull { task ->
             try {
-                val first = task.taskInfo.baseIntent.component ?: return@firstOrNull false
+                val first = task.taskInfo?.baseIntent?.component ?: return@firstOrNull false
                 app.packageManager.getActivityInfo(first, 0).taskAffinity == own
             } catch (e: IllegalArgumentException) {
                 false   // the task is gone
