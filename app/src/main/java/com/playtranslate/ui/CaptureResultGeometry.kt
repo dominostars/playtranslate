@@ -28,7 +28,7 @@ object CaptureResultGeometry {
      * when they don't fit.) Read by [shouldUseSideBySide]'s callers, the
      * capture sheet and [ResultSectionsLayout].
      */
-    const val SIDE_BY_SIDE_FALLBACK_SECTION_DP = 300
+    const val SIDE_BY_SIDE_FALLBACK_SECTION_DP = 320
 
     /**
      * Clamp a desired panel height (px) to [[minFraction], [maxFraction]] of

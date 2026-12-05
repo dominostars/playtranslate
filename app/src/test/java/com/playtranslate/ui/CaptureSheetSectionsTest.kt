@@ -105,7 +105,7 @@ class CaptureSheetSectionsTest {
     /** Two 640dp columns: the sheet pairs. */
     private val wide = Screen(1280, 720)
 
-    /** Under two 300dp columns: the sheet stacks. */
+    /** Under two 320dp columns: the sheet stacks. */
     private val narrow = Screen(500, 900)
 
     /** A section's views: its card, the card's content holder (the text and

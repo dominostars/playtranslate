@@ -65,7 +65,7 @@ class CaptureResultLayoutReserveTest {
     }
 
     @Test fun `a reserved side that would squeeze the columns keeps one`() {
-        // 1280 less 700 leaves 580: under two 300 dp sections.
+        // 1280 less 700 leaves 580: under two 320 dp sections.
         assertFalse(open(reserveRight = 700))
     }
 }

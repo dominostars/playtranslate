@@ -27,8 +27,8 @@ import org.robolectric.annotation.GraphicsMode
  * pairs, plus the page's Clear row) and measured the way its parent would.
  * A section is hidden the way its binder hides it: its card goes GONE.
  *
- * Pins: the arrangement follows the layout's FULL width through the 300dp
- * column rule (600dp stacks, 601dp pairs), flips both ways on a re-measure,
+ * Pins: the arrangement follows the layout's FULL width through the 320dp
+ * column rule (640dp stacks, 641dp pairs), flips both ways on a re-measure,
  * and yields to a host's fixed arrangement (and follows the width again
  * when that is cleared); stacked, the sections run Translation, Original,
  * Ask, Words, each across the inner width with no gaps; paired, the header cells
@@ -187,16 +187,16 @@ class ResultSectionsLayoutTest {
     // ── The arrangement ─────────────────────────────────────────────────
 
     @Test
-    fun `the arrangement follows the full width, padding included - 600dp stacks, 601dp pairs`() {
-        layOut(dp(600))
+    fun `the arrangement follows the full width, padding included - 640dp stacks, 641dp pairs`() {
+        layOut(dp(640))
         assertEquals(Arrangement.STACKED, sections.arrangement)
         assertEquals("stacked: the Original header under the Translation card", targetCard.bottom, sourceHeader.top)
-        // (601 - 1) / 2 = 300 columns pair. The inner width (573) would give
-        // (573 - 1) / 2 = 286 and stack: the rule reads the full width.
-        layOut(dp(601))
+        // (641 - 1) / 2 = 320 columns pair. The inner width (613) would give
+        // (613 - 1) / 2 = 306 and stack: the rule reads the full width.
+        layOut(dp(641))
         assertEquals(Arrangement.PAIRED, sections.arrangement)
         assertEquals("paired: the two headers share the top", targetHeader.top, sourceHeader.top)
-        assertSpan("the Original header", expectedRow(dp(601), false, false).sourceHeader, sourceHeader, dp(601))
+        assertSpan("the Original header", expectedRow(dp(641), false, false).sourceHeader, sourceHeader, dp(641))
     }
 
     @Test
@@ -204,10 +204,10 @@ class ResultSectionsLayoutTest {
     fun `at another density the column rule, the gap and the hidden cell scale with it`() {
         // At mdpi a dp read as a px passes unnoticed; at 2px per dp it cannot.
         assertEquals(2f, density, 0f)
-        // Columns of (1201 - 2) / 2 = 599px stack; (1202 - 2) / 2 = 600px pair.
-        layOut(1201)
+        // Columns of (1281 - 2) / 2 = 639px stack; (1282 - 2) / 2 = 640px pair.
+        layOut(1281)
         assertEquals(Arrangement.STACKED, sections.arrangement)
-        layOut(1202)
+        layOut(1282)
         assertEquals(Arrangement.PAIRED, sections.arrangement)
         // 1600px: padding 28 each side, inner 1544, gap 2 + 2 * 16 = 34,
         // shared 1510; the hidden cell 280, the Original header the rest.
@@ -222,8 +222,8 @@ class ResultSectionsLayoutTest {
     @Test
     fun `re-measuring the same layout at another width flips the arrangement both ways`() {
         val widths = listOf(
-            601 to Arrangement.PAIRED, 600 to Arrangement.STACKED, 601 to Arrangement.PAIRED,
-            412 to Arrangement.STACKED, 1200 to Arrangement.PAIRED, 600 to Arrangement.STACKED,
+            641 to Arrangement.PAIRED, 640 to Arrangement.STACKED, 641 to Arrangement.PAIRED,
+            412 to Arrangement.STACKED, 1200 to Arrangement.PAIRED, 640 to Arrangement.STACKED,
         )
         for ((widthDp, expected) in widths) {
             val width = dp(widthDp)
