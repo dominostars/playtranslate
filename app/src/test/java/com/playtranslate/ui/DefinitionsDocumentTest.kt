@@ -581,6 +581,14 @@ class DefinitionsDocumentTest {
         val shell = shell()
         assertTrue(shell.contains("closest('[data-hold]')"))
         assertTrue(shell.contains("el.getAttribute('data-act') + ':hold'"))
+        // And: an element with a hold of its own and no tap (a row's word, a
+        // reading) reported under its button's form or not at all; a hold
+        // that fires on an element redrawn under the finger, whose lift the
+        // page never hears; the engine's own long press selecting the text
+        // of a held element before the page's hold comes.
+        assertTrue(shell.contains("el.getAttribute('data-hold') || (el.getAttribute('data-act') + ':hold')"))
+        assertTrue(shell.contains("if (!el.isConnected) return;"))
+        assertTrue(shell.contains("[data-hold] { -webkit-user-select: none; user-select: none; }"))
         assertTrue(shell.contains("if (held) {"))
         assertTrue(shell.contains("addEventListener('touchcancel', endHold"))
         assertTrue(shell.contains("addEventListener('touchmove'"))

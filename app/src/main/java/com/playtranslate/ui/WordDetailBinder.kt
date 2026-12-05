@@ -445,6 +445,12 @@ class WordDetailBinder(
      *  empty left slot as the user scrolls (standalone-dialog mode only). */
     private var bigHeadwordView: TextView? = null
 
+    /** The headword [bigHeadwordView] shows, as the word alone: the queried
+     *  word until the entry is back, then its canonical headword. What a
+     *  long press on the title copies. Never read from the view, whose text
+     *  has the accent's numbers after a kana-only word. */
+    private var headwordText: String = ""
+
     /** Header badge row + its headword, retained so the deck badge can be
      *  re-queried when a card is added (via [AnkiManager.noteAddedTick]). */
     private var headerBadgeFlow: FlowLayout? = null
@@ -596,6 +602,13 @@ class WordDetailBinder(
             Typeface.create("sans-serif-medium", Typeface.NORMAL)
         tvHeadword.setTypeface(headwordFace, Typeface.BOLD)
         tvHeadword.text = word
+        // A long press on the title copies the word, as one on a reading
+        // under it copies that reading ([buildReadingUnit]).
+        headwordText = word
+        tvHeadword.setOnLongClickListener {
+            copyToClipboard(ctx, headwordText)
+            true
+        }
         // Top-left pivot keeps the visible text anchored to the same
         // (x, y) point under translation while the rest of the glyph
         // shrinks toward it — matches where the toolbar's title slot
@@ -1751,6 +1764,7 @@ class WordDetailBinder(
             bigHeadwordView?.text = written
             bigHeadwordView?.setPadding(0, 0, 0, 0)
         }
+        headwordText = written
         // Speak icon inline to the right of the title when there's no reading row to
         // host it (kana-only); the whole title becomes the tap-to-speak target.
         configureHeadwordSpeak(kanaOnly, written, sourceLangId)
@@ -1955,6 +1969,12 @@ class WordDetailBinder(
                 isClickable = true
                 setBackgroundResource(ripple)
                 setOnClickListener { chip.performClick() }
+                // A long press copies the reading alone: the text shown has
+                // the accent's numbers after it.
+                setOnLongClickListener {
+                    copyToClipboard(ctx, reading)
+                    true
+                }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,

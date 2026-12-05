@@ -556,6 +556,12 @@ class WordAnkiReviewBinder(
             setTextColor(ctx.themeColor(R.attr.ptText))
             setTypeface(headwordFace, Typeface.BOLD)
             letterSpacing = -0.02f
+            // A long press on the title copies the word, as on the word's
+            // page ([WordDetailBinder]).
+            setOnLongClickListener {
+                copyToClipboard(ctx, word)
+                true
+            }
         })
         // Reading line — plain at first, then re-rendered with its pitch-accent
         // contour once the async lookup resolves the entry.
@@ -564,6 +570,13 @@ class WordAnkiReviewBinder(
             textSize = 16f
             setTextColor(ctx.themeColor(R.attr.ptTextMuted))
             isVisible = reading.isNotBlank() && reading != word
+            // A long press copies the kana the line shows, without the
+            // accent's numbers: the reading, or the word itself where a
+            // kana word's accent is drawn on it ([applyWordReadingPitch]).
+            setOnLongClickListener {
+                copyToClipboard(ctx, reading.ifBlank { word })
+                true
+            }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,

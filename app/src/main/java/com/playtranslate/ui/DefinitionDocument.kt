@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.util.Log
 import android.util.TypedValue
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -576,7 +577,7 @@ internal class DefinitionDocument(
         override fun onAction(domId: String, act: String) {
             val rowId = rowIds[domId] ?: return
             val row = rows.firstOrNull { it.id == rowId } ?: return
-            perform(row, act)
+            if (DefAction.copies(act)) copyHeld(row, act) else perform(row, act)
         }
 
         override fun onText(gen: Int, domId: String, tapId: Int, lang: String, dictId: String, text: String, offset: Int) {
@@ -910,6 +911,23 @@ internal class DefinitionDocument(
     internal fun activate(rowId: String, act: String) {
         val row = rows.firstOrNull { it.id == rowId } ?: return
         perform(row, act)
+    }
+
+    /**
+     * A press held on [row]'s word or on one of its readings
+     * ([DefAction.COPY_WORD], [DefAction.copyReading]): the text goes onto
+     * the clipboard as a long press on a text view's does
+     * ([copyToClipboard]), with the long press's haptic, which a view's long
+     * click gives by itself and the page's hold does not. The document's
+     * own to do, the same on every surface: no host hears of it, and it is
+     * no press of the row ([perform]), so a row waiting to be brought into
+     * view goes on waiting. A hold on a reading the row no longer draws
+     * copies nothing.
+     */
+    private fun copyHeld(row: DefRow, action: String) {
+        val text = DefRowHtml.heldText(row, action) ?: return
+        view?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        copyToClipboard(ctx, text)
     }
 
     /** A tap or a controller's press of [action] on [row], for the host. A

@@ -265,8 +265,29 @@ internal object DefAction {
     }
 
     /** [act] when its element was held, not tapped (an element that asks
-     *  for it: a row's trailing button with [DefRow.Word.trailingHolds]). */
+     *  for it: a row's trailing button with [DefRow.Word.trailingHolds]).
+     *  An element with no tap of its own names its hold itself: a row's
+     *  word ([COPY_WORD]) and each of its readings ([copyReading]). */
     fun hold(act: String): String = "$act:hold"
+
+    private const val COPY = "copy"
+
+    /** A press held on a row's word, where it stands as the row's title:
+     *  copy the word. Never a tap's action: a tap there is the row's own. */
+    const val COPY_WORD = "$COPY:w"
+
+    /** A press held on reading [n] of a row's word, counted over the
+     *  readings the row draws: copy that reading. */
+    fun copyReading(n: Int): String = "$COPY:r:$n"
+
+    /** The reading a [copyReading] action names; null for any other action. */
+    fun copiedReading(action: String): Int? =
+        if (action.startsWith("$COPY:r:")) action.substring(COPY.length + 3).toIntOrNull() else null
+
+    /** Whether [action] is a held press that copies ([COPY_WORD],
+     *  [copyReading]), one that reads back whole or not: none of them is a
+     *  host's to hear ([DefinitionDocument]). */
+    fun copies(action: String): Boolean = action.startsWith("$COPY:")
 
     /** A sheet word's row: toggle it as the card's target. */
     const val TARGET = "target"

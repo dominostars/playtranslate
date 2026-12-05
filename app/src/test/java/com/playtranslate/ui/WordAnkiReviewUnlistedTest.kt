@@ -1,5 +1,6 @@
 package com.playtranslate.ui
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
 import android.os.Looper
@@ -16,7 +17,10 @@ import com.playtranslate.language.SourceLanguageEngine
 import com.playtranslate.language.SourceLanguageEngines
 import com.playtranslate.language.SourceLanguageProfiles
 import com.playtranslate.language.TokenSpan
+import com.playtranslate.model.DictionaryEntry
 import com.playtranslate.model.DictionaryResponse
+import com.playtranslate.model.Headword
+import com.playtranslate.model.Sense
 import com.playtranslate.vocab.HiddenWordsStore
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -29,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.util.ReflectionHelpers
 import java.util.concurrent.ConcurrentHashMap
@@ -40,7 +45,11 @@ import java.util.concurrent.ConcurrentHashMap
  * lookup was running for good; and its sentence tab marks the word through
  * the [CardTarget.unlisted] target the row hands it, the word among the
  * rows and selected, with no definition. A listed target that finds no row
- * still marks nothing.
+ * still marks nothing. And the editor's header, which every word's card
+ * has: a long press on its word copies the word, one on its reading the
+ * reading, and for a kana word a dictionary does list, whose accent is
+ * drawn on a line under it, that line copies the word without the accent's
+ * numbers.
  */
 @RunWith(RobolectricTestRunner::class)
 class WordAnkiReviewUnlistedTest {
@@ -58,6 +67,16 @@ class WordAnkiReviewUnlistedTest {
         override suspend fun preload(): PreloadResult = PreloadResult.Success
         override suspend fun tokenize(text: String): List<TokenSpan> = emptyList()
         override suspend fun lookup(word: String, reading: String?): DictionaryResponse? = null
+        override fun close() {}
+    }
+
+    /** A dictionary that lists one kana word, with its accent. */
+    private class CatEngine : SourceLanguageEngine {
+        override val profile = SourceLanguageProfiles[SourceLangId.JA]
+        override suspend fun preload(): PreloadResult = PreloadResult.Success
+        override suspend fun tokenize(text: String): List<TokenSpan> = emptyList()
+        override suspend fun lookup(word: String, reading: String?): DictionaryResponse? =
+            if (word == "ねこ") DictionaryResponse(listOf(CAT)) else null
         override fun close() {}
     }
 
@@ -133,13 +152,61 @@ class WordAnkiReviewUnlistedTest {
         assertEquals(emptySet<String>(), data.selectedWords)
     }
 
-    private fun open(sentence: String?, target: CardTarget?): ActivityController<Host> {
+    // Mutations: the header's word takes no long press; its reading's
+    // copies the word.
+    @Test
+    fun `a long press on the card's word copies it, and one on its reading copies the reading`() {
+        val controller = open(sentence = null, target = null)
+        // The header is the word host's first child: the word, then its
+        // reading. Never found by text, which the audio row shows too.
+        val header = view(controller).findViewById<ViewGroup>(R.id.wordAnkiWordHost).getChildAt(0) as ViewGroup
+        val word = header.getChildAt(0) as TextView
+        val reading = header.getChildAt(1) as TextView
+        assertEquals("precondition: the header's word", "ググる", word.text.toString())
+        assertEquals("precondition: the header's reading", "ぐぐる", reading.text.toString())
+        val clipboard = ctx.getSystemService(ClipboardManager::class.java)
+        fun clip() = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+
+        assertTrue("the long press is taken", word.performLongClick())
+        assertEquals("ググる", clip())
+        assertEquals(ctx.getString(R.string.toast_copied), ShadowToast.getTextOfLatestToast())
+
+        assertTrue(reading.performLongClick())
+        assertEquals("ぐぐる", clip())
+        assertEquals(2, ShadowToast.shownToastCount())
+    }
+
+    // Mutations: a kana word's accent line copies nothing, the card having
+    // no reading apart from the word; the line copies the text it shows.
+    @Test
+    fun `a kana word's accent line copies the word, without the accent's numbers it shows`() {
+        engines[SourceLangId.JA] = CatEngine()
+        val controller = open(sentence = null, target = null, word = "ねこ", reading = "")
+        fun line() =
+            (view(controller).findViewById<ViewGroup>(R.id.wordAnkiWordHost).getChildAt(0) as ViewGroup).getChildAt(1) as TextView
+        // The line is drawn once the card's own lookup has the entry.
+        settleUntil { line().visibility == View.VISIBLE }
+        assertEquals("precondition: the line shows the word under its accent", "ねこ [1]", line().text.toString())
+
+        assertTrue(line().performLongClick())
+
+        assertEquals("ねこ", ctx.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString())
+        assertEquals(ctx.getString(R.string.toast_copied), ShadowToast.getTextOfLatestToast())
+    }
+
+    /** The editor of [word], by default the word no dictionary lists. */
+    private fun open(
+        sentence: String?,
+        target: CardTarget?,
+        word: String = "ググる",
+        reading: String = "ぐぐる",
+    ): ActivityController<Host> {
         val controller = Robolectric.buildActivity(Host::class.java).setup()
         opened += controller
         // As the lens opens it for a row with no entry: no part of speech,
         // no definition.
         WordAnkiReviewSheet.newInstance(
-            "ググる", "ぐぐる", "", "", null,
+            word, reading, "", "", null,
             sentenceOriginal = sentence,
             sentenceTranslation = sentence?.let { "The cat googled it." },
             sentenceWordResults = sentence?.let { mapOf("猫" to Triple("ねこ", "cat", 0)) },
@@ -197,5 +264,12 @@ class WordAnkiReviewUnlistedTest {
 
     private companion object {
         const val SENTENCE = "ググった猫"
+
+        /** A kana word: no reading apart from itself, and an accent. */
+        val CAT = DictionaryEntry(
+            slug = "ねこ", packId = 2L, isCommon = false, tags = emptyList(), jlpt = emptyList(),
+            headwords = listOf(Headword(null, "ねこ", pitch = listOf(1))),
+            senses = listOf(Sense(listOf("cat"), listOf("noun"), emptyList(), emptyList(), emptyList())),
+        )
     }
 }

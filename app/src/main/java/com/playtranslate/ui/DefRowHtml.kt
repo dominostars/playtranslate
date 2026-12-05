@@ -22,9 +22,78 @@ import com.playtranslate.model.ReadingRow
  * row a tap on the row: a list's row is a tap target that opens its word,
  * and a link in its definitions would otherwise take that tap away.
  * `data-hold` makes a press held on the element its own action
- * ([DefAction.hold]).
+ * ([DefAction.hold]). With a value, the value is that action: an element
+ * with a hold and no tap of its own, which a row's word and each reading it
+ * draws are ([DefAction.COPY_WORD], [DefAction.copyReading]; what each
+ * copies is [heldText]'s to say).
  */
 internal object DefRowHtml {
+
+    /**
+     * The text a press held on [row]'s word or on one of its readings copies
+     * ([action]: [DefAction.COPY_WORD], [DefAction.copyReading]): the word,
+     * or the reading the row draws at that place. From the row, never from
+     * the page, where a reading with an accent has the accent's numbers
+     * after it. Null for a reading the row does not draw, for any other
+     * action, and for a row that is no word's.
+     */
+    fun heldText(row: DefRow, action: String): String? {
+        val reading = DefAction.copiedReading(action)
+        return when (row) {
+            is DefRow.Word -> when {
+                action == DefAction.COPY_WORD -> row.data.word
+                reading != null -> readings(row).drawn.getOrNull(reading)?.reading
+                else -> null
+            }
+            is DefRow.SheetWord -> when {
+                action == DefAction.COPY_WORD -> row.word
+                reading == 0 -> sheetReading(row)
+                else -> null
+            }
+            else -> null
+        }
+    }
+
+    /**
+     * A word row's readings as its head shows them. [drawn] is each reading
+     * the row draws as text of its own, in the order drawn (one beside the
+     * word, several on a line under the head): none for a stub, and none for
+     * a kana-only word, whose one reading would repeat the title, so the
+     * title itself carries the accent ([titlePitch], empty for every other
+     * word and for a stub).
+     */
+    private class Readings(val drawn: List<ReadingRow>, val titlePitch: List<Int>)
+
+    private fun readings(row: DefRow.Word): Readings {
+        val d = row.data
+        // Every reading in common-use order, or the lone one: the same rule,
+        // and the same kana-only case, as the native cell this replaced.
+        val all = d.readingRows.ifEmpty {
+            val inline = d.reading?.takeIf { it.isNotEmpty() }
+                ?: d.word.takeIf { d.pitch.isNotEmpty() && d.word.all(Deinflector::isKana) }
+            if (inline != null) listOf(ReadingRow(d.word, inline, d.pitch, false)) else emptyList()
+        }
+        val kanaOnly = all.size == 1 && all[0].reading == d.word
+        return when {
+            row.trailing == DefRow.Trailing.SHOW -> Readings(emptyList(), emptyList())
+            kanaOnly -> Readings(emptyList(), all[0].pitch)
+            else -> Readings(all, emptyList())
+        }
+    }
+
+    /**
+     * The kana a sheet word's row draws beside its word: the reading, or,
+     * for a kana word with an accent, the word again as the contour's
+     * surface (it has no separate reading). Null for a row that draws none,
+     * which a hidden word's is.
+     */
+    private fun sheetReading(row: DefRow.SheetWord): String? =
+        if (row.hidden) {
+            null
+        } else {
+            row.reading.takeIf { it.isNotBlank() }
+                ?: row.word.takeIf { row.pitch.isNotEmpty() && row.word.all(Deinflector::isKana) }
+        }
 
     /**
      * [row] as one element with the DOM id [domId]. [structured] maps a
@@ -69,15 +138,12 @@ internal object DefRowHtml {
             .append("\" id=\"").append(domId).append("\" data-row")
         if (!row.hidden) sb.append(" data-inert data-act=\"").append(DefAction.TARGET).append('"')
         sb.append("><div class=\"swt\"><div class=\"swl\" lang=\"").append(lang).append("\">")
-            .append("<span class=\"sww\">").append(htmlEscape(row.word)).append("</span>")
+            .append("<span class=\"sww\" data-hold=\"").append(DefAction.COPY_WORD).append("\">")
+            .append(htmlEscape(row.word)).append("</span>")
         if (!row.hidden) {
-            // A kana word has no separate reading but may have an accent:
-            // the kana is repeated as the contour's surface.
-            val pitchKana = row.reading.takeIf { it.isNotBlank() }
-                ?: row.word.takeIf { row.pitch.isNotEmpty() && row.word.all(Deinflector::isKana) }
-            if (pitchKana != null) {
-                sb.append("<span class=\"swr\">")
-                    .append(PitchAccentHtml.pitchAccentHtml(pitchKana, row.pitch).ifEmpty { htmlEscape(pitchKana) })
+            sheetReading(row)?.let { kana ->
+                sb.append("<span class=\"swr\" data-hold=\"").append(DefAction.copyReading(0)).append("\">")
+                    .append(PitchAccentHtml.pitchAccentHtml(kana, row.pitch).ifEmpty { htmlEscape(kana) })
                     .append("</span>")
             }
             if (row.stars.isNotEmpty()) {
@@ -311,16 +377,7 @@ internal object DefRowHtml {
     ): String {
         val d = row.data
         val stub = row.trailing == DefRow.Trailing.SHOW
-        // Every reading in common-use order, or the lone one: the same rule,
-        // and the same kana-only case, as the native cell this replaces.
-        val readings = d.readingRows.ifEmpty {
-            val inline = d.reading?.takeIf { it.isNotEmpty() }
-                ?: d.word.takeIf { d.pitch.isNotEmpty() && d.word.all(Deinflector::isKana) }
-            if (inline != null) listOf(ReadingRow(d.word, inline, d.pitch, false)) else emptyList()
-        }
-        // Kana-only: the reading would repeat the title, so the title itself
-        // carries the accent.
-        val kanaOnly = readings.size == 1 && readings[0].reading == d.word
+        val readings = readings(row)
 
         val sb = StringBuilder(1024)
         sb.append("<div class=\"row cell").append(if (stub) " stub" else "")
@@ -331,10 +388,13 @@ internal object DefRowHtml {
         // A head that keeps room at its end for the chevron (op).
         sb.append("><div class=\"head").append(if (row.opens) " op" else "")
             .append("\"><div class=\"title\" lang=\"").append(htmlEscape(sourceLang)).append("\">")
-        sb.append("<span class=\"w\">")
-        val titlePitch = if (!stub && kanaOnly) PitchAccentHtml.pitchAccentHtml(d.word, readings[0].pitch) else ""
-        sb.append(titlePitch.ifEmpty { htmlEscape(d.word) }).append("</span>")
-        if (!stub && readings.size == 1 && !kanaOnly) appendReading(sb, readings[0], bold = false)
+        // The word and each reading take a hold, which copies them, and no
+        // tap: a tap on them is the row's.
+        sb.append("<span class=\"w\" data-hold=\"").append(DefAction.COPY_WORD).append("\">")
+        sb.append(PitchAccentHtml.pitchAccentHtml(d.word, readings.titlePitch).ifEmpty { htmlEscape(d.word) })
+            .append("</span>")
+        // A lone reading stands beside the word; several go under the head.
+        if (readings.drawn.size == 1) appendReading(sb, readings.drawn[0], 0, bold = false)
         sb.append("</div>")
 
         // The buttons are one group: it stands beside the title while the
@@ -388,9 +448,9 @@ internal object DefRowHtml {
         sb.append("</div>")
         if (stub) return sb.append("</div>").toString()
 
-        if (readings.size > 1) {
+        if (readings.drawn.size > 1) {
             sb.append("<div class=\"rds\" lang=\"").append(htmlEscape(sourceLang)).append("\">")
-            readings.forEach { appendReading(sb, it, bold = it.bolded) }
+            readings.drawn.forEachIndexed { n, reading -> appendReading(sb, reading, n, bold = reading.bolded) }
             sb.append("</div>")
         }
         if (d.inflectedForms.isNotEmpty()) {
@@ -478,8 +538,10 @@ internal object DefRowHtml {
         sb.append("</div>")
     }
 
-    private fun appendReading(sb: StringBuilder, row: ReadingRow, bold: Boolean) {
-        sb.append("<span class=\"rd").append(if (bold) " b" else "").append("\">")
+    /** Reading number [n] of the readings its row draws ([Readings.drawn]). */
+    private fun appendReading(sb: StringBuilder, row: ReadingRow, n: Int, bold: Boolean) {
+        sb.append("<span class=\"rd").append(if (bold) " b" else "")
+            .append("\" data-hold=\"").append(DefAction.copyReading(n)).append("\">")
             .append(PitchAccentHtml.pitchAccentHtml(row.reading, row.pitch).ifEmpty { htmlEscape(row.reading) })
             .append("</span>")
     }

@@ -8,7 +8,10 @@ import com.playtranslate.R
 
 /** A long press's copy of a text on show: the Original's, the
  *  Translation's ([TranslationSectionBinder]), an Ask answer's
- *  ([AskSectionBinder]). The text goes onto the clipboard, then "Copied". */
+ *  ([AskSectionBinder]), and a word that stands as a title, or a reading
+ *  beside it: a definition row's ([DefinitionDocument]), the word page's
+ *  ([WordDetailBinder]), the Anki word card's ([WordAnkiReviewBinder]).
+ *  The text goes onto the clipboard, then "Copied". */
 internal fun copyToClipboard(ctx: Context, text: String) {
     ctx.getSystemService(ClipboardManager::class.java)
         .setPrimaryClip(ClipData.newPlainText("PlayTranslate", text))

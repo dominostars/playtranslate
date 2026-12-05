@@ -473,6 +473,10 @@ html, body { margin: 0; padding: 0; background: transparent; }
    scroll anchoring when content changes. */
 html, body { overflow-anchor: none; }
 * { touch-action: pan-x; }
+/* A press held on an element that takes a hold is the hold's alone: the
+   engine's own long press, which comes before the page's, selects no text
+   under it. */
+[data-hold] { -webkit-user-select: none; user-select: none; }
 body::after { content: ''; display: block; height: calc(100vh + 2px); }
 body {
   color: var(--pt-fg);
@@ -1017,9 +1021,15 @@ button.act:active, .act.cur { background: var(--pt-press); }
   }, { passive: true });
 
   // A press held on an element that asks for it (data-hold) reports that
-  // element's action as held, and is not also a tap. The timer dies with
-  // the touch: a finger that moves away, lifts, or loses the gesture to the
-  // host's scroll.
+  // element's action as held, and is not also a tap. An element with a hold
+  // and no tap of its own (a row's word, a reading) names the hold's action
+  // itself, as the attribute's value. The timer dies with the touch: a
+  // finger that moves away, lifts, or loses the gesture to the host's
+  // scroll. And with the element: one that is redrawn under the finger
+  // takes the rest of its touch with it, the lift included, so nothing here
+  // would hear the finger go and a tap would end as a hold. Once a hold has
+  // fired its row no longer looks pressed, whoever's the press was: the tap
+  // it would have been is off.
   var holdTimer = null, held = false, holdX = 0, holdY = 0;
   function endHold() {
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
@@ -1035,9 +1045,12 @@ button.act:active, .act.cur { background: var(--pt-press); }
     holdY = e.touches[0].clientY;
     holdTimer = setTimeout(function () {
       holdTimer = null;
+      if (!el.isConnected) return;
       held = true;
+      unpressed = row;
+      row.classList.add('np');
       if (window.PTBridge && window.PTBridge.onAction) {
-        window.PTBridge.onAction(row.id, el.getAttribute('data-act') + ':hold');
+        window.PTBridge.onAction(row.id, el.getAttribute('data-hold') || (el.getAttribute('data-act') + ':hold'));
       }
     }, 500);
   }, { passive: true });

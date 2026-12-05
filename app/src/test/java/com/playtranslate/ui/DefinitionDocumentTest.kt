@@ -2,16 +2,20 @@ package com.playtranslate.ui
 
 import android.graphics.Rect
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContextWrapper
 import android.content.res.Resources
 import android.os.Bundle
 import android.os.Looper
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.webkit.WebView
 import android.widget.FrameLayout
 import com.playtranslate.R
 import com.playtranslate.model.ImportedSense
 import com.playtranslate.model.ImportedSenseGroup
+import com.playtranslate.model.ReadingRow
 import com.playtranslate.yomitan.YomitanDataStore
 import com.playtranslate.yomitan.YomitanDictionaryStore
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowToast
 import java.io.File
 
 /**
@@ -45,8 +50,9 @@ import java.io.File
  * death is recovered once per content and the notice shows the second
  * time; a document with nothing to draw takes no shell; the view is a
  * focus stop only while a row offers something to act on; a dictionary
- * store that fails costs a chunk its styling, never its rows; and a row that
- * gains dictionary content under its id is fed again, not patched.
+ * store that fails costs a chunk its styling, never its rows; a row that
+ * gains dictionary content under its id is fed again, not patched; and a
+ * hold on a row's word or on a reading copies it here, for every host.
  */
 @RunWith(RobolectricTestRunner::class)
 class DefinitionDocumentTest {
@@ -328,6 +334,55 @@ class DefinitionDocumentTest {
         assertEquals(listOf("w1" to DefAction.SPEAK), actions)
         tap("k99", DefAction.OPEN)
         assertEquals("a row the document does not hold is no tap", 1, actions.size)
+    }
+
+    private fun clip(): String? =
+        activity.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
+
+    // Mutations: the copy handed to the host, in place of the document's own
+    // or as well; a reading's hold copying the word, or another reading; a
+    // reading the row does not draw copying something, or raising the toast.
+    @Test fun `a hold on a row's word or on a reading copies it, with the Copied toast and the long press's haptic, and no host hears of it`() {
+        val today = DefRow.Word(
+            "today",
+            WordDefinitionData(
+                word = "今日", reading = null, senses = listOf(SenseDisplay(emptyList(), "today", emptyList())),
+                freqScore = 0, isCommon = false,
+            ).copy(
+                readingRows = listOf(
+                    ReadingRow("今日", "きょう", listOf(1), true),
+                    ReadingRow("今日", "こんにち", listOf(0), false),
+                ),
+            ),
+            speak = DefRow.Speak.IDLE, trailing = DefRow.Trailing.HIDE,
+        )
+        doc.setRows(listOf(today, row("w1")), "ja")
+        pageReady()
+        assertEquals("precondition: no haptic yet", -1, shadowOf(view).lastHapticFeedbackPerformed())
+
+        tap("k0", DefAction.COPY_WORD)
+        assertEquals("今日", clip())
+        assertEquals(activity.getString(R.string.toast_copied), ShadowToast.getTextOfLatestToast())
+        assertEquals(HapticFeedbackConstants.LONG_PRESS, shadowOf(view).lastHapticFeedbackPerformed())
+
+        tap("k0", DefAction.copyReading(1))
+        assertEquals("the reading alone, without its accent's numbers", "こんにち", clip())
+        tap("k0", DefAction.copyReading(0))
+        assertEquals("きょう", clip())
+        tap("k1", DefAction.COPY_WORD)
+        assertEquals("the row the hold was on", "w1", clip())
+        assertEquals(4, ShadowToast.shownToastCount())
+
+        // A reading the row does not draw, and a copy that names none.
+        activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("test", "kept"))
+        tap("k0", DefAction.copyReading(2))
+        tap("k1", DefAction.copyReading(0))
+        tap("k0", "copy:r:x")
+        tap("k99", DefAction.COPY_WORD)
+        assertEquals("the clipboard is as it was", "kept", clip())
+        assertEquals("no toast", 4, ShadowToast.shownToastCount())
+
+        assertTrue("none of it was the host's: $actions", actions.isEmpty())
     }
 
     // Mutations: the label's box is the ring's; a row with no label, or a

@@ -9,6 +9,7 @@ import com.playtranslate.model.ImportedSenseGroup
 import com.playtranslate.model.ReadingRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -22,7 +23,9 @@ import org.robolectric.RobolectricTestRunner
  * the headword rules it shares with the native row it replaced (one reading
  * inline, several below with the occurrence bold, a kana-only word carrying
  * its own accent, the conjugation line capped), the hidden word's stub, and
- * the body's order with the preview clamp on structured imports only. And
+ * the body's order with the preview clamp on structured imports only, and
+ * the hold a row's word and each reading it draws take, with what each
+ * copies ([DefRowHtml.heldText]). And
  * the two rows of a word's own page: a sense (its number column, eyebrow,
  * note and examples) and the imported block, which is the dictionaries' own
  * markup when there is structured content and page senses when there is none.
@@ -96,7 +99,7 @@ class DefRowHtmlTest {
 
     @Test fun `one reading sits beside the word, in the source language`() {
         val h = html()
-        assertTrue(h, h.contains("<div class=\"title\" lang=\"ja\"><span class=\"w\">食べる</span><span class=\"rd\">たべる</span></div>"))
+        assertTrue(h, h.contains("<div class=\"title\" lang=\"ja\"><span class=\"w\" data-hold=\"copy:w\">食べる</span><span class=\"rd\" data-hold=\"copy:r:0\">たべる</span></div>"))
         assertFalse(h, h.contains("class=\"rds\""))
     }
 
@@ -110,13 +113,13 @@ class DefRowHtmlTest {
             ),
         )
         assertTrue(h, h.contains("</span></div>"))
-        assertTrue(h, h.contains("<div class=\"rds\" lang=\"ja\"><span class=\"rd b\">きょう</span><span class=\"rd\">こんにち</span></div>"))
-        assertFalse("no inline reading beside the title", h.contains("<span class=\"w\">食べる</span><span class=\"rd"))
+        assertTrue(h, h.contains("<div class=\"rds\" lang=\"ja\"><span class=\"rd b\" data-hold=\"copy:r:0\">きょう</span><span class=\"rd\" data-hold=\"copy:r:1\">こんにち</span></div>"))
+        assertFalse("no inline reading beside the title", h.contains("<span class=\"w\" data-hold=\"copy:w\">食べる</span><span class=\"rd"))
     }
 
     @Test fun `a kana-only word carries its accent on the title and repeats no reading`() {
         val h = html(data(word = "ねこ", reading = null).copy(pitch = listOf(1)))
-        assertTrue(h, h.contains("<span class=\"w\"><span class=\"pa\">"))
+        assertTrue(h, h.contains("<span class=\"w\" data-hold=\"copy:w\"><span class=\"pa\">"))
         assertFalse(h, h.contains("class=\"rd"))
     }
 
@@ -245,7 +248,7 @@ class DefRowHtmlTest {
     @Test fun `a hidden word is a stub, the word and the eye that shows it`() {
         val h = html(data().copy(pitch = listOf(1), inflectedForms = listOf(InflectedForm("食べた", emptyList()))), trailing = DefRow.Trailing.SHOW)
         assertTrue(h, h.startsWith("<div class=\"row cell stub\" id=\"k7\""))
-        assertTrue(h, h.contains("<span class=\"w\">食べる</span></div>"))
+        assertTrue(h, h.contains("<span class=\"w\" data-hold=\"copy:w\">食べる</span></div>"))
         assertTrue("the speak column keeps its place, untappable", h.contains("<span class=\"act speak ghost\"></span>"))
         assertFalse(h, h.contains("data-act=\"speak\""))
         assertTrue(h, h.contains("aria-label=\"${ctx.getString(R.string.hidden_word_show_content_description)}\""))
@@ -489,8 +492,95 @@ class DefRowHtmlTest {
     @Test fun `a trailing button that holds says so to the page`() {
         val holds = html(trailing = DefRow.Trailing.ANKI, trailingHolds = true)
         assertTrue(holds, holds.contains("data-act=\"trailing\" data-hold aria-label="))
-        assertFalse(html(trailing = DefRow.Trailing.ANKI).contains("data-hold"))
+        // The row's word and reading hold too, each with an action of its own.
+        assertFalse(html(trailing = DefRow.Trailing.ANKI).contains("data-act=\"trailing\" data-hold"))
         assertEquals("trailing:hold", DefAction.hold(DefAction.TRAILING))
+    }
+
+    // ── A hold on a row's word, or on a reading ─────────────────────────
+
+    private fun wordRow(data: WordDefinitionData = data(), trailing: DefRow.Trailing? = DefRow.Trailing.HIDE) =
+        DefRow.Word("id", data, trailing = trailing)
+
+    /** The copies [row]'s markup offers a hold for, in the order drawn. */
+    private fun holds(row: DefRow): List<String> =
+        Regex("data-hold=\"(copy:[^\"]*)\"").findAll(pageRow(row)).map { it.groupValues[1] }.toList()
+
+    /** What each of those holds copies. */
+    private fun copied(row: DefRow): List<String?> = holds(row).map { DefRowHtml.heldText(row, it) }
+
+    private val today = listOf(
+        ReadingRow("今日", "きょう", emptyList(), true),
+        ReadingRow("今日", "こんにち", emptyList(), false),
+    )
+
+    // Mutations: a reading's hold numbered from one, or every reading's the
+    // same; the copy read from the reading before it; a stub or a kana-only
+    // word answering for a reading it does not draw.
+    @Test fun `a row's word and each reading it draws take a hold, and each copies its own text`() {
+        // One reading, beside the word.
+        assertEquals(listOf("copy:w", "copy:r:0"), holds(wordRow()))
+        assertEquals(listOf("食べる", "たべる"), copied(wordRow()))
+        // Several, under the head, numbered as drawn.
+        val several = wordRow(data().copy(readingRows = today))
+        assertEquals(listOf("copy:w", "copy:r:0", "copy:r:1"), holds(several))
+        assertEquals(listOf("食べる", "きょう", "こんにち"), copied(several))
+        // A kana-only word: its title alone.
+        val kana = wordRow(data(word = "ねこ", reading = null).copy(pitch = listOf(1)))
+        assertEquals(listOf("copy:w"), holds(kana))
+        // A hidden word's stub: the word alone, whatever readings it has.
+        for (stub in listOf(wordRow(trailing = DefRow.Trailing.SHOW), several.copy(trailing = DefRow.Trailing.SHOW))) {
+            assertEquals(listOf("copy:w"), holds(stub))
+            assertEquals(listOf("食べる"), copied(stub))
+        }
+        // A reading a row does not draw copies nothing.
+        val undrawn = listOf(
+            wordRow() to 1, several to 2, kana to 0,
+            wordRow(trailing = DefRow.Trailing.SHOW) to 0, several.copy(trailing = DefRow.Trailing.SHOW) to 1,
+        )
+        for ((row, n) in undrawn) assertNull("reading $n of ${holds(row)}", DefRowHtml.heldText(row, DefAction.copyReading(n)))
+    }
+
+    // Mutation: the copy taken from what the page draws.
+    @Test fun `what a hold copies has none of the accent's numbers the page draws after a reading`() {
+        val accented = wordRow(data().copy(pitch = listOf(2)))
+        assertTrue("precondition: the numbers are drawn", pageRow(accented).contains("[2]"))
+        assertEquals(listOf("食べる", "たべる"), copied(accented))
+        val kana = wordRow(data(word = "ねこ", reading = null).copy(pitch = listOf(1)))
+        assertTrue("precondition: the numbers are drawn", pageRow(kana).contains("[1]"))
+        assertEquals(listOf("ねこ"), copied(kana))
+    }
+
+    // Mutations: the sheet row's reading left with no hold; a kana word's
+    // accent line copying nothing; a hidden word answering for its reading.
+    @Test fun `a sheet word's word and reading take the same holds`() {
+        assertEquals(listOf("copy:w", "copy:r:0"), holds(sheetWord()))
+        assertEquals(listOf("猫", "ねこ"), copied(sheetWord()))
+        assertNull("it draws one reading", DefRowHtml.heldText(sheetWord(), DefAction.copyReading(1)))
+        // A kana word with an accent: the kana is drawn again under its
+        // contour, and that is what its hold copies.
+        val kana = sheetWord().copy(word = "ねこ", reading = "", pitch = listOf(1))
+        assertEquals(listOf("copy:w", "copy:r:0"), holds(kana))
+        assertEquals(listOf("ねこ", "ねこ"), copied(kana))
+        // No reading drawn, no hold for one: a word with none, a hidden word.
+        for (bare in listOf(sheetWord().copy(reading = ""), sheetWord(hidden = true))) {
+            assertEquals(listOf("copy:w"), holds(bare))
+            assertEquals(listOf("猫"), copied(bare))
+            assertNull(DefRowHtml.heldText(bare, DefAction.copyReading(0)))
+        }
+    }
+
+    @Test fun `no other action copies, and no other row`() {
+        val others = listOf(
+            DefAction.OPEN, DefAction.TRAILING, DefAction.hold(DefAction.TRAILING), DefAction.TARGET,
+            "copy", "copy:", "copy:r", "copy:r:", "copy:r:x", "copy:r:-1", "copy:w:0", "",
+        )
+        for (act in others) {
+            assertNull(act, DefRowHtml.heldText(wordRow(data().copy(readingRows = today)), act))
+            assertNull(act, DefRowHtml.heldText(sheetWord(), act))
+        }
+        assertNull(DefRowHtml.heldText(DefRow.More("m", "more"), DefAction.COPY_WORD))
+        assertNull(DefRowHtml.heldText(DefRow.More("m", "more"), DefAction.copyReading(0)))
     }
 
     private fun pageRow(row: DefRow, structured: Map<Long, String> = emptyMap()): String =
@@ -726,9 +816,9 @@ class DefRowHtmlTest {
     @Test fun `a sheet word is the target toggle, with its eye and the first line of its meaning`() {
         val h = pageRow(sheetWord())
         assertTrue(h, h.startsWith("<div class=\"row sw\" id=\"k7\" data-row data-inert data-act=\"target\">"))
-        assertTrue(h, h.contains("<span class=\"sww\">猫</span><span class=\"swr\">ねこ</span><span class=\"sws\">\u2605\u2605</span>"))
+        assertTrue(h, h.contains("<span class=\"sww\" data-hold=\"copy:w\">猫</span><span class=\"swr\" data-hold=\"copy:r:0\">ねこ</span><span class=\"sws\">\u2605\u2605</span>"))
         // The word's language, which the stylesheet's weight rule reads.
-        assertTrue(h, h.contains("<div class=\"swl\" lang=\"ja\"><span class=\"sww\">"))
+        assertTrue(h, h.contains("<div class=\"swl\" lang=\"ja\"><span class=\"sww\" "))
         assertEquals(h, 1, h.count("data-act=\"trailing\" aria-label=\"Hide word\""))
         assertTrue(h, h.contains("<div class=\"swd swm\">cat</div>"))
         assertFalse(h, h.contains("feline") || h.contains("class=\"au"))

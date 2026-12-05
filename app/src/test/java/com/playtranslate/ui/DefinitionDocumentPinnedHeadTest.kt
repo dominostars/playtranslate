@@ -1,6 +1,7 @@
 package com.playtranslate.ui
 
 import android.app.Activity
+import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
@@ -9,6 +10,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -307,6 +309,24 @@ class DefinitionDocumentPinnedHeadTest {
         hostChanges("w1", changeFor(DefAction.EXPLAIN))
         doc.layoutForTest(300, redrawn = setOf("w1"))
         assertEquals("a head in its own place opens its answer under it, on screen", 350, scroll.scrollY)
+    }
+
+    // Mutation: a hold's copy taken as a press of the row, which ends the
+    // press before it.
+    @Test fun `a hold that copies a row's word is no press, and the row a tap changed is still brought to the top`() {
+        scrollDocumentTo(450)
+        doc.activate("w1", DefAction.EXPLAIN)
+        // The page's report of a hold on the word of w1, the row set's second.
+        val bridge = shadowOf(frame.pageView as WebView).getJavascriptInterface("PTBridge")
+        bridge.javaClass.getMethod("onAction", String::class.java, String::class.java)
+            .invoke(bridge, "k1", DefAction.COPY_WORD)
+        idle()
+        val clip = activity.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
+        assertEquals("precondition: the hold copied the row's word", "w1", clip)
+        assertEquals("the host heard the tap alone", listOf("w1" to DefAction.EXPLAIN), actions)
+        hostChanges("w1", changeFor(DefAction.EXPLAIN))
+        doc.layoutForTest(300, redrawn = setOf("w1"))
+        assertEquals("its head in its own place at the top", 100 + 300, scroll.scrollY)
     }
 
     private companion object {

@@ -13,6 +13,9 @@ import org.junit.Test
  * made from, whatever they are written with; it is safe where the page
  * writes it (an attribute, and the selector a cursor is drawn by); two links
  * to one word in a row are two actions; and no other action reads as one.
+ * And the held press that copies a row's word or one of its readings
+ * ([DefAction.COPY_WORD], [DefAction.copyReading]): a reading's number reads
+ * back, and a copy is no other action, nor another action a copy.
  */
 class DefActionTest {
 
@@ -26,6 +29,16 @@ class DefActionTest {
         "naïve" to null,
         "~_-." to null,
     )
+
+    /** Every action that is neither a reference nor a held copy. */
+    private val others = listOf(
+        DefAction.OPEN, DefAction.SPEAK, DefAction.TRAILING, DefAction.hold(DefAction.TRAILING),
+        DefAction.MORE, DefAction.EXPLAIN, DefAction.EXPLAIN_CLOSE, DefAction.EXPLAIN_RETRY,
+        DefAction.TARGET, DefAction.AUDIO, DefAction.SOURCE, DefAction.REMOVE,
+        DefAction.removeItem(2), DefAction.dictionary(1), DefAction.OWN_DICTIONARY, "",
+    )
+
+    private val copies = listOf(DefAction.COPY_WORD, DefAction.copyReading(0), DefAction.copyReading(12))
 
     @Test fun `a reference reads back as the word and the reading it names`() {
         for ((term, reading) in words) {
@@ -57,17 +70,34 @@ class DefActionTest {
     }
 
     @Test fun `no other action reads as a reference, and a reference as no other`() {
-        val others = listOf(
-            DefAction.OPEN, DefAction.SPEAK, DefAction.TRAILING, DefAction.hold(DefAction.TRAILING),
-            DefAction.MORE, DefAction.EXPLAIN, DefAction.EXPLAIN_CLOSE, DefAction.EXPLAIN_RETRY,
-            DefAction.TARGET, DefAction.AUDIO, DefAction.SOURCE, DefAction.REMOVE,
-            DefAction.removeItem(2), DefAction.dictionary(1), DefAction.OWN_DICTIONARY, "",
-        )
-        for (other in others) assertNull(other, DefAction.referenceOf(other))
+        for (other in others + copies) assertNull(other, DefAction.referenceOf(other))
         val ref = DefAction.reference(1, "猫", null)
         assertNull(DefAction.dictionaryIndex(ref))
         assertNull(DefAction.removedItem(ref))
         assertNull(DefAction.fallback(ref))
+    }
+
+    // Mutations: a reading's number read from the wrong place in the action;
+    // the word's copy reading as a reading's.
+    @Test fun `a held copy reads back as its reading's number, and is no other action`() {
+        for (n in listOf(0, 1, 12)) assertEquals(n, DefAction.copiedReading(DefAction.copyReading(n)))
+        assertNull(DefAction.copiedReading(DefAction.COPY_WORD))
+        assertNotEquals(DefAction.copyReading(0), DefAction.copyReading(1))
+        for (act in copies) {
+            assertTrue(act, DefAction.copies(act))
+            assertNull(act, DefAction.dictionaryIndex(act))
+            assertNull(act, DefAction.removedItem(act))
+            assertNull(act, DefAction.fallback(act))
+        }
+        // One that names no reading is a copy still, so that no host hears it.
+        for (act in listOf("copy:r:", "copy:r:x", "copy:x")) {
+            assertTrue(act, DefAction.copies(act))
+            assertNull(act, DefAction.copiedReading(act))
+        }
+        for (other in others + DefAction.reference(1, "猫", null)) {
+            assertFalse(other, DefAction.copies(other))
+            assertNull(other, DefAction.copiedReading(other))
+        }
     }
 
     @Test fun `a reference that does not read back whole names nothing`() {
