@@ -41,12 +41,14 @@ internal object DefinitionsDocument {
 
     /** Theme palette for the shell, resolved by the host surface from its
      *  own themed context ([com.playtranslate.themeColor] + [cssHex]).
-     *  [panel] must be the surface's real panel color, opaque, as it is seen:
+     *  [panel] must be the colour the surface's panel is drawn in, opaque:
      *  it backs `--background-color`, which dictionary dark-mode CSS
      *  composites against (Jitendex mixes it into its info boxes), and it is
-     *  the band a pinned word head stands on, which hides what scrolls under
-     *  it. A surface whose card lets something show through gives the card
-     *  as seen over it (the capture sheet's Words card). */
+     *  the band a word's head stands on, which hides what scrolls under a
+     *  pinned one. The band is one flat colour, so it matches only a panel
+     *  that is one flat colour: a surface whose other cards let something
+     *  show through draws this one opaque (the capture sheet's Words card,
+     *  [WordRowsBinder]). */
     class Tokens(
         val text: Int,
         val textMuted: Int,

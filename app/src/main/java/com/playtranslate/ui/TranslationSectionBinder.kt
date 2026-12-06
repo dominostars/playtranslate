@@ -30,8 +30,9 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /** A results section card's fill at [alpha] (0 to 1) of the theme's card
- *  colour: what the capture sheet tints every section's card with so its
- *  frosted backdrop shows faintly through. */
+ *  colour: what the capture sheet tints its section cards with so its
+ *  frosted backdrop shows faintly through. Its Words card is the exception:
+ *  this fill over the sheet's own colour, opaque ([WordRowsBinder]). */
 internal fun sectionCardFill(ctx: Context, alpha: Float): Int {
     val card = ctx.themeColor(R.attr.ptCard)
     return Color.argb(

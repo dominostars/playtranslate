@@ -1257,8 +1257,8 @@ internal object DocNav {
 /** The theme of a document that sits in one of the app's cards, its text
  *  sized from [baseFontSizePx], its rows in two columns on a wide page when
  *  [twoColumnsWhenWide] (the results' Words card only), on a card of
- *  [panel]: the theme's card colour, or the card as seen where it lets
- *  something show through ([DefinitionsDocument.Tokens.panel]). */
+ *  [panel]: the theme's card colour, or the opaque colour a host draws its
+ *  card in instead ([DefinitionsDocument.Tokens.panel]). */
 internal fun cardDocTheme(
     ctx: Context,
     baseFontSizePx: Float,

@@ -14,20 +14,19 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import com.playtranslate.CaptureSession
 import com.playtranslate.CaptureState
 import com.playtranslate.OcrManager
 import com.playtranslate.OneShotOverlayData
 import com.playtranslate.OverlayMode
+import com.google.android.material.card.MaterialCardView
 import com.playtranslate.Prefs
 import com.playtranslate.R
 import com.playtranslate.model.TextSegment
 import com.playtranslate.model.TranslationResult
 import com.playtranslate.overlay.OverlayHost
 import com.playtranslate.overlay.OwnWindows
-import com.playtranslate.themeColor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
@@ -804,18 +803,16 @@ class CaptureSheetHeldHeightTest {
 
     // ── The band's colour ───────────────────────────────────────────────
 
-    @Test fun `the Words list's page sits on the card as it is seen, opaque`() {
+    @Test fun `the Words card is one opaque colour, the one its page's band is drawn in`() {
         val o = openFitting()
         val words: WordRowsBinder = o.field("wordRows")
         val document: DefinitionDocument = words.field<WordRowList<*>>("list").field("document")
         val theme = document.field<() -> DefinitionsDocument.DocTheme>("theme").invoke()
-        val sheetCtx: Context = o.field("ctx")
-        val expected = ColorUtils.compositeColors(
-            sectionCardFill(sheetCtx, constFloat("CARD_FILL_ALPHA")),
-            sheetCtx.themeColor(R.attr.ptBg),
-        )
-        assertEquals(Integer.toHexString(expected), Integer.toHexString(theme.tokens.panel))
-        assertEquals("opaque", 0xFF, theme.tokens.panel ushr 24)
-        assertNotEquals("not the theme's card colour", sheetCtx.themeColor(R.attr.ptCard), theme.tokens.panel)
+        val card = words.field<MaterialCardView>("card").cardBackgroundColor.defaultColor
+        assertEquals("opaque", 0xFF, card ushr 24)
+        assertEquals(Integer.toHexString(card), Integer.toHexString(theme.tokens.panel))
+        // The sheet's other cards keep the fill that lets the frost through.
+        val ask = o.field<View>("sections").findViewById<MaterialCardView>(R.id.cardAsk)
+        assertTrue("precondition: the sheet tints its cards", ask.cardBackgroundColor.defaultColor ushr 24 < 0xFF)
     }
 }

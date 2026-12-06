@@ -1045,10 +1045,10 @@ class CaptureResultOverlay(
         b.onSourceTextHeightChanged = { if (!dismissed) autoSizeAndFit() }
         val cardAlpha = if (opaqueBackgroundBoost) CARD_FILL_ALPHA_NO_IMAGE else CARD_FILL_ALPHA
         b.setCardFillAlpha(cardAlpha)
-        for (card in listOf(R.id.cardAsk, R.id.cardWords)) {
-            sections.findViewById<MaterialCardView>(card)
-                ?.setCardBackgroundColor(sectionCardFill(ctx, cardAlpha))
-        }
+        // The Words card is not tinted here: it is one opaque colour, its
+        // binder's to fill (below).
+        sections.findViewById<MaterialCardView>(R.id.cardAsk)
+            ?.setCardBackgroundColor(sectionCardFill(ctx, cardAlpha))
         b.onChooseOcr = {
             val r = lastResult
             val p = r?.ocrProvenance
@@ -1103,10 +1103,13 @@ class CaptureResultOverlay(
                 override fun onWordTapped(row: RowState, explanation: Explanation?) = openWordRow(row, explanation)
                 override fun onAskNeedsLlm() = showAskNeedsLlm()
             },
-            // The card as it is seen: its translucent fill over the sheet's
-            // own colour, which stands in for the frosted game behind it (a
-            // few percent of what shows through). A pinned word head's band
-            // is drawn in it.
+            // The Words card is one opaque colour: the other cards' fill over
+            // the sheet's own colour. A word's head in its page stands on a
+            // band that hides what scrolls under it, and a flat band matches
+            // only a flat card, so this card alone shows none of the frosted
+            // game (a few percent of it shows through the others). Over a
+            // fill that let the game through, every head stood on a stripe
+            // wherever the game's colour was far from the sheet's.
             cardColor = ColorUtils.compositeColors(sectionCardFill(ctx, cardAlpha), ctx.themeColor(R.attr.ptBg)),
         )
         // The card asks for its rows whenever it is shown and may need them;

@@ -638,8 +638,8 @@ internal fun wordRowList(
      *  ([DefinitionsDocument.DocTheme.twoColumnsWhenWide]): the results'
      *  Words card only. */
     twoColumnsWhenWide: Boolean = false,
-    /** The card's colour as seen ([cardDocTheme]'s panel); null for the
-     *  theme's card colour. */
+    /** The opaque colour the card is drawn in ([cardDocTheme]'s panel);
+     *  null for the theme's card colour. */
     cardColor: Int? = null,
     /** The page laid the rows out ([WordRowList]'s own `onLayout`). */
     onLayout: () -> Unit = {},

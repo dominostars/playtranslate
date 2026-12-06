@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.annotation.VisibleForTesting
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import com.google.android.material.card.MaterialCardView
 import com.playtranslate.AnkiManager
 import com.playtranslate.Prefs
 import com.playtranslate.R
@@ -101,10 +102,12 @@ class WordRowsBinder(
     private val ctx: Context,
     private val prefs: Prefs,
     private val host: Host,
-    /** The Words card's colour as it is seen, where the card lets what is
-     *  behind it show through (the capture sheet's), for the band a pinned
-     *  word head stands on ([cardDocTheme]); null for an opaque card of the
-     *  theme's card colour. */
+    /** The colour of the Words card where it is not the theme's card colour
+     *  (the capture sheet's), opaque. The card is filled with it here and
+     *  its page is told it ([cardDocTheme]), so the band a word's head
+     *  stands on, which the page draws in that colour, is the card's own by
+     *  construction. Null for the theme's card colour, which the layout
+     *  fills the card with. */
     cardColor: Int? = null,
 ) {
     interface Host {
@@ -138,7 +141,9 @@ class WordRowsBinder(
     val container: LinearLayout = root.findViewById(R.id.mainWordsContainer)
     private val loadingText: TextView = root.findViewById(R.id.tvMainWordsLoading)
     private val noWordsText: TextView = root.findViewById(R.id.tvNoWords)
-    private val card: View = root.findViewById(R.id.cardWords)
+    private val card: MaterialCardView = root.findViewById<MaterialCardView>(R.id.cardWords).apply {
+        cardColor?.let(::setCardBackgroundColor)
+    }
     private val header: SectionHeaderRow = root.findViewById(R.id.wordsHeaderRow)
     private val label: TextView = root.findViewById(R.id.labelWords)
 

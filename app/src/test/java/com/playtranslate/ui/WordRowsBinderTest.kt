@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
+import com.google.android.material.card.MaterialCardView
 import com.playtranslate.Prefs
 import com.playtranslate.R
 import com.playtranslate.ask.AskSentence
@@ -1385,7 +1386,7 @@ class WordRowsBinderTest {
     }
 
     @Test
-    fun `the card's page sits on the theme's card colour, or on the colour its host says the card is seen as`() {
+    fun `the card's page sits on the theme's card colour, or on the colour its host gives, which the card is then filled with`() {
         binder.render(settled())
         val card = DefinitionsDocument.cssHex(activity.themeColor(R.attr.ptCard))
         val theme = firstScriptRunIn(binder.container)
@@ -1408,6 +1409,10 @@ class WordRowsBinderTest {
         onCard.render(settled())
         val seenTheme = firstScriptRunIn(onCard.container)
         assertTrue(seenTheme, seenTheme.contains("\"--pt-panel\":\"#345678\""))
+        assertEquals(
+            "the card is that colour too",
+            seen, other.findViewById<MaterialCardView>(R.id.cardWords).cardBackgroundColor.defaultColor,
+        )
         // The row chrome's band behind a pinned head is that colour.
         assertTrue(DefinitionsDocument.documentShellHtml().contains("background: var(--pt-panel);"))
     }
