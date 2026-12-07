@@ -13,7 +13,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Rect
@@ -90,6 +89,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.AskSession
 import com.playtranslate.ask.CarriedAnswer
@@ -456,12 +456,14 @@ class CaptureResultOverlay(
      *  in its sliver, beneath it otherwise. The parked strip is exactly the
      *  bottom band a bottom-anchored dialogue's translation lands in, so a
      *  box that reaches into it is drawn over the strip rather than cut off
-     *  by it; a box that would draw over the hint row moves the row into the
-     *  widest stretch the boxes leave uncovered, or drops it to its glyph
-     *  ([placeSliverHint]), and a strip covered end to end hides even that
-     *  but not the tap (the root claims
-     *  every touch in the band before any child sees it, and the edge ring
-     *  still says an overlay is up). The moment the sheet
+     *  by it; a box that would draw over the hint row shrinks the strip to
+     *  the widest stretch the boxes leave uncovered, its row with it, the
+     *  row down to its glyph where that stretch is narrow
+     *  ([placeSliverHint]). Where the boxes leave no stretch a strip fits,
+     *  it stays the full width beneath them, and one covered end to end
+     *  hides even the glyph but not the tap (the root claims every touch in
+     *  the band before any child sees it, and the edge ring still says an
+     *  overlay is up). The moment the sheet
      *  starts growing the boxes go back beneath it, so a sheet being read
      *  never has a box over its content. Driven from [applyCollapseCrossfade]
      *  — the parked look and this order are one state, decided in one
@@ -491,16 +493,17 @@ class CaptureResultOverlay(
     /** The parked strip's hint, sliver-only (see the body's addView): a
      *  touch glyph and "Tap for more options", the unit the collapse
      *  crossfade drives ([applyCollapseCrossfade]). Laid out centred and
-     *  slid by translationX to wherever [placeSliverHint] puts it beside
-     *  the on-frame boxes. It reads the same while the capture is still
+     *  slid by translationX to the centre of the strip, wherever
+     *  [placeSliverHint] puts that beside the on-frame boxes. It reads the
+     *  same while the capture is still
      *  working: the mode pill's spinner is that sign ([updateModeControl]),
      *  and a tap here opens the status ([userExpandFromSliver]). */
     private val sliverHint = TextView(ctx)
 
     /** Whether the hint shows its text or only its leading glyph:
      *  [placeSliverHint]'s verdict, false when a box would draw over the
-     *  centred hint and the widest stretch of the parked strip the boxes
-     *  leave uncovered can't seat the text. Read by [updateSliverHint]. */
+     *  centred hint and the strip the boxes leave room for can't seat the
+     *  text. Read by [updateSliverHint]. */
     private var hintTextShown = true
 
     /** What [updateSliverHint] last applied ([hintTextShown]; null before
@@ -508,10 +511,38 @@ class CaptureResultOverlay(
      *  don't re-set the same text and relayout the hint for nothing. */
     private var appliedHintTextShown: Boolean? = null
 
-    /** The hint's horizontal slide between placements. A plain
-     *  ValueAnimator: the collapse crossfade cancels the hint's
-     *  ViewPropertyAnimator every frame, which must not kill a slide. */
-    private var hintSlideAnimator: ValueAnimator? = null
+    /** The parked strip's two ends, as insets (px) from the body's own
+     *  edges: 0 and 0 while it is the full width, more once
+     *  [placeSliverHint] has shrunk it out of the boxes' way. Insets, not
+     *  positions, so "full" is the body's own width in every host and
+     *  before its first layout. With the hint's translationX they are what
+     *  [slideStripTo] moves. */
+    private var stripInsetStart = 0f
+    private var stripInsetEnd = 0f
+
+    /** The strip's slide between placements, its two ends and its hint
+     *  together. A plain ValueAnimator: the collapse crossfade cancels the
+     *  hint's ViewPropertyAnimator every frame, which must not kill a
+     *  slide. The three targets are where one under way is headed, so a
+     *  placement that changes nothing lets it run on. */
+    private var stripAnimator: ValueAnimator? = null
+    private var stripTargetStart = 0f
+    private var stripTargetEnd = 0f
+    private var stripTargetHintX = 0f
+
+    /** How open the sheet is across the collapse band, 0 parked to 1 at any
+     *  reading height ([applyCollapseCrossfade]). The strip's shrink rides
+     *  it: the sheet is the full width at 1 ([applyStripSpan]). */
+    private var collapseFraction = 1f
+
+    /** The sheet's two ends as drawn now, insets (whole px) from the body's
+     *  and the root's own edges (the body spans the root): the parked
+     *  strip's, eased to nothing as the sheet opens. The ONE value every
+     *  reader of the sheet's horizontal extent takes ([applyStripSpan]
+     *  writes it): the fill and its clip ([BodyView]), the edge shadow, the
+     *  rail, and the parked strip's touch rules. */
+    private var shownInsetStart = 0
+    private var shownInsetEnd = 0
     private val rootLoc = IntArray(2)
 
     /** The status in [statusText] is a phase still in flight (false for a
@@ -606,16 +637,27 @@ class CaptureResultOverlay(
     // sheet's lifetime from [show], which also pulses it once as the sheet
     // appears (a later collapse to the sliver does not re-flash).
     private val edgeIndicator = EdgeIndicator(ctx, ctx.themeColor(R.attr.ptAccent), cornerRadiusPx)
-    // A soft drop shadow cast above the sheet's top edge. The blur is BAKED ONCE
-    // into [shadowBitmap]; the view only blits it and is repositioned via
-    // translationY as the sheet grows/slides — never re-blurred (see [bakeEdgeShadow]).
+    // A soft drop shadow cast above the sheet's top edge and out from its sides.
+    // The blur is BAKED ONCE into [shadowArt]; the view only blits it, across the
+    // sheet's span, and is repositioned via translationY as the sheet
+    // grows/slides — never re-blurred (see [bakeEdgeShadow]).
     private val edgeShadow = EdgeShadowView(ctx)
     // The controller cursor's accent ring, drawn at ROOT level (over the panel,
     // and over any popover: [popovers] inserts its views beneath it) so it can
     // outline buttons, word spans and a ⋯ menu's rows alike without fighting
     // any child clipping.
     private val focusRing = FocusRingView(ctx)
-    private var shadowBitmap: Bitmap? = null
+
+    /** How far the edge shadow's blur reaches outside the sheet's contour. */
+    private val shadowReachPx = ceil(density * SHADOW_BLUR_DP * 2.5f).toInt()
+
+    /** The edge shadow, baked for any span ([bakeEdgeShadow]): each cap
+     *  holds the blur's reach outside the contour, the corner, and the same
+     *  reach again along the straight run, where the corner no longer
+     *  shapes the blur. */
+    private val shadowArt = ContourArt(
+        capPx = shadowReachPx + ceil(cornerRadiusPx).toInt() + shadowReachPx, reachPx = shadowReachPx,
+    )
     // The shadow (and the edge rail) track the sheet through a single pre-draw hook (see [syncSheetEdge])
     // rather than per-mover wiring — so no drag/animation path can move the sheet
     // and leave the shadow behind.
@@ -625,8 +667,9 @@ class CaptureResultOverlay(
     // the rounded body. Static — no live re-blur.
     private var backdropSmall: Bitmap? = null
 
-    /** The sheet fill inside [body]'s InsetDrawable — held as a field so
-     *  [show] can firm it up for no-backdrop hosts ([opaqueBackgroundBoost]). */
+    /** The sheet fill [body] draws at the sheet's span ([BodyView]) — held
+     *  as a field so [show] can firm it up for no-backdrop hosts
+     *  ([opaqueBackgroundBoost]). */
     private val sheetFill = GradientDrawable()
     private val backdropPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val backdropDst = Rect()
@@ -825,41 +868,33 @@ class CaptureResultOverlay(
             // outline so the content is cropped to the panel's rounded edges. The
             // sheet lives on the body, not the panel, so the handle bar below stays
             // transparent — and the pill (a sibling of the body) isn't clipped away.
-            // A uniformly-rounded sheet whose TOP (corners + stroke) is lifted above
-            // the view by the corner radius — so, like the clip outline, only the
-            // bottom corners + sides show and there's no boundary line across the top.
-            background = InsetDrawable(
-                sheetFill.apply {
-                    // Slightly translucent sheet fill — the game shows faintly
-                    // through (stroke stays opaque). SHEET_ALPHA is the dial.
-                    val bg = ctx.themeColor(R.attr.ptBg)
-                    setColor(
-                        Color.argb(
-                            FrostBackdrop.WASH_ALPHA,
-                            Color.red(bg), Color.green(bg), Color.blue(bg),
-                        ),
-                    )
-                    cornerRadius = cornerRadiusPx
-                    setStroke(dp(1), ctx.themeColor(R.attr.ptDivider))
-                },
-                // BOTTOM-SHEET EXPERIMENT: the rounded BOTTOM is pushed off-view
-                // so only the top corners + edge show (mirror of the shipped
-                // top-sheet, whose top was lifted).
-                0, 0, 0, -cornerRadiusPx.toInt(),
-            )
-            // The InsetDrawable's negative inset is a DRAWING trick (push the
-            // rounded bottom + stroke off-screen). Applied as a background it ALSO
-            // reports that inset as negative PADDING, which silently inflated
-            // the scroll's content area by the corner radius. Pin layout padding
-            // to zero so only the drawing is affected (show() sets the real
-            // grabber padding).
-            setPadding(0, 0, 0, 0)
+            // A uniformly-rounded sheet whose BOTTOM (corners + stroke) is pushed
+            // below the view by the corner radius, so, like the clip outline, only
+            // the top corners + sides show and there's no boundary line across the
+            // bottom. The view draws it itself ([BodyView]), at the sheet's span,
+            // which the clip outline follows: not a background, which is always
+            // the view's full width (and whose inset would be reported as padding).
+            sheetFill.apply {
+                // Slightly translucent sheet fill — the game shows faintly
+                // through (stroke stays opaque). SHEET_ALPHA is the dial.
+                val bg = ctx.themeColor(R.attr.ptBg)
+                setColor(
+                    Color.argb(
+                        FrostBackdrop.WASH_ALPHA,
+                        Color.red(bg), Color.green(bg), Color.blue(bg),
+                    ),
+                )
+                cornerRadius = cornerRadiusPx
+                setStroke(dp(1), ctx.themeColor(R.attr.ptDivider))
+            }
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
                     // Extend the rounded rect's bottom below the view so only the
-                    // top two corners round (the bottom edge sits on the screen edge).
+                    // top two corners round (the bottom edge sits on the screen
+                    // edge), between the sheet's two ends ([shownInsetStart]).
                     outline.setRoundRect(
-                        0, 0, view.width, view.height + cornerRadiusPx.toInt(), cornerRadiusPx,
+                        shownInsetStart, 0, view.width - shownInsetEnd,
+                        view.height + cornerRadiusPx.toInt(), cornerRadiusPx,
                     )
                 }
             }
@@ -913,15 +948,14 @@ class CaptureResultOverlay(
         // card to close); a host with a frame of its own replaces this.
         outsideLookupRouter = { ev -> layer.onTouch(ev) }
         // Shadow next → behind the panel, so the opaque sheet covers all but the
-        // soft fade cast above its top edge.
-        root.addView(edgeShadow, FrameLayout.LayoutParams(MATCH, shadowHeightPx, Gravity.TOP))
+        // soft fade cast above its top edge. As tall as the root, like the
+        // rail: each draws from the sheet's top edge on down, the sides of a
+        // strip that has shrunk included ([applyStripSpan]).
+        root.addView(edgeShadow, FrameLayout.LayoutParams(MATCH, MATCH))
         // The rail over the shadow (its glow lights the shadow's dark halo,
         // which gives the accent contrast on a bright scene) and beneath the
-        // panel, which covers everything below the sheet edge.
-        root.addView(
-            edgeIndicator.rail,
-            FrameLayout.LayoutParams(MATCH, edgeIndicator.rail.heightPx, Gravity.TOP),
-        )
+        // panel, which covers everything inside the sheet's contour.
+        root.addView(edgeIndicator.rail, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(panel, FrameLayout.LayoutParams(MATCH, 0, Gravity.BOTTOM))
         // After the panel so the ring draws over the sheet; a plain non-clickable
         // View, so in-panel touches fall through it to the panel below.
@@ -956,9 +990,6 @@ class CaptureResultOverlay(
         // to the same one).
         sliverHint.maxWidth =
             (screenW - dp(SLIVER_HINT_SIDE_PAD_DP * 2)).coerceAtLeast(dp(48))
-        // Inset the body's content below the status bar (the sheet fill, drawn on
-        // the full body bounds, still reaches the screen top). Explicit side-zeros
-        // keep overriding the InsetDrawable's reported negative top padding.
         // Bottom sheet: no status-bar inset (the sheet's top edge is mid-screen);
         // a hairline of breathing room above the content, the rest carried by
         // the section headers' own top padding. The height formulas reserve
@@ -985,7 +1016,7 @@ class CaptureResultOverlay(
             sliverMode = true
             setPanelHeight(sliverHeightPx())
         }
-        shadowBitmap = bakeEdgeShadow(screenW)
+        shadowArt.bitmap = bakeEdgeShadow()
         edgeShadow.invalidate()
         // A no-backdrop host asked for firmer fills — recolor the sheet fill
         // built at init (the flag lands after construction, before show()).
@@ -994,6 +1025,7 @@ class CaptureResultOverlay(
             sheetFill.setColor(
                 Color.argb(SHEET_ALPHA_NO_IMAGE, Color.red(bg), Color.green(bg), Color.blue(bg)),
             )
+            body.invalidate()   // the body draws the fill; no drawable callback says it changed
         }
         backdrop?.let {
             backdropSmall = FrostBackdrop.blur(it)
@@ -1510,8 +1542,10 @@ class CaptureResultOverlay(
         return CaptureDeferral(allow, allow && willOpenParked())
     }
 
-    /** Whether a parked sheet has something to stand on: the user's own
-     *  no-boxes park, or boxes painted or still building. */
+    /** Whether a parked sheet has something to stand on: None, where the
+     *  park is the user's own (they parked it there, or picked None on a
+     *  sheet already parked: [showMode]), or boxes painted or still
+     *  building. */
     private fun sliverJustified(): Boolean =
         presentationPrefs.overlayMode == OverlayMode.NONE || boxesShown || boxesPending
 
@@ -1613,8 +1647,9 @@ class CaptureResultOverlay(
         } else {
             sheetHost.detach(root)
         }
-        shadowBitmap?.recycle()
-        shadowBitmap = null
+        stripAnimator?.cancel()
+        stripAnimator = null
+        shadowArt.recycle()
         backdropSmall?.recycle()
         backdropSmall = null
         scope.cancel()
@@ -1769,37 +1804,23 @@ class CaptureResultOverlay(
         showMode(mode)
     }
 
-    /** None brought the sheet out of its park ([showMode]) and the user has
-     *  set no height since: a switch to a mode that draws parks it again.
-     *  Ended by any park, the user's or that one ([park]), and by a height
-     *  the user lets the sheet go at ([commitHeight]); every height the
-     *  user sets ends in one of the two. A park the switch could not make
-     *  (nothing drawn to stand on, a field being typed in) leaves it for the
-     *  next switch. Not a posture: the sheet closed meanwhile records itself
-     *  open, as it always has ([recordPosture]). */
-    private var noneHoldsOpen = false
-
     /** Paint the bound result in [mode], the sheet's mode now, picked or by
      *  an override. Definitions holds the keys and the other modes give
      *  them back. A switch to Translations on a deferred result runs the
      *  skipped translation, so the skeletons fill instead of pulsing
-     *  forever. A switch to None while parked leaves nothing on screen but
-     *  the strip, so the panel comes up, and None holds it there
-     *  ([noneHoldsOpen]) until a switch to a mode with something drawn, or
-     *  building, to stand on parks it again. */
+     *  forever. The sheet stays where it is, open or parked: None on a
+     *  parked sheet takes the boxes down and leaves the strip, the mode
+     *  pill and the edge glow, a park that stands like the user's own
+     *  ([sliverJustified]). One pick does bring a parked sheet up: a mode
+     *  that draws, with nothing to draw from this capture and nothing
+     *  building. That is the rescue a result's landing runs ([observe]): a
+     *  strip with nothing over the game shows nothing of the capture. */
     private fun showMode(mode: OverlayMode) {
         val data = overlayData
         if (data != null) paintBoxes(data) else hideChips()
         applyWindowFocusPolicy()
-        if (mode == OverlayMode.NONE) {
-            if (sliverMode) {
-                expandFromSliver()
-                noneHoldsOpen = true
-            }
-        } else {
-            if (mode == OverlayMode.TRANSLATION) maybeCompleteDeferred()
-            if (noneHoldsOpen && sliverJustified()) collapseToSliver()
-        }
+        if (mode == OverlayMode.TRANSLATION) maybeCompleteDeferred()
+        if (data != null && sliverMode && !sliverJustified()) expandFromSliver()
         updateModeControl()
     }
 
@@ -1856,9 +1877,7 @@ class CaptureResultOverlay(
      *  came from. Parking hands the wheel back to the pref: whatever the user
      *  stated before, the sliver is what they state now (the capture's own
      *  park runs only while nothing was stated, where this changes nothing).
-     *  Parked, nothing holds the sheet open for None any more
-     *  ([noneHoldsOpen]). The reading height stays as it is, for the sheet
-     *  to come back to. */
+     *  The reading height stays as it is, for the sheet to come back to. */
     private fun park() {
         if (!sliverMode) {
             sliverMode = true
@@ -1869,7 +1888,6 @@ class CaptureResultOverlay(
         }
         userStatedPosture = false
         loadingPeekExpand = false
-        noneHoldsOpen = false
         settle()
     }
 
@@ -1965,10 +1983,14 @@ class CaptureResultOverlay(
 
     /** Dismiss everything from the sliver: the boxes start fading immediately
      *  (not after the slide), the sliver slides off, and [dismiss] records the
-     *  on-screen exit preference because [sliverMode] is still set. */
+     *  on-screen exit preference because [sliverMode] is still set. The exit
+     *  is begun first, so the strip keeps the shape it had as it leaves: its
+     *  placement stands down once the sheet is closing ([placeSliverHint]),
+     *  where the boxes going would otherwise widen a shrunken strip on its
+     *  way off. */
     private fun dismissFromSliver() {
-        hideChips()
         animateOutAndDismiss()
+        hideChips()
     }
 
     /** Visible height of the collapsed sheet: the grabber strip + a strip of the
@@ -1984,7 +2006,10 @@ class CaptureResultOverlay(
      *  through (drags, the settle's slide, the collapsed start, inset
      *  re-parks) — so every path lands on identical visuals with no per-path
      *  fade wiring. Above the band it restores full content and retires the
-     *  hint, making it a no-op for all normal resizing. */
+     *  hint, making it a no-op for all normal resizing. The sheet's width
+     *  rides the same band: a strip the boxes have shrunk
+     *  ([placeSliverHint]) widens to the full width as the content fades in
+     *  ([applyStripSpan]). */
     private fun applyCollapseCrossfade(h: Int) {
         val min = CaptureResultGeometry.minPanelHeight(screenH)
         val sliver = sliverHeightPx()
@@ -1993,6 +2018,7 @@ class CaptureResultOverlay(
             h <= sliver -> 0f
             else -> (h - sliver).toFloat() / (min - sliver).toFloat()
         }
+        collapseFraction = f
         scroll.alpha = f
         statusText.alpha = f
         // The Anki pill goes with the sections, and on a park sooner: pinned to
@@ -2028,6 +2054,9 @@ class CaptureResultOverlay(
         // are never over content that is fading in.
         chipsOverSheet = f <= 0f
         syncChipsOrder()
+        // The strip's shrink rides the same fraction: the full width at any
+        // reading height, the parked strip's own span once at rest.
+        applyStripSpan()
     }
 
     /** The parked strip's hint for [hintTextShown]: the touch glyph with
@@ -2043,30 +2072,43 @@ class CaptureResultOverlay(
         sliverHint.compoundDrawablePadding = if (hintTextShown) dp(GLYPH_GAP_DP) else 0
     }
 
-    /** Re-place the hint for the strip as it is once parked: left centred
-     *  while the on-frame boxes stay clear of it, else centred in the
-     *  widest stretch they leave uncovered, with its text or its glyph
-     *  alone ([CaptureResultGeometry.placeParkedHint]). Runs after every
-     *  chip layout, when the boxes hide and as the hint first shows, so it
-     *  is right before it fades in and slides if the boxes change under
-     *  it. Before [show] there is no geometry: the text is applied and
-     *  that's all. */
+    /** Re-place the parked strip and its hint for the boxes as they are:
+     *  the full width, the hint centred, while the on-frame boxes stay
+     *  clear of the hint; else the widest stretch they leave uncovered, the
+     *  hint centred in it with its text or its glyph alone
+     *  ([CaptureResultGeometry.placeParkedStrip]). Runs after every layout
+     *  of the boxes and whenever they are taken down ([CaptureOverlayLayer]
+     *  reports both), and as the hint first shows, so the strip is right
+     *  before it fades in and slides if the boxes change under it. Before
+     *  [show] there is no geometry: the text is applied and that's all.
+     *  Not once the sheet is closing: its boxes go as it leaves
+     *  ([dismissFromSliver]), and the strip slides off in the shape it had. */
     private fun placeSliverHint() {
+        if (dismissed || animatingOut) return
         if (screenW <= 0) {
             updateSliverHint()
             return
         }
-        val placement = CaptureResultGeometry.placeParkedHint(
-            coveredSpans = coveredHintSpans(),
+        val strip = CaptureResultGeometry.placeParkedStrip(
+            coveredSpans = coveredStripSpans(),
             screenWidthPx = screenW,
             fullRowWidthPx = fullHintRowWidthPx(),
             glyphWidthPx = dp(HINT_GLYPH_DP),
-            edgePadPx = dp(SLIVER_HINT_SIDE_PAD_DP),
+            sidePadPx = dp(SLIVER_HINT_SIDE_PAD_DP),
+            boxGapPx = dp(STRIP_BOX_GAP_DP),
             clearancePx = dp(HINT_CLEARANCE_DP),
+            minStripPx = ceil(cornerRadiusPx * 2).toInt(),
         )
-        hintTextShown = placement.textFits
+        hintTextShown = strip.textFits
         updateSliverHint()
-        slideHintTo(placement.centerX - screenW / 2f)
+        // The hint is laid out centred in the body's content, which a side
+        // navigation bar's buffer moves off the screen's centre.
+        val hintRestX = (screenW + body.paddingLeft - body.paddingRight) / 2f
+        slideStripTo(
+            insetStart = strip.start.toFloat(),
+            insetEnd = (screenW - strip.end).toFloat(),
+            hintX = strip.hintCenterX - hintRestX,
+        )
     }
 
     /** The full hint's width as it draws: the leading glyph, its gap and
@@ -2085,8 +2127,9 @@ class CaptureResultOverlay(
      *  nav-bar buffer — taken from the chips' DRAWN footprints, which is
      *  what covers the strip (a chip can grow past its OCR box). Empty while
      *  the boxes are hidden, and for hosts that paint boxes through their
-     *  own presenter, whose geometry is not this window's. */
-    private fun coveredHintSpans(): List<IntRange> {
+     *  own presenter, whose geometry is not this window's: their strip
+     *  never shrinks. */
+    private fun coveredStripSpans(): List<IntRange> {
         if (boxPresenter != null || !boxesShown) return emptyList()
         val stripTop = screenH - sliverHeightPx() + dp(HANDLE_HEIGHT_DP)
         val stripBottom = screenH - bottomInsetPx
@@ -2098,27 +2141,74 @@ class CaptureResultOverlay(
         }
     }
 
-    /** Slide the hint to [tx] (translationX from its centred layout):
-     *  animated while it is on screen, set outright while it is gone or
-     *  faded out (and with animations off), so the next park finds it in
-     *  place. */
-    private fun slideHintTo(tx: Float) {
-        hintSlideAnimator?.cancel()
-        hintSlideAnimator = null
-        if (sliverHint.translationX == tx) return
+    /** Slide the parked strip to its two ends' insets and its hint to
+     *  [hintX] (translationX from its centred layout), the three together:
+     *  animated while the hint is on screen, set outright while it is gone
+     *  or faded out (and with animations off), so the next park finds the
+     *  strip in place. A slide already on its way there runs on. */
+    private fun slideStripTo(insetStart: Float, insetEnd: Float, hintX: Float) {
+        val sliding = stripAnimator?.isRunning == true
+        val same = insetStart == stripTargetStart && insetEnd == stripTargetEnd && hintX == stripTargetHintX
+        if (sliding && same) return
+        stripAnimator?.cancel()
+        stripAnimator = null
+        stripTargetStart = insetStart
+        stripTargetEnd = insetEnd
+        stripTargetHintX = hintX
+        val fromStart = stripInsetStart
+        val fromEnd = stripInsetEnd
+        val fromHintX = sliverHint.translationX
+        if (fromStart == insetStart && fromEnd == insetEnd && fromHintX == hintX) return
+        fun set(start: Float, end: Float, x: Float) {
+            stripInsetStart = start
+            stripInsetEnd = end
+            sliverHint.translationX = x
+            applyStripSpan()
+        }
         if (sliverHint.visibility != View.VISIBLE || sliverHint.alpha <= 0f ||
             !ValueAnimator.areAnimatorsEnabled()
         ) {
-            sliverHint.translationX = tx
+            set(insetStart, insetEnd, hintX)
             return
         }
-        hintSlideAnimator = ValueAnimator.ofFloat(sliverHint.translationX, tx).apply {
+        stripAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = SLIVER_FADE_MS
             interpolator = AccelerateDecelerateInterpolator()
-            addUpdateListener { sliverHint.translationX = it.animatedValue as Float }
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                set(
+                    fromStart + (insetStart - fromStart) * t,
+                    fromEnd + (insetEnd - fromEnd) * t,
+                    fromHintX + (hintX - fromHintX) * t,
+                )
+            }
             start()
         }
     }
+
+    /** The one writer of the sheet's horizontal extent as drawn
+     *  ([shownInsetStart]): the parked strip's insets, eased to nothing by
+     *  how open the sheet is ([collapseFraction]), so the sheet is the full
+     *  width at every reading height and the strip's own span at rest in
+     *  its park. Called by the two things that move it, the strip's slide
+     *  and the height's funnel; a change redraws the fill, re-clips the
+     *  body and moves the edge shadow and the rail. */
+    private fun applyStripSpan() {
+        val parked = 1f - collapseFraction
+        val start = (stripInsetStart * parked).roundToInt()
+        val end = (stripInsetEnd * parked).roundToInt()
+        if (start == shownInsetStart && end == shownInsetEnd) return
+        shownInsetStart = start
+        shownInsetEnd = end
+        body.invalidateOutline()
+        body.invalidate()
+        edgeShadow.invalidate()
+        edgeIndicator.setSheetInsets(start, end)
+    }
+
+    /** The parked strip has shrunk: its two ends stand clear of the body's
+     *  own. */
+    private val stripNarrowed: Boolean get() = shownInsetStart > 0 || shownInsetEnd > 0
 
     /** The mode pill is up from the capture's first status. While a phase
      *  is still in flight ([statusInFlight]) it is the disc with a spinner,
@@ -2536,9 +2626,8 @@ class CaptureResultOverlay(
 
     /** The user let the sheet go at a height of their choosing (a drag or the
      *  stick, from the sliver or not): it lives there now, out of the park if
-     *  the capture parked it meanwhile. It stands down the capture's re-park,
-     *  supersedes a loading peek and ends None's hold ([noneHoldsOpen]); the
-     *  height becomes the auto-size
+     *  the capture parked it meanwhile. It stands down the capture's re-park
+     *  and supersedes a loading peek; the height becomes the auto-size
      *  ceiling ([committedCeiling]) and the reading height, and the content's
      *  fit then applies, which leaves the sheet where it is unless the
      *  content needs less (or a status more) than that. */
@@ -2546,7 +2635,6 @@ class CaptureResultOverlay(
         leaveSliver()
         userStatedPosture = true
         loadingPeekExpand = false
-        noneHoldsOpen = false
         autoMaxPx = committedCeiling()
         readingHeightPx = panelHeightPx
         autoSizeAndFit()
@@ -3819,27 +3907,32 @@ class CaptureResultOverlay(
         }
     }
 
-    /** Bake the sheet's bottom-edge drop shadow ONCE into a software bitmap —
+    /** Bake the sheet's edge shadow ONCE into a software bitmap —
      *  BlurMaskFilter only blurs on a software canvas, so doing it here keeps the
      *  host on the hardware layer (same trick as MagnifierLens.insetShadowBitmap).
-     *  The rounded-rect "sheet" extends far up off the bitmap, so only its bottom
-     *  edge + corners cast their blur DOWNWARD into the [shadowHeightPx]-tall strip. */
-    private fun bakeEdgeShadow(width: Int): Bitmap {
-        val w = width.coerceAtLeast(1)
-        val h = shadowHeightPx.coerceAtLeast(1)
+     *  In [ContourArt]'s three parts, so one small bitmap serves whatever span
+     *  the sheet has: a rounded-rect "sheet" whose two ends stand the blur's
+     *  reach inside the bitmap's and which extends far down off it, so its top
+     *  edge, corners and sides cast their blur UPWARD and OUTWARD. The rows end
+     *  that reach below the corners, where they no longer change, so the last
+     *  one stands for the sides all the way down. */
+    private fun bakeEdgeShadow(): Bitmap {
+        val w = ContourSlices.bakedWidth(shadowArt.capPx)
+        val h = shadowHeightPx.coerceAtLeast(1) + shadowReachPx
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(SHADOW_ALPHA, 0, 0, 0)
             // OUTER → blur only OUTSIDE the shape, so the shadow hugs the rounded
-            // bottom contour (curving at the corners) rather than a flat line.
+            // contour (curving at the corners) rather than a flat line.
             maskFilter = BlurMaskFilter(density * SHADOW_BLUR_DP, BlurMaskFilter.Blur.OUTER)
         }
-        // Sheet silhouette: straight top edge at y = h - cornerRadius so the
-        // corner arcs sit INSIDE the bitmap; the body extends far down off it.
-        // The OUTER blur then casts UPWARD into the strip above the sheet.
+        // Sheet silhouette: straight top edge at y = shadowHeight - cornerRadius,
+        // the line [syncSheetEdge] lands on the sheet's own top; the body extends
+        // far down off the bitmap.
         c.drawRoundRect(
-            0f, h - cornerRadiusPx, w.toFloat(), h.toFloat() * 3f,
+            shadowReachPx.toFloat(), shadowHeightPx - cornerRadiusPx,
+            (w - shadowReachPx).toFloat(), h.toFloat() * 3f,
             cornerRadiusPx, cornerRadiusPx, paint,
         )
         return bitmap
@@ -3847,21 +3940,29 @@ class CaptureResultOverlay(
 
     // ── Custom views ─────────────────────────────────────────────────────
 
-    /** Blits the pre-baked [shadowBitmap] (never re-blurs); positioned via
-     *  [syncSheetEdge]'s translationY. */
+    /** Blits the pre-baked [shadowArt] (never re-blurs) across the sheet's
+     *  span ([shownInsetStart]); positioned via [syncSheetEdge]'s
+     *  translationY. As tall as the root, so a shrunken strip's sides keep
+     *  their shadow down to the screen's bottom. */
     private inner class EdgeShadowView(c: Context) : View(c) {
         // A backgroundless View has WILL_NOT_DRAW set → onDraw is skipped. Clear it
         // (same as HandleView) or the baked shadow never blits.
         init { setWillNotDraw(false) }
         override fun onDraw(canvas: Canvas) {
-            shadowBitmap?.let { canvas.drawBitmap(it, 0f, 0f, null) }
+            shadowArt.draw(canvas, shownInsetStart, width - shownInsetEnd, height)
         }
     }
 
-    /** The sheet surface. Draws the frosted backdrop FIRST (before super → under the
-     *  translucent fill background and the content), scaled to full screen so the
-     *  body shows the captured frame's top strip 1:1; clipToOutline rounds it. */
+    /** The sheet surface. Draws the frosted backdrop FIRST (under the
+     *  translucent fill and the content), scaled to full screen so the body
+     *  shows the captured frame's own strip 1:1, then the sheet's fill and
+     *  stroke between the sheet's two ends ([shownInsetStart]: the view's
+     *  own edges but for a parked strip that has shrunk), its rounded
+     *  bottom pushed below the view so only the top corners show; the
+     *  outline clip, at the same span, rounds the frost and the content. */
     private inner class BodyView(c: Context) : FrameLayout(c) {
+        // A ViewGroup with no background skips draw() without this.
+        init { setWillNotDraw(false) }
         override fun draw(canvas: Canvas) {
             backdropSmall?.let {
                 // Align the fullscreen-scaled frost with the screen region the
@@ -3871,6 +3972,8 @@ class CaptureResultOverlay(
                 backdropDst.set(0, -yOff, screenW, screenH - yOff)
                 canvas.drawBitmap(it, null, backdropDst, backdropPaint)
             }
+            sheetFill.setBounds(shownInsetStart, 0, width - shownInsetEnd, height + cornerRadiusPx.toInt())
+            sheetFill.draw(canvas)
             super.draw(canvas)
         }
     }
@@ -3903,6 +4006,21 @@ class CaptureResultOverlay(
          *  and sections, a popover on it), not to its grab band or past its
          *  edge: the user using it ([dispatchTouchEvent]). */
         private var contentGesture = false
+
+        /** [x] is on the parked strip as drawn or in the gap it keeps from
+         *  the boxes beside it, the stretch a touch opens the sheet from:
+         *  everywhere while the strip is the full width. */
+        private fun inStripStretch(x: Float): Boolean {
+            val gap = dp(STRIP_BOX_GAP_DP)
+            return x >= shownInsetStart - gap && x < width - shownInsetEnd + gap
+        }
+
+        /** [ev] is on a parked strip that has shrunk, on its own drawn
+         *  area: below its top edge, between its two ends. */
+        private fun onNarrowedStrip(ev: MotionEvent): Boolean =
+            stripNarrowed &&
+                ev.y >= panel.top + panel.translationY + dp(HANDLE_HEIGHT_DP) &&
+                ev.x >= shownInsetStart && ev.x < width - shownInsetEnd
 
         /** Hand [ev] to the views under it; a DOWN they take makes this a
          *  [contentGesture]. */
@@ -4085,9 +4203,13 @@ class CaptureResultOverlay(
             // band reaches past it (expanded) or the sliver's tap-or-drag
             // band does (parked), and on the parked strip itself while the
             // words are drawn over it. The bands keep their gestures where no
-            // word is.
+            // word is. A strip that has shrunk out of the words' way is the
+            // exception: no word is drawn on it, so a touch on it is the
+            // strip's, where a neighbour's tap margin (wider than the gap
+            // the strip keeps) would take its ends.
             if (ev.actionMasked == MotionEvent.ACTION_DOWN &&
                 (chipsOverSheet || ev.y < panel.top + panel.translationY) &&
+                !onNarrowedStrip(ev) &&
                 layer.wordAt(ev.x, ev.y) && tryRouteOutsideDown(ev)
             ) {
                 return true
@@ -4105,10 +4227,14 @@ class CaptureResultOverlay(
                         // else dismisses boxes and sliver together. The tap is
                         // the advertised gesture here (see the hint) — this
                         // whole band is its target, which is why it can afford
-                        // to reach so far past the sheet.
+                        // to reach so far past the sheet. Across, the band is
+                        // the strip's own stretch: all of the width, or, once
+                        // the boxes have shrunk the strip, what it kept and
+                        // the gaps beside it; the rest of the bottom edge is
+                        // then outside the sheet like the screen above it.
                         // (A word of Definitions under the finger was the
                         // word's, above.)
-                        if (ev.y >= panelTop - dp(EXTRA_GRAB_PAST_EDGE_DP)) {
+                        if (ev.y >= panelTop - dp(EXTRA_GRAB_PAST_EDGE_DP) && inStripStretch(ev.x)) {
                             sliverTouch = true
                             sliverDragging = false
                             sliverDownRawY = ev.rawY
@@ -4292,13 +4418,17 @@ class CaptureResultOverlay(
          *  to the 11sp line rather than the 24dp intrinsic, so it cannot
          *  outgrow [SLIVER_SHEET_DP]. */
         const val HINT_GLYPH_DP = 16
-        /** Breathing room kept either side of the sliver hint when its
-         *  text is bounded (see show()'s maxWidth), and the keep-out from the
-         *  screen edges when [placeSliverHint] moves it. */
+        /** Breathing room kept either side of the sliver hint: when its
+         *  text is bounded (see show()'s maxWidth), and between it and the
+         *  two ends of a strip [placeSliverHint] has shrunk, which keeps it
+         *  that far from a screen edge the strip runs to. */
         const val SLIVER_HINT_SIDE_PAD_DP = 20
-        /** Room the hint keeps between itself and an on-frame box on each
-         *  side before its text counts as fitting the stretch between boxes. */
+        /** Room the centred hint keeps clear on each side: a box that comes
+         *  nearer shrinks the strip out of its way ([placeSliverHint]). */
         const val HINT_CLEARANCE_DP = 12
+        /** The gap a shrunken strip keeps from each on-frame box that
+         *  bounds it. A tap in it still opens the sheet. */
+        const val STRIP_BOX_GAP_DP = 8
         /** Gap between the hint's leading glyph and its text. */
         const val GLYPH_GAP_DP = 4
         /** Duration of the collapse-to-sliver / expand-from-sliver slide. */

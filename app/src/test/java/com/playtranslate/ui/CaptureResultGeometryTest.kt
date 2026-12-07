@@ -171,98 +171,110 @@ class CaptureResultGeometryTest {
         assertFalse(CaptureResultGeometry.shouldDismissFromDrag(-120f, -800f, 150f, 60f, 1600f))
     }
 
-    // ─── placeParkedHint ────────────────────────────────────────────────
-    // A 1000px strip; the full row is 200px, the glyph 30px, 20px of
-    // clearance beside a box unless a case says otherwise.
+    // ─── placeParkedStrip ───────────────────────────────────────────────
+    // A 1000px width; the full row is 200px, the glyph 30px, 20px of pad
+    // between the row and the strip's ends, 10px of gap between the strip
+    // and a box, 20px of clearance around the centred row, unless a case
+    // says otherwise. So the centred row and its clearance span [380, 620),
+    // a strip seats the text from 240px and the glyph alone from 70px.
+
+    private fun strip(start: Int, end: Int, hintCenterX: Int, textFits: Boolean) =
+        CaptureResultGeometry.ParkedStrip(start, end, hintCenterX, textFits)
 
     private fun place(
         vararg covered: IntRange,
         screen: Int = 1000,
         row: Int = 200,
         glyph: Int = 30,
-        edgePad: Int = 0,
+        sidePad: Int = 20,
+        boxGap: Int = 10,
         clearance: Int = 20,
-    ) = CaptureResultGeometry.placeParkedHint(covered.toList(), screen, row, glyph, edgePad, clearance)
+        minStrip: Int = 0,
+    ) = CaptureResultGeometry.placeParkedStrip(
+        covered.toList(), screen, row, glyph, sidePad, boxGap, clearance, minStrip,
+    )
 
-    @Test fun `placeParkedHint centres the full row when nothing covers the strip`() {
-        assertEquals(CaptureResultGeometry.ParkedHintPlacement(500, true), place())
+    @Test fun `the strip is the full width, its row centred, when nothing covers it`() {
+        assertEquals(strip(0, 1000, 500, true), place())
     }
 
-    @Test fun `placeParkedHint leaves the row centred while the boxes stay clear of it`() {
-        // The centred row plus clearance spans [380, 620): boxes outside it,
-        // however much of the strip they take, never move the row — even
-        // one ending exactly at the clearance line.
-        assertEquals(CaptureResultGeometry.ParkedHintPlacement(500, true), place(0 until 300, 700 until 1000))
-        assertEquals(CaptureResultGeometry.ParkedHintPlacement(500, true), place(620 until 1000))
-        assertEquals(CaptureResultGeometry.ParkedHintPlacement(500, true), place(0 until 380))
+    @Test fun `the strip stays the full width while the boxes stay clear of its centred row`() {
+        // Boxes outside [380, 620), however much of the strip they take,
+        // never shrink it, even one ending exactly at the clearance line.
+        assertEquals(strip(0, 1000, 500, true), place(0 until 300, 700 until 1000))
+        assertEquals(strip(0, 1000, 500, true), place(620 until 1000))
+        assertEquals(strip(0, 1000, 500, true), place(0 until 380))
     }
 
-    @Test fun `placeParkedHint moves the row once a box reaches into its clearance`() {
-        // [610, 700) overlaps the clearance band: the row leaves for the
-        // widest clear stretch, [0, 610), centred at 305.
-        assertEquals(CaptureResultGeometry.ParkedHintPlacement(305, true), place(610 until 700))
+    @Test fun `a box that reaches into the row's clearance shrinks the strip to the widest stretch, its row centred there`() {
+        // [610, 700) overlaps the clearance band. The stretch [0, 610) runs
+        // to the screen's left edge, so the strip does too, and stops the
+        // gap short of the box.
+        assertEquals(strip(0, 600, 300, true), place(610 until 700))
+        // [0, 250) seats 240px, [700, 1000) 290px: the wider one, to the
+        // screen's right edge.
+        assertEquals(strip(710, 1000, 855, true), place(250 until 700))
     }
 
-    @Test fun `placeParkedHint centres the row in the widest uncovered stretch`() {
-        // [0, 250) is 250 wide, [700, 1000) is 300: the row (200 + 2 × 20)
-        // seats in the wider one, centred at 850.
-        assertEquals(CaptureResultGeometry.ParkedHintPlacement(850, true), place(250 until 700))
+    @Test fun `a strip between two boxes keeps the gap from both`() {
+        // [200, 450) seats 230px, [560, 900) 320px.
+        assertEquals(strip(570, 890, 730, true), place(0 until 200, 450 until 560, 900 until 1000))
     }
 
-    @Test fun `placeParkedHint drops to the glyph when the widest stretch cannot seat the text`() {
-        // 100px either side: the 240px the text needs fits nowhere, so the
-        // glyph alone sits at the centre of the first of the two equal
-        // stretches (both 100 wide, both 450 from the centre).
-        assertEquals(CaptureResultGeometry.ParkedHintPlacement(50, false), place(100 until 900))
+    @Test fun `a strip that cannot seat the text keeps the glyph alone, and one pixel decides`() {
+        // 240px seats the row and its two pads; 239px does not.
+        assertEquals(strip(760, 1000, 880, true), place(0 until 750))
+        assertEquals(strip(761, 1000, 880, false), place(0 until 751))
+        // 90px either side of a box: the glyph, in the first of two equal
+        // strips (both as far from the centre).
+        assertEquals(strip(0, 90, 45, false), place(100 until 900))
     }
 
-    @Test fun `placeParkedHint keeps the glyph at the screen centre when the strip is covered end to end`() {
-        assertEquals(CaptureResultGeometry.ParkedHintPlacement(500, false), place(0 until 1000))
+    @Test fun `where no stretch seats the glyph's strip, the strip stays the full width with the glyph in the widest gap`() {
+        // 70px seats the glyph and its two pads; 69px does not, and the
+        // strip is the full width again, the glyph at the centre of the
+        // gap the boxes leave inside the edge pad, [921, 980).
+        assertEquals(strip(930, 1000, 965, false), place(0 until 920))
+        assertEquals(strip(0, 1000, 950, false), place(0 until 921))
+        // Two gaps, [20, 60) and [950, 980) inside the pad: the wider.
+        assertEquals(strip(0, 1000, 40, false), place(60 until 950))
+    }
+
+    @Test fun `a strip is never narrower than its two corners`() {
+        // 90px either side seats the glyph's 70px, but not corners that
+        // take 120px: the full width, the glyph in the first of the two
+        // equal gaps inside the pad, [20, 100).
+        assertEquals(strip(0, 1000, 60, false), place(100 until 900, minStrip = 120))
+    }
+
+    @Test fun `a strip covered end to end stays the full width with the glyph at the screen centre`() {
+        assertEquals(strip(0, 1000, 500, false), place(0 until 1000))
         // Two boxes that between them cover everything read the same way.
-        assertEquals(CaptureResultGeometry.ParkedHintPlacement(500, false), place(400 until 1000, 0 until 500))
+        assertEquals(strip(0, 1000, 500, false), place(400 until 1000, 0 until 500))
     }
 
-    @Test fun `placeParkedHint merges overlapping boxes before looking for a stretch`() {
-        // Three boxes chain into [100, 800); the 200px tail seats a 150px row.
+    @Test fun `overlapping boxes are merged before the stretches are looked for`() {
+        // Three boxes chain into [100, 800); the tail seats 190px, exactly
+        // a 150px row and its pads.
         assertEquals(
-            CaptureResultGeometry.ParkedHintPlacement(900, true),
+            strip(810, 1000, 905, true),
             place(550 until 800, 100 until 400, 300 until 600, row = 150),
         )
     }
 
-    @Test fun `placeParkedHint breaks a tie by the stretch nearest the screen centre`() {
-        // [200, 500) and [600, 900) are both 300 wide; the first's centre
+    @Test fun `of two strips as wide, the one nearest the screen centre`() {
+        // [210, 490) and [610, 890) are both 280 wide; the first's centre
         // (350) is nearer 500 than the second's (750).
-        assertEquals(
-            CaptureResultGeometry.ParkedHintPlacement(350, true),
-            place(0 until 200, 500 until 600, 900 until 1000),
-        )
+        assertEquals(strip(210, 490, 350, true), place(0 until 200, 500 until 600, 900 until 1000))
     }
 
-    @Test fun `placeParkedHint keeps the shown row inside the edge pad`() {
-        // Usable [20, 980); the box leaves [960, 980), a 20px sliver whose
-        // centre (970) would hang a 100px glyph past the pad: clamped to 930.
-        assertEquals(
-            CaptureResultGeometry.ParkedHintPlacement(930, false),
-            place(0 until 960, glyph = 100, edgePad = 20),
-        )
-        // A box entirely outside the usable width covers nothing — and one
-        // that reaches the row's area is measured against the usable width
-        // when the row moves: the clear stretch is [400, 980), centred at 690.
-        assertEquals(
-            CaptureResultGeometry.ParkedHintPlacement(500, true),
-            place(0 until 10, 990 until 1000, edgePad = 20),
-        )
-        assertEquals(
-            CaptureResultGeometry.ParkedHintPlacement(690, true),
-            place(0 until 400, edgePad = 20),
-        )
+    @Test fun `the glyph of a full-width strip stays inside the edge pad`() {
+        // The gap inside the pad is [960, 980), whose centre (970) would
+        // hang a 100px glyph past the pad: clamped to 930.
+        assertEquals(strip(0, 1000, 930, false), place(0 until 960, glyph = 100))
     }
 
-    @Test fun `placeParkedHint on a screen narrower than the shown row falls back to the centre`() {
-        assertEquals(
-            CaptureResultGeometry.ParkedHintPlacement(50, false),
-            place(0 until 40, screen = 100, glyph = 120),
-        )
+    @Test fun `on a screen narrower than the glyph and its pads the glyph falls back to the centre`() {
+        assertEquals(strip(0, 100, 50, false), place(0 until 40, screen = 100, glyph = 120))
     }
 }

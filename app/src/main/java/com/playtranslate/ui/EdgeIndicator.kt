@@ -10,6 +10,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
@@ -23,6 +24,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.view.isVisible
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.playtranslate.RegionEntry
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -94,6 +96,12 @@ class EdgeIndicator(
     fun setSheetTop(yPx: Float) {
         rail.translationY = yPx - rail.edgeOffsetPx
     }
+
+    /** The sheet's two ends, as insets from the root's own edges: 0 and 0
+     *  while the sheet is the full width, more while its parked strip has
+     *  shrunk out of the boxes' way. The rail hugs the contour between
+     *  them. */
+    fun setSheetInsets(leftPx: Int, rightPx: Int) = rail.setSpanInsets(leftPx, rightPx)
 
     /** Mark what the capture read, on a [widthPx] x [heightPx] root that
      *  covers the display: a custom [region] (fractions of the display, the
@@ -465,17 +473,21 @@ class EdgeRingView(
  * game, and, while [working], a highlight sweeping along the line. Sits
  * where the eye already is in both the parked and the expanded state, which
  * is why the design's bottom weight lives here and not on the display's
- * bottom edge (the panel and the full-width sliver cover that edge in every
- * state).
+ * bottom edge (the panel covers that edge, and so does the parked strip
+ * wherever it has not shrunk out of the boxes' way).
  *
- * Geometry is in the view's own coordinates: the sheet's top edge is at
- * [edgeOffsetPx]; the line occupies the strip just above it and curves down
- * around the corners with the panel's radius; the glow is the OUTER blur of
- * that contour, baked ONCE per width into a bitmap (BlurMaskFilter only
- * blurs on a software canvas, the same trick as the sheet's edge shadow)
- * and blitted from then on. The host positions the view with
+ * Geometry is in the view's own coordinates, a view as wide and as tall as
+ * the root: the sheet's top edge is at [edgeOffsetPx], between the two
+ * insets [setSpanInsets] gives (none while the sheet is the full width);
+ * the line occupies the strip just above it, curves down around the corners
+ * with the panel's radius and runs on down the sheet's two sides, which
+ * show where a shrunken strip's ends stand clear of the screen's edges; the
+ * glow is the OUTER blur of that contour, baked ONCE into a small bitmap
+ * (BlurMaskFilter only blurs on a software canvas, the same trick as the
+ * sheet's edge shadow) and drawn across whatever span the sheet has
+ * ([ContourArt]). The host positions the view with
  * `translationY = sheetTop - edgeOffsetPx` from its pre-draw hook. Anything
- * below the sheet edge is covered by the opaque panel.
+ * inside the contour is covered by the panel.
  */
 class EdgeRailView(
     context: Context,
@@ -493,9 +505,17 @@ class EdgeRailView(
     /** Local y of the sheet's top edge. */
     val edgeOffsetPx: Int = glowReachPx + linePx.toInt()
 
-    /** The view's height: the glow, the line, and the corner arcs below the
-     *  edge (covered by the panel, but the line's curve is drawn there). */
-    val heightPx: Int = edgeOffsetPx + (cornerRadiusPx + linePx).roundToInt()
+    /** The columns the line's outer contour takes to round a corner. */
+    private val cornerRunPx = ceil(cornerRadiusPx + linePx).toInt()
+
+    /** The glow, baked for any span: each cap holds the blur's reach
+     *  outside the contour, the corner, and the same reach again along the
+     *  straight run, where the corner no longer shapes the blur. */
+    private val glowArt = ContourArt(capPx = glowReachPx + cornerRunPx + glowReachPx, reachPx = glowReachPx)
+
+    /** The sheet's two ends as insets from this view's own ([setSpanInsets]). */
+    private var insetLeft = 0
+    private var insetRight = 0
 
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shimmerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -505,7 +525,6 @@ class EdgeRailView(
     private val outer = RectF()
     private val inner = RectF()
 
-    private var glow: Bitmap? = null
     private var sweep: ValueAnimator? = null
     private var shown = false
 
@@ -537,45 +556,55 @@ class EdgeRailView(
 
     override fun hasOverlappingRendering(): Boolean = false
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        glow?.recycle()
-        glow = null
+    /** The sheet's two ends, as insets from this view's own edges: the
+     *  line, the glow and the sweep follow the contour between them. */
+    fun setSpanInsets(left: Int, right: Int) {
+        if (left == insetLeft && right == insetRight) return
+        insetLeft = left
+        insetRight = right
+        invalidate()
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        glow?.recycle()
-        glow = null
+        glowArt.recycle()
     }
 
     override fun onDraw(canvas: Canvas) {
-        val w = width
-        if (w <= 0 || height <= 0) return
-        val g = glow ?: bakeGlow(w).also { glow = it }
-        canvas.drawBitmap(g, 0f, 0f, null)
-        drawLine(canvas, linePaint)
-        if (sweep != null) drawLine(canvas, shimmerPaint)
+        val left = insetLeft
+        val right = width - insetRight
+        if (right <= left || height <= 0) return
+        if (glowArt.bitmap == null) glowArt.bitmap = bakeGlow()
+        // The glow is cast by the line's outer contour, a line's width
+        // outside the sheet's own.
+        glowArt.draw(canvas, left - linePx.toInt(), right + linePx.toInt(), height)
+        drawLine(canvas, linePaint, left, right)
+        if (sweep != null) drawLine(canvas, shimmerPaint, left, right)
     }
 
-    /** The line: the ring between the panel's contour expanded by the line
-     *  width and the contour itself, from the top edge around the corners.
-     *  The side runs sit outside the view horizontally and the body runs
-     *  off the bottom, so only the top run and the corner arcs show. */
-    private fun drawLine(canvas: Canvas, paint: Paint) {
+    /** The line: the ring between the panel's contour, from [left] to
+     *  [right], expanded by the line width and the contour itself, from the
+     *  top edge around the corners and down the two sides. On a sheet as
+     *  wide as the view the side runs sit outside it, so only the top run
+     *  and the corner arcs show; the body runs off the bottom either way. */
+    private fun drawLine(canvas: Canvas, paint: Paint, left: Int, right: Int) {
         val edge = edgeOffsetPx.toFloat()
         val far = height * 3f
-        outer.set(-linePx, edge - linePx, width + linePx, far)
-        inner.set(0f, edge, width.toFloat(), far)
+        outer.set(left - linePx, edge - linePx, right + linePx, far)
+        inner.set(left.toFloat(), edge, right.toFloat(), far)
         val ro = cornerRadiusPx + linePx
         canvas.drawDoubleRoundRect(outer, ro, ro, inner, cornerRadiusPx, cornerRadiusPx, paint)
     }
 
     /** The glow: an OUTER blur of the line's outer contour, cast upward into
-     *  the strip above the sheet and around the corner arcs. */
-    private fun bakeGlow(w: Int): Bitmap {
-        val h = heightPx.coerceAtLeast(1)
-        val bitmap = Bitmap.createBitmap(w.coerceAtLeast(1), h, Bitmap.Config.ARGB_8888)
+     *  the strip above the sheet, around the corner arcs and out from the
+     *  two sides, in [ContourArt]'s three parts. Its rows end the blur's
+     *  reach below the corners, where they no longer change, so the last
+     *  one stands for the sides all the way down. */
+    private fun bakeGlow(): Bitmap {
+        val w = ContourSlices.bakedWidth(glowArt.capPx)
+        val h = edgeOffsetPx + cornerRunPx + glowReachPx
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = EdgeIndicator.withAlpha(accent, ALPHA_GLOW_FILL)
@@ -583,7 +612,7 @@ class EdgeRailView(
         }
         val top = edgeOffsetPx - linePx
         val r = cornerRadiusPx + linePx
-        c.drawRoundRect(-linePx, top, w + linePx, h * 3f, r, r, paint)
+        c.drawRoundRect(glowReachPx.toFloat(), top, (w - glowReachPx).toFloat(), h * 3f, r, r, paint)
         return bitmap
     }
 
@@ -608,10 +637,12 @@ class EdgeRailView(
                 repeatCount = ValueAnimator.INFINITE
                 interpolator = EdgeIndicator.EASING
                 addUpdateListener {
-                    // From fully off the left edge to fully off the right;
-                    // the width is read live, so a relayout needs no rebuild.
+                    // From fully off the sheet's left end to fully off its
+                    // right; the span is read live, so a relayout or a
+                    // strip that shrinks under the sweep needs no rebuild.
                     val f = it.animatedValue as Float
-                    shimmerMatrix.setTranslate(-shimmerWidthPx + f * (width + shimmerWidthPx), 0f)
+                    val span = width - insetRight - insetLeft
+                    shimmerMatrix.setTranslate(insetLeft - shimmerWidthPx + f * (span + shimmerWidthPx), 0f)
                     shimmerShader.setLocalMatrix(shimmerMatrix)
                     invalidate()
                 }
@@ -640,6 +671,118 @@ class EdgeRailView(
     }
 }
 
+
+/**
+ * Pure geometry for drawing a rounded top contour's baked art (the sheet's
+ * edge shadow, the rail's glow) across any horizontal span from one small
+ * bitmap, so the span can change every frame with nothing baked again. The
+ * bitmap holds three parts side by side: a left cap (the art's reach
+ * outside the contour, then the contour's left end with its corner), one
+ * column of the contour's straight run, and the left cap's mirror.
+ */
+internal object ContourSlices {
+    /** One blit: the bitmap's columns [[srcLeft], [srcRight]) drawn over
+     *  the columns [[dstLeft], [dstRight]), the same number of them or, for
+     *  the straight column, one stretched over many. */
+    data class Slice(val srcLeft: Int, val srcRight: Int, val dstLeft: Int, val dstRight: Int)
+
+    /** The baked bitmap's width for caps [capPx] wide. */
+    fun bakedWidth(capPx: Int): Int = 2 * capPx + 1
+
+    /**
+     * The slices that draw a contour whose two ends are at [left] and
+     * [right], from a bitmap whose caps are [capPx] wide with the contour's
+     * end [reachPx] in: the left cap from [reachPx] outside [left], the
+     * right cap to [reachPx] outside [right], and the straight column over
+     * whatever lies between them. A contour too narrow for both caps' runs
+     * takes each cap only as far as its middle, where the two meet. In x
+     * order, they cover `left - reachPx` to `right + reachPx` exactly once.
+     */
+    fun slices(left: Int, right: Int, capPx: Int, reachPx: Int): List<Slice> {
+        val width = (right - left).coerceAtLeast(0)
+        val end = left + width
+        val run = capPx - reachPx   // the contour's columns one cap carries
+        val baked = bakedWidth(capPx)
+        if (width >= 2 * run) {
+            val out = ArrayList<Slice>(3)
+            out += Slice(0, capPx, left - reachPx, left + run)
+            if (width > 2 * run) out += Slice(capPx, capPx + 1, left + run, end - run)
+            out += Slice(capPx + 1, baked, end - run, end + reachPx)
+            return out
+        }
+        val half = width / 2
+        return listOf(
+            Slice(0, reachPx + half, left - reachPx, left + half),
+            Slice(baked - reachPx - (width - half), baked, left + half, end + reachPx),
+        )
+    }
+
+    /**
+     * The two slices that carry the contour's sides on down, below the
+     * baked rows: the art's [reachPx] outside [left] and outside [right],
+     * from the two outer margins of the bitmap. Nothing between them: the
+     * art is empty inside the contour, and a blit of nothing across the
+     * whole sheet would still be paid for every frame.
+     */
+    fun sideTails(left: Int, right: Int, capPx: Int, reachPx: Int): List<Slice> {
+        val end = maxOf(left, right)
+        val baked = bakedWidth(capPx)
+        return listOf(
+            Slice(0, reachPx, left - reachPx, left),
+            Slice(baked - reachPx, baked, end, end + reachPx),
+        )
+    }
+}
+
+/**
+ * A rounded top contour's baked art ([bitmap], in [ContourSlices]' three
+ * parts) and its drawing across a span: the bitmap's rows from the top,
+ * then, outside the contour's two ends, its last row repeated down to the
+ * bottom, which carries the contour's two sides (the bitmap ends below the
+ * corners, where its rows no longer change). On a contour as wide as the
+ * view those sides lie off it and cost nothing. The slices are kept between
+ * draws and worked out again only when the span moves.
+ */
+internal class ContourArt(val capPx: Int, private val reachPx: Int) {
+    var bitmap: Bitmap? = null
+
+    private var slices: List<ContourSlices.Slice> = emptyList()
+    private var tails: List<ContourSlices.Slice> = emptyList()
+    private var slicedLeft = 0
+    private var slicedRight = -1
+    private val src = Rect()
+    private val dst = Rect()
+
+    /** Draw the art of a contour from [left] to [right], its sides down to
+     *  [bottom]. Nothing before [bitmap] is baked. */
+    fun draw(canvas: Canvas, left: Int, right: Int, bottom: Int) {
+        val b = bitmap ?: return
+        if (right <= left) return
+        if (left != slicedLeft || right != slicedRight) {
+            slices = ContourSlices.slices(left, right, capPx, reachPx)
+            tails = ContourSlices.sideTails(left, right, capPx, reachPx)
+            slicedLeft = left
+            slicedRight = right
+        }
+        val h = b.height
+        for (s in slices) {
+            src.set(s.srcLeft, 0, s.srcRight, h)
+            dst.set(s.dstLeft, 0, s.dstRight, h)
+            canvas.drawBitmap(b, src, dst, null)
+        }
+        if (bottom <= h) return
+        for (s in tails) {
+            src.set(s.srcLeft, h - 1, s.srcRight, h)
+            dst.set(s.dstLeft, h, s.dstRight, bottom)
+            canvas.drawBitmap(b, src, dst, null)
+        }
+    }
+
+    fun recycle() {
+        bitmap?.recycle()
+        bitmap = null
+    }
+}
 
 /**
  * Pure geometry for the ring's gradient bands and a region's rings, in px,

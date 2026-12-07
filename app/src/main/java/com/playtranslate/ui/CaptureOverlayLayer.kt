@@ -100,8 +100,10 @@ internal class CaptureOverlayLayer(
     val pending: Boolean
         get() = if (mode == OverlayMode.DEFINITIONS) words?.pending == true else readingBuild != null
 
-    /** Every layout of the drawn boxes (a rebuild, a fill): the host
-     *  re-places anything it keeps clear of them. */
+    /** Every change of where boxes are drawn: a layout of them (a rebuild,
+     *  a fill), and their taking down, which lays nothing out (a pick of
+     *  None, a switch to a mode whose own boxes are still building). The
+     *  host re-places anything it keeps clear of them. */
     var onBoxesLaidOut: (() -> Unit)? = null
 
     /** An asynchronous build landed, with whether it drew anything. */
@@ -328,12 +330,16 @@ internal class CaptureOverlayLayer(
     }
 
     /** The chips fade (or vanish) but the view stays attached for a cheap
-     *  re-show; it dies with the host. */
+     *  re-show; it dies with the host. Chips that were up are reported
+     *  gone ([onBoxesLaidOut]): hiding them lays nothing out. */
     private fun hideChipsView(animated: Boolean) {
+        val wasUp = chipsPaint != null
         chipsPaint = null
-        val v = chipsView ?: return
-        v.animate().cancel()
-        if (animated) v.animate().alpha(0f).setDuration(FADE_MS).start() else v.alpha = 0f
+        chipsView?.let { v ->
+            v.animate().cancel()
+            if (animated) v.animate().alpha(0f).setDuration(FADE_MS).start() else v.alpha = 0f
+        }
+        if (wasUp) onBoxesLaidOut?.invoke()
     }
 
     /** The chips view for [config]. Built once, but its render config is
@@ -394,7 +400,10 @@ internal class CaptureOverlayLayer(
         if (isLaidOut && width > 0 && height > 0) load() else doOnNextLayout { load() }
     }
 
+    /** The words go, their card with them; words that were up are reported
+     *  gone ([onBoxesLaidOut]), as hidden chips are. */
     private fun releaseWords() {
+        val wasUp = words != null
         words?.release()
         words = null
         wordsView?.let { v ->
@@ -404,6 +413,7 @@ internal class CaptureOverlayLayer(
         }
         wordsView = null
         wordTouch = false
+        if (wasUp) onBoxesLaidOut?.invoke()
     }
 
     /** The capture's lines as the lens reads them, in this layer's

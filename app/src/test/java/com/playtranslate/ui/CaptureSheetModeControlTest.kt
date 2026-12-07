@@ -733,39 +733,29 @@ class CaptureSheetModeControlTest {
         assertTrue("going with the bar: ${hints.alpha}", hints.alpha < 1f)
     }
 
-    // ── None's hold ──────────────────────────────────────────────────────
+    // ── None and the park ────────────────────────────────────────────────
+    // A pick moves the boxes, never the sheet: None on a parked sheet
+    // leaves it parked. The one pick that brings a parked sheet up is a
+    // mode that draws with nothing to draw from this capture.
 
-    @Test fun `a pick of None opens a parked sheet, and a pick of a mode that draws parks it again`() {
+    @Test fun `a pick of None leaves a parked sheet parked with its boxes down, and a mode that draws puts them back over it`() {
         val (o, _) = read(OverlayMode.TRANSLATION, CaptureResultGeometry.COLLAPSED_POSTURE)
         assertTrue("precondition: parked on the chips", parked(o))
         pillOf(o).onSelect!!.invoke(OverlayMode.NONE)
         idle()
-        assertFalse("None leaves nothing on screen but the strip: up", parked(o))
+        assertTrue("None does not bring the panel up", parked(o))
+        assertFalse("the boxes are down", layerOf(o).hasBoxes)
         pillOf(o).onSelect!!.invoke(OverlayMode.TRANSLATION)
         idle()
-        assertTrue("its height untouched, back to a mode that draws: parked", parked(o))
+        assertTrue("still parked", parked(o))
+        assertTrue("the chips are back over the game", layerOf(o).hasBoxes)
     }
 
-    @Test fun `after the re-park, a sheet the user opens again stays open through the next pick`() {
-        val (o, _) = read(OverlayMode.TRANSLATION, CaptureResultGeometry.COLLAPSED_POSTURE)
-        pillOf(o).onSelect!!.invoke(OverlayMode.NONE)
-        pillOf(o).onSelect!!.invoke(OverlayMode.TRANSLATION)
-        idle()
-        assertTrue("precondition: parked again", parked(o))
-        CaptureResultOverlay::class.java.getDeclaredMethod("userExpandFromSliver")
-            .apply { isAccessible = true }.invoke(o)
-        idle()
-        assertFalse("precondition: the user's tap on the strip opened it", parked(o))
-        pillOf(o).onSelect!!.invoke(OverlayMode.FURIGANA)
-        idle()
-        assertFalse("the park ended None's hold: the sheet is the user's now", parked(o))
-    }
-
-    @Test fun `L1 into None and R1 out of it open and park the sheet the same way`() {
+    @Test fun `L1 into None and R1 out of it leave a parked sheet parked`() {
         val (o, _) = read(OverlayMode.TRANSLATION, CaptureResultGeometry.COLLAPSED_POSTURE)
         press(o, KeyEvent.KEYCODE_BUTTON_L1)
         assertEquals(OverlayMode.NONE, o.overlayMode)
-        assertFalse(parked(o))
+        assertTrue(parked(o))
         press(o, KeyEvent.KEYCODE_BUTTON_R1)
         assertEquals(OverlayMode.TRANSLATION, o.overlayMode)
         assertTrue(parked(o))
@@ -780,49 +770,77 @@ class CaptureSheetModeControlTest {
         assertFalse(parked(o))
     }
 
-    @Test fun `a pick with nothing to stand on keeps None's hold for the next pick that has`() {
+    @Test fun `a result that lands on a sheet parked in None keeps the park`() {
+        val (o, flow) = read(OverlayMode.TRANSLATION, CaptureResultGeometry.COLLAPSED_POSTURE)
+        pillOf(o).onSelect!!.invoke(OverlayMode.NONE)
+        idle()
+        flow.value = CaptureState.Done(result(), fillOneShotOverlayData(data(""), listOf("hi")))
+        idle()
+        assertTrue(parked(o))
+        assertFalse(layerOf(o).hasBoxes)
+    }
+
+    @Test fun `parked in None, a pick of Translation with every translation blank brings the sheet up`() {
         val (o, flow) = read(OverlayMode.TRANSLATION, CaptureResultGeometry.COLLAPSED_POSTURE)
         pillOf(o).onSelect!!.invoke(OverlayMode.NONE)
         idle()
         flow.value = CaptureState.Done(result(), fillOneShotOverlayData(data(""), listOf(" ")))
         idle()
+        assertTrue("precondition: None keeps its park through a result with nothing to paint", parked(o))
 
         pillOf(o).onSelect!!.invoke(OverlayMode.TRANSLATION)
         idle()
         assertFalse("precondition: every translation blank, nothing drawn", layerOf(o).hasBoxes)
-        assertFalse("nothing to stand on: up", parked(o))
+        assertFalse("a mode that draws, with nothing to draw: up", parked(o))
+    }
 
+    @Test fun `a parked reading sheet switched to Translation with every translation blank comes up`() {
+        val (o, flow) = read(OverlayMode.FURIGANA, CaptureResultGeometry.COLLAPSED_POSTURE)
+        flow.value = CaptureState.Done(result(), fillOneShotOverlayData(data(""), listOf(" ")))
+        idle()
+        settle(layerOf(o))
+        assertTrue("precondition: parked on its readings", parked(o))
+
+        pillOf(o).onSelect!!.invoke(OverlayMode.TRANSLATION)
+        idle()
+        assertFalse(layerOf(o).hasBoxes)
+        assertFalse("nothing to stand on: up", parked(o))
+    }
+
+    @Test fun `parked in None, a pick of readings keeps the park while they build and once they land`() {
+        val (o, _) = read(OverlayMode.TRANSLATION, CaptureResultGeometry.COLLAPSED_POSTURE)
+        pillOf(o).onSelect!!.invoke(OverlayMode.NONE)
+        idle()
         pillOf(o).onSelect!!.invoke(OverlayMode.FURIGANA)
         assertTrue("the readings building are something to stand on", parked(o))
         settle(layerOf(o))
         assertTrue("and they landed", parked(o))
+        assertTrue(layerOf(o).hasBoxes)
     }
 
-    @Test fun `a pick while the source is edited keeps None's hold, and the next pick after the edit parks the sheet`() {
-        val (o, _) = read(OverlayMode.TRANSLATION, CaptureResultGeometry.COLLAPSED_POSTURE)
+    @Test fun `parked in None, a pick of readings that land empty brings the sheet up`() {
+        val o = open(OverlayMode.TRANSLATION, posture = CaptureResultGeometry.COLLAPSED_POSTURE, readings = emptyList())
+        val (flow, s) = session()
+        o.observe(s)
+        flow.value = translating(data(""))
+        idle()
+        assertTrue("precondition: parked on the chips", parked(o))
         pillOf(o).onSelect!!.invoke(OverlayMode.NONE)
         idle()
-        fun call(name: String) {
-            CaptureResultOverlay::class.java.getDeclaredMethod(name).apply { isAccessible = true }.invoke(o)
-            idle()
-        }
-        call("startInPlaceEdit")
-        pillOf(o).onSelect!!.invoke(OverlayMode.FURIGANA)
-        idle()
-        assertFalse("no park under the keyboard", parked(o))
+        assertTrue(parked(o))
 
-        call("cancelEdit")
-        pillOf(o).onSelect!!.invoke(OverlayMode.TRANSLATION)
-        idle()
-        assertTrue("the hold outlived the edit", parked(o))
+        pillOf(o).onSelect!!.invoke(OverlayMode.FURIGANA)
+        settle(layerOf(o))
+        assertFalse(layerOf(o).hasBoxes)
+        assertFalse("an empty build leaves the strip nothing to stand on: up", parked(o))
     }
 
-    @Test fun `tap-to-lookup switching a sheet None holds open parks it, as a pick does`() {
+    @Test fun `tap-to-lookup switching a sheet parked in None leaves it parked on its words, and remembers nothing`() {
         val (o, _) = read(OverlayMode.TRANSLATION, CaptureResultGeometry.COLLAPSED_POSTURE)
         layerOf(o).tokenizeLine = { text, _ -> listOf(TokenSpan(text, text)) }
         pillOf(o).onSelect!!.invoke(OverlayMode.NONE)
         idle()
-        assertFalse(parked(o))
+        assertTrue(parked(o))
         o.applyOverlayModeOverride(OverlayMode.DEFINITIONS)
         assertTrue("the words building are something to stand on", parked(o))
         assertEquals("the override remembers nothing", OverlayMode.NONE, prefs.captureOverlayMode)

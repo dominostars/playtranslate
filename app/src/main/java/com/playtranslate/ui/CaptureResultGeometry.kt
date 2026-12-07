@@ -127,85 +127,119 @@ object CaptureResultGeometry {
         return perSection >= perSectionMinPx
     }
 
-    // ── Parked hint placement ───────────────────────────────────────────
+    // ── Parked strip placement ──────────────────────────────────────────
     // While the sheet rests in its sliver the on-frame boxes draw OVER the
-    // strip (CaptureResultOverlay.chipsOverSheet). The hint row stays put at
-    // the centre as long as no box would draw over it; when one would, the
-    // row moves into the widest stretch of the strip no box covers, and
-    // drops to its glyph alone when even that stretch can't seat the text.
+    // strip (CaptureResultOverlay.chipsOverSheet). The strip stays the full
+    // width, its hint row centred, as long as no box would draw over the
+    // row; when one would, the strip shrinks to the widest stretch of the
+    // bottom edge no box covers, the row centred in it, and the row drops
+    // to its glyph alone when that strip can't seat the text.
 
-    /** Where the parked hint row goes: its centre x (px), and whether the
-     *  full row (glyph + text) fits there or only the glyph does. */
-    data class ParkedHintPlacement(val centerX: Int, val textFits: Boolean)
+    /** The parked strip: its horizontal extent [[start], [end]) in px, the
+     *  centre x of its hint row, and whether the full row (glyph + text)
+     *  fits there or only the glyph does. */
+    data class ParkedStrip(val start: Int, val end: Int, val hintCenterX: Int, val textFits: Boolean)
 
     /**
-     * Place the parked hint row against the boxes covering the strip.
-     * [coveredSpans] are the horizontal extents (px, half-open, any order,
-     * overlaps allowed) of the boxes that reach into the strip. The row
-     * keeps its place — centred on the screen, text shown — while every box
-     * stays clear of the centred full row plus [clearancePx] on each side:
-     * a box elsewhere in the strip never moves it. Only a box that would
-     * draw over that area moves the row, into the widest uncovered stretch
-     * of the strip inside [edgePadPx] of the screen edges (ties go to the
-     * stretch nearest the screen's centre, then the leftmost), showing its
-     * text only when that stretch seats the full [fullRowWidthPx] with the
-     * clearance to spare on both sides; a strip covered end to end keeps the
-     * glyph at the screen's centre. The centre is clamped so the shown row —
-     * full, or [glyphWidthPx] wide — stays inside the edge pad.
+     * Place the parked strip against the boxes covering it. [coveredSpans]
+     * are the horizontal extents (px, half-open, any order, overlaps
+     * allowed) of the boxes that reach into the strip. The strip keeps the
+     * full [screenWidthPx], its hint row centred with its text, while every
+     * box stays clear of the centred full row plus [clearancePx] on each
+     * side: a box elsewhere in the strip never moves it. Only a box that
+     * would draw over that area shrinks the strip, to the widest stretch of
+     * the width no box covers, kept [boxGapPx] clear of each box that
+     * bounds it and running to the screen edge where the stretch does (of
+     * equally wide strips the one nearest the screen's centre, then the
+     * leftmost). The row is centred in it and shows its text only when the
+     * strip seats the full [fullRowWidthPx] with [sidePadPx] to spare on
+     * both sides. A strip is never narrower than the glyph with that pad on
+     * both sides, nor than [minStripPx] (its two rounded corners): where no
+     * stretch seats one, the strip stays the full width beneath the boxes,
+     * and the glyph alone goes to the widest stretch inside [sidePadPx] of
+     * the screen edges, clamped to stay inside that pad, or to the screen's
+     * centre when the boxes cover the width end to end.
      */
-    fun placeParkedHint(
+    fun placeParkedStrip(
         coveredSpans: List<IntRange>,
         screenWidthPx: Int,
         fullRowWidthPx: Int,
         glyphWidthPx: Int,
-        edgePadPx: Int,
+        sidePadPx: Int,
+        boxGapPx: Int,
         clearancePx: Int,
-    ): ParkedHintPlacement {
+        minStripPx: Int,
+    ): ParkedStrip {
         val mid = screenWidthPx / 2
         // Unmoved while the centred row's own area (clearance included) is
-        // clear — the row only ever moves out of a box's way.
+        // clear: the strip only ever shrinks out of a box's way.
         val labelStart = mid - fullRowWidthPx / 2 - clearancePx
         val labelEnd = mid + fullRowWidthPx / 2 + clearancePx
         if (coveredSpans.none { it.first < labelEnd && it.last + 1 > labelStart }) {
-            return ParkedHintPlacement(mid, true)
+            return ParkedStrip(0, screenWidthPx, mid, true)
         }
-        val usableStart = edgePadPx
-        val usableEnd = screenWidthPx - edgePadPx
-        if (usableEnd <= usableStart) return ParkedHintPlacement(mid, false)
-        // Merge the covered spans, clamped to the usable width, into
-        // disjoint [start, end) runs in x order.
+        // The strip each uncovered stretch of the whole width would hold:
+        // the gap kept on a side a box bounds, none where the stretch runs
+        // to the screen edge.
+        val strips = uncoveredStretches(coveredSpans, 0, screenWidthPx).mapNotNull { stretch ->
+            val start = if (stretch[0] > 0) stretch[0] + boxGapPx else stretch[0]
+            val end = if (stretch[1] < screenWidthPx) stretch[1] - boxGapPx else stretch[1]
+            if (end > start) intArrayOf(start, end) else null
+        }
+        val strip = widest(strips, mid)
+        val glyphStripPx = maxOf(glyphWidthPx + 2 * sidePadPx, minStripPx)
+        if (strip != null && strip[1] - strip[0] >= glyphStripPx) {
+            val textFits = strip[1] - strip[0] >= fullRowWidthPx + 2 * sidePadPx
+            return ParkedStrip(strip[0], strip[1], (strip[0] + strip[1]) / 2, textFits)
+        }
+        // No stretch seats a strip: it stays the full width beneath the
+        // boxes, its glyph in the widest stretch inside the edge pad.
+        val usableStart = sidePadPx
+        val usableEnd = screenWidthPx - sidePadPx
+        val gap = widest(uncoveredStretches(coveredSpans, usableStart, usableEnd), mid)
+        val lo = usableStart + glyphWidthPx / 2
+        val hi = usableEnd - glyphWidthPx / 2
+        val center = if (gap == null || lo > hi) mid else ((gap[0] + gap[1]) / 2).coerceIn(lo, hi)
+        return ParkedStrip(0, screenWidthPx, center, false)
+    }
+
+    /** The stretches of [[lo], [hi]) that [coveredSpans] leave uncovered,
+     *  as [start, end) pairs in x order, the two ends included. */
+    private fun uncoveredStretches(coveredSpans: List<IntRange>, lo: Int, hi: Int): List<IntArray> {
+        if (hi <= lo) return emptyList()
+        // Merge the covered spans, clamped to the range, into disjoint
+        // [start, end) runs in x order.
         val merged = mutableListOf<IntArray>()
         for (span in coveredSpans.sortedBy { it.first }) {
-            val a = span.first.coerceIn(usableStart, usableEnd)
-            val b = (span.last + 1).coerceIn(usableStart, usableEnd)
+            val a = span.first.coerceIn(lo, hi)
+            val b = (span.last + 1).coerceIn(lo, hi)
             if (b <= a) continue
             val last = merged.lastOrNull()
             if (last != null && a <= last[1]) last[1] = maxOf(last[1], b) else merged += intArrayOf(a, b)
         }
-        // The uncovered stretches between them, the strip's ends included.
-        var best: IntArray? = null
-        fun offer(start: Int, end: Int) {
-            if (end <= start) return
-            val cur = best
-            val width = end - start
-            val curWidth = cur?.let { it[1] - it[0] } ?: -1
-            val nearer = cur != null && width == curWidth &&
-                abs((start + end) / 2 - mid) < abs((cur[0] + cur[1]) / 2 - mid)
-            if (width > curWidth || nearer) best = intArrayOf(start, end)
-        }
-        var cursor = usableStart
+        val out = mutableListOf<IntArray>()
+        var cursor = lo
         for (run in merged) {
-            offer(cursor, run[0])
+            if (run[0] > cursor) out += intArrayOf(cursor, run[0])
             cursor = run[1]
         }
-        offer(cursor, usableEnd)
-        val gap = best ?: return ParkedHintPlacement(mid, false)
-        val textFits = gap[1] - gap[0] >= fullRowWidthPx + 2 * clearancePx
-        val shownWidth = if (textFits) fullRowWidthPx else glyphWidthPx
-        val lo = usableStart + shownWidth / 2
-        val hi = usableEnd - shownWidth / 2
-        val center = (gap[0] + gap[1]) / 2
-        return ParkedHintPlacement(if (lo > hi) mid else center.coerceIn(lo, hi), textFits)
+        if (hi > cursor) out += intArrayOf(cursor, hi)
+        return out
+    }
+
+    /** The widest of [stretches] ([start, end) pairs in x order); of equally
+     *  wide ones the one whose centre is nearest [mid], then the leftmost. */
+    private fun widest(stretches: List<IntArray>, mid: Int): IntArray? {
+        var best: IntArray? = null
+        for (s in stretches) {
+            val cur = best
+            val width = s[1] - s[0]
+            val curWidth = cur?.let { it[1] - it[0] } ?: -1
+            val nearer = cur != null && width == curWidth &&
+                abs((s[0] + s[1]) / 2 - mid) < abs((cur[0] + cur[1]) / 2 - mid)
+            if (width > curWidth || nearer) best = s
+        }
+        return best
     }
 
     /**

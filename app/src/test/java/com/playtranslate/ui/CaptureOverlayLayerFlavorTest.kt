@@ -276,4 +276,53 @@ class CaptureOverlayLayerFlavorTest {
         assertNotSame(first, second)
         assertEquals(1, (0 until l.childCount).count { l.getChildAt(it) is TranslationOverlayView })
     }
+
+    // ── take-downs are reported ──────────────────────────────────────────
+    // The layer stands on no window here, so no layout of its chips ever
+    // runs: every report counted is a take-down's.
+
+    private fun reporting(l: CaptureOverlayLayer): () -> Int {
+        var reports = 0
+        l.onBoxesLaidOut = { reports++ }
+        return { reports }
+    }
+
+    @Test fun `taking the chips down for None reports it, and a repaint with nothing up reports nothing`() {
+        val l = layer()
+        val reports = reporting(l)
+        l.bind(data("hi"), SourceLangId.JA, OverlayMode.TRANSLATION)
+        assertTrue(l.hasBoxes)
+        assertEquals("nothing was taken down by the paint", 0, reports())
+
+        l.setMode(OverlayMode.NONE)
+        assertFalse(l.hasBoxes)
+        assertEquals("the chips went", 1, reports())
+
+        l.bind(data("hi"), SourceLangId.JA, OverlayMode.NONE)
+        assertEquals("nothing was up to take down", 1, reports())
+    }
+
+    @Test fun `a switch to the reading hint reports the chips gone before its build lands`() {
+        readings = listOf(readingBox)
+        gate = CompletableDeferred()
+        val l = layer()
+        val reports = reporting(l)
+        l.bind(data("hi"), SourceLangId.JA, OverlayMode.TRANSLATION)
+
+        l.setMode(OverlayMode.FURIGANA)
+        assertTrue("precondition: the build is still in flight", l.pending)
+        assertTrue("nothing is drawn meanwhile", l.drawnBoxRects().isEmpty())
+        assertEquals(1, reports())
+        gate!!.complete(Unit)
+    }
+
+    @Test fun `clear reports the chips gone`() {
+        val l = layer()
+        val reports = reporting(l)
+        l.bind(data("hi"), SourceLangId.JA, OverlayMode.TRANSLATION)
+        l.clear()
+        assertEquals(1, reports())
+        l.clear()
+        assertEquals("already down", 1, reports())
+    }
 }

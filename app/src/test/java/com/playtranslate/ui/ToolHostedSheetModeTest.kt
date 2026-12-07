@@ -185,7 +185,19 @@ class ToolHostedSheetModeTest {
         assertFalse("nothing is read yet, so nothing is painted", "show" in presenter.calls || "update" in presenter.calls)
     }
 
-    @Test fun `None picked on a parked sheet brings the panel up, since nothing else is left on screen`() {
+    @Test fun `a mode picked on a parked sheet while the frame is still read moves nothing`() {
+        val hostPrefs = HostPrefs(OverlayMode.TRANSLATION, posture = CaptureResultGeometry.COLLAPSED_POSTURE)
+        val o = open(hostPrefs, Presenter())
+        val (_, s) = session()
+        o.observe(s)
+        idle()
+        assertTrue("precondition: parked while it reads", parked(o))
+        o.selectOverlayMode(OverlayMode.FURIGANA)
+        idle()
+        assertTrue("nothing is on show to judge the park by: the read's landing does that", parked(o))
+    }
+
+    @Test fun `None picked on a parked sheet takes the tool's boxes down and leaves the sheet parked`() {
         val hostPrefs = HostPrefs(OverlayMode.TRANSLATION, posture = CaptureResultGeometry.COLLAPSED_POSTURE)
         val presenter = Presenter()
         val o = open(hostPrefs, presenter)
@@ -196,6 +208,12 @@ class ToolHostedSheetModeTest {
         assertTrue("precondition: parked on its boxes", parked(o))
         o.selectOverlayMode(OverlayMode.NONE)
         idle()
-        assertFalse(parked(o))
+        assertEquals("hide", presenter.calls.last())
+        assertTrue("None does not bring the panel up", parked(o))
+
+        o.selectOverlayMode(OverlayMode.TRANSLATION)
+        idle()
+        assertEquals("show", presenter.calls.last())
+        assertTrue("and a mode that draws puts the boxes back over a sheet still parked", parked(o))
     }
 }
