@@ -2066,9 +2066,9 @@ class OverlayUiController(
     /** The sonar intro's layout ([OverlayPlacement.Placed]), run by the host
      *  whenever it lays the display out: the window centred vertically on
      *  the icon's centre and, horizontally, on its dock line (its window's
-     *  centre: the display edge, or inboard of what covers the icon there,
-     *  [FloatingOverlayIcon.layoutAtRest]); the anchor inside the view is at
-     *  view-x = (width - 28dp) for RIGHT or 28dp for LEFT, which lines the
+     *  centre: the display edge, or inboard of what the icon docks beside
+     *  there, [FloatingOverlayIcon.layoutAtRest]); the anchor inside the view
+     *  is at view-x = (width - 28dp) for RIGHT or 28dp for LEFT, which lines the
      *  carrier up exactly with the icon's docked compact-mode position. Read
      *  from the display's current icon, so it follows an icon re-raised
      *  under it. The y is not clamped: the carrier must sit on the icon. */
@@ -2526,7 +2526,7 @@ class OverlayUiController(
             if (side == DetachedWindowGeometry.Side.LEFT) FloatingOverlayIcon.Edge.LEFT
             else FloatingOverlayIcon.Edge.RIGHT
         val fraction = if (env == null) IconPosition.DEFAULT.fraction else IconDock.fraction(
-            fingerY, env.geometry.height, env.covered,
+            fingerY, env,
             (IconDock.GESTURE_INSET_DP * context.resources.displayMetrics.density).toInt(),
         )
         return IconPosition(edge.ordinal, fraction)

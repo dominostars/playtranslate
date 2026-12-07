@@ -8,6 +8,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import com.playtranslate.capture.CaptureLifecycle
+import com.playtranslate.overlay.CutoutArea
 import com.playtranslate.overlay.OverlayHost
 import com.playtranslate.overlay.Sides
 import com.playtranslate.testutil.testEnvironment
@@ -17,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,9 +47,13 @@ class IconDockDependentsTest {
 
     /** The right-side navigation bar the display reports. */
     private var bar = 0
+    /** A cutout on the display's right edge, for the case that has one. */
+    private var cutout: CutoutArea? = null
     private val screen = ctx.displaySizePx()
     private val host = OverlayHost(ctx, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY).also {
-        it.environmentReader = { testEnvironment(screen.x, screen.y, shownBars = Sides(0, 0, bar, 0)) }
+        it.environmentReader = {
+            testEnvironment(screen.x, screen.y, shownBars = Sides(0, 0, bar, 0), cutoutRight = cutout)
+        }
     }
     private val controller = OverlayUiController(ctx, host)
 
@@ -149,6 +155,32 @@ class IconDockDependentsTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
 
         assertEquals("the card moved with the icon", cardX - BAR, (card.layoutParams as FrameLayout.LayoutParams).leftMargin)
+    }
+
+    @Test fun `on an edge a cutout is on, the icon docks on the edge and the menu's card keeps out of the cutout's whole inset`() {
+        // A phone in landscape, its camera a stretch of the right edge above
+        // the icon's slot. The icon keeps off the camera by its height and
+        // docks on the display edge ([com.playtranslate.ui.IconDock]); the
+        // card is content, and stays out of the strip the camera's safe
+        // inset makes of that edge, so it starts a strip's width from the
+        // icon instead of a margin's.
+        cutout = CutoutArea(top = 60, bottom = 100, depth = BAR)
+        prefs.iconTapAction = TapAction.OPEN_QUICK_MENU
+        controller.reconcileFloatingIcons()
+        val icon = installedIcon()
+        assertEquals("the icon on the display edge", screen.x, icon.params!!.x + icon.viewSizePx / 2)
+        assertTrue(
+            "its slot is not level with the camera",
+            icon.params!!.y >= cutout!!.bottom || icon.params!!.y + icon.viewSizePx <= cutout!!.top,
+        )
+        icon.performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        val menu = field<FloatingIconMenu?>("floatingMenu")
+        assertNotNull("the menu opened", menu)
+        val card = FloatingIconMenu::class.java.getDeclaredField("menuCard")
+            .apply { isAccessible = true }.get(menu) as View
+        val cardRight = (card.layoutParams as FrameLayout.LayoutParams).leftMargin + card.measuredWidth
+        assertEquals("the card's outer edge on the inset's inner edge", screen.x - BAR, cardRight)
     }
 
     private companion object {

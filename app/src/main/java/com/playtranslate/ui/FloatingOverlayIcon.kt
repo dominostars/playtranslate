@@ -316,20 +316,19 @@ class FloatingOverlayIcon(context: Context) : View(context) {
     }
 
     /** The window origin for [slot] in [env] ([IconDock]). The dock lines
-     *  are the display's edges moved inboard by what covers this window
-     *  ([OverlayEnvironment.covered]): the cutout and, on the
-     *  MediaProjection backend, whose windows lie below the system bars, a
-     *  bar the app beneath shows. An accessibility overlay lies above the
-     *  bars, nothing covers it, and it docks on the display edge as it
-     *  always did, visible and reachable over the buttons: docking it
-     *  inboard would hide its clipped outer half over the bar's inner strip
-     *  while that half kept taking the bar's touches (a window's extent is
-     *  its touch region, and the platform offers no way to shrink one). */
+     *  are the display's edges moved inboard by what lies over this window
+     *  along the whole of an edge ([OverlayEnvironment.dockLines]): a curved
+     *  edge and, on the MediaProjection backend, whose windows lie below the
+     *  system bars, a bar the app beneath shows. An accessibility overlay
+     *  lies above the bars, nothing covers it, and it docks on the display
+     *  edge as it always did, visible and reachable over the buttons:
+     *  docking it inboard would hide its clipped outer half over the bar's
+     *  inner strip while that half kept taking the bar's touches (a window's
+     *  extent is its touch region, and the platform offers no way to shrink
+     *  one). A display cutout on the slot's edge is the same on both
+     *  backends: the window keeps off it by its height ([IconDock.place]). */
     private fun placeFor(slot: Pair<Edge, Float>, env: OverlayEnvironment): IconDock.Place =
-        IconDock.place(
-            env.geometry.width, env.geometry.height, env.covered,
-            slot.first == Edge.LEFT, slot.second, viewSizePx, gestureInsetPx,
-        )
+        IconDock.place(env, slot.first == Edge.LEFT, slot.second, viewSizePx, gestureInsetPx)
 
     /**
      * This window's layout ([OverlayPlacement.Placed]), run by the host at
@@ -355,7 +354,8 @@ class FloatingOverlayIcon(context: Context) : View(context) {
         Log.i(
             TAG,
             "dock[$displayId] rot=${env.geometry.rotation} " +
-                "screen=${env.geometry.width}x${env.geometry.height} covered=${env.covered} " +
+                "screen=${env.geometry.width}x${env.geometry.height} lines=${env.dockLines} " +
+                "cutout=${env.cutoutArea(slot.first == Edge.LEFT)} " +
                 "edge=${slot.first} f=${slot.second} -> (${place.x},${place.y}) view=$viewSizePx",
         )
     }
@@ -774,8 +774,6 @@ class FloatingOverlayIcon(context: Context) : View(context) {
         val cx = p.x + viewHalf
         val cy = p.y + viewHalf
         val screenW = env.geometry.width
-        val screenH = env.geometry.height
-        val covered = env.covered
 
         val dragDx = p.x - downParamX
         val flingMatchesDrag = (xVel > 0) == (dragDx > 0) && dragDx != 0
@@ -788,7 +786,7 @@ class FloatingOverlayIcon(context: Context) : View(context) {
             else -> Edge.RIGHT
         }
 
-        val edgeCx = IconDock.dockX(screenW, covered, edge == Edge.LEFT)
+        val edgeCx = IconDock.dockX(env, edge == Edge.LEFT)
         val targetCy: Int = if (hasFling && abs(xVel) > 1f) {
             (cy + (edgeCx - cx).toFloat() / xVel * yVel).toInt()
         } else {
@@ -796,8 +794,10 @@ class FloatingOverlayIcon(context: Context) : View(context) {
         }
         // The release decides the slot; the glide is the transition to its
         // place, and the glide's end settles, so a bar or display change
-        // during it is applied then.
-        val fraction = IconDock.fraction(targetCy, screenH, covered, gestureInsetPx)
+        // during it is applied then. The slot is the height of the release:
+        // a place level with a cutout on that edge is the glide's to find
+        // ([IconDock.place]).
+        val fraction = IconDock.fraction(targetCy, env, gestureInsetPx)
         dock(edge, fraction)
         onPositionChanged?.invoke(edge.ordinal, fraction)
         glideToSlot()

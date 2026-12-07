@@ -7,6 +7,7 @@ import android.view.Display
 import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
+import com.playtranslate.overlay.CutoutArea
 import com.playtranslate.overlay.OverlayHost
 import com.playtranslate.overlay.OverlayPlacement
 import com.playtranslate.overlay.OwnWindows
@@ -16,6 +17,7 @@ import com.playtranslate.testutil.testEnvironment
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,7 +48,9 @@ class FloatingOverlayIconSettleTest {
     /** The right-side navigation bar the display reports; a case shows it
      *  mid-gesture. */
     private var bar = 0
-    private fun env() = testEnvironment(SCREEN_W, SCREEN_H, shownBars = Sides(0, 0, bar, 0))
+    /** A cutout on the right edge, for the case that has one. */
+    private var cutout: CutoutArea? = null
+    private fun env() = testEnvironment(SCREEN_W, SCREEN_H, shownBars = Sides(0, 0, bar, 0), cutoutRight = cutout)
 
     private val wm = RecordingWindowManager(OwnWindows.manager(ctx)!!)
     /** The MediaProjection backend's host: its windows lie below the bars. */
@@ -278,6 +282,36 @@ class FloatingOverlayIconSettleTest {
         touch(icon, MotionEvent.ACTION_UP, PRESS_X + 300f, PRESS_Y + DRAG_DY, 60, downAt = T1)
         assertAtRest(icon)
         glideOut()
+        assertAtRest(icon)
+    }
+
+    // ── A cutout on the icon's edge ─────────────────────────────────────
+
+    @Test fun `a release level with a cutout saves the release's height and rests the window off the cutout`() {
+        val camera = CutoutArea(top = 1100, bottom = 1300, depth = 90).also { cutout = it }
+        slot = FloatingOverlayIcon.Edge.RIGHT.ordinal to 0.1f
+        val icon = subject()
+        icon.onDragEnd = { false }  // nothing under the finger: the icon snaps
+        // A drag down the right side to a height level with the camera,
+        // held still there before the release so that nothing flings it on.
+        val atX = SCREEN_W - 100f
+        val atY = 1180f
+        touch(icon, MotionEvent.ACTION_DOWN, icon.params!!.x + 10f, icon.params!!.y + 40f, 0)
+        touch(icon, MotionEvent.ACTION_MOVE, atX, atY, 40)
+        icon.revealDragVisuals(atX, atY)
+        touch(icon, MotionEvent.ACTION_MOVE, atX, atY, 400)
+        touch(icon, MotionEvent.ACTION_UP, atX, atY, 440)
+        glideOut()
+
+        val inset = (IconDock.GESTURE_INSET_DP * ctx.resources.displayMetrics.density).toInt()
+        assertEquals(FloatingOverlayIcon.Edge.RIGHT.ordinal, slot.first)
+        assertEquals("the slot is the height of the release", IconDock.fraction(atY.toInt(), env(), inset), slot.second, 0.002f)
+        val p = icon.params!!
+        assertEquals("on the edge", SCREEN_W, p.x + icon.viewSizePx / 2)
+        assertTrue(
+            "off the camera's stretch, window ${p.y}..${p.y + icon.viewSizePx}",
+            p.y + icon.viewSizePx <= camera.top || p.y >= camera.bottom,
+        )
         assertAtRest(icon)
     }
 

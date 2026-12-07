@@ -1,10 +1,13 @@
 package com.playtranslate.overlay
 
 import android.content.Context
+import android.graphics.Rect
 import android.os.Build
 import android.view.Display
 import android.view.Surface
 import android.view.WindowInsets
+import android.view.WindowMetrics
+import androidx.annotation.RequiresApi
 import com.playtranslate.DisplayGeometry
 import com.playtranslate.displaySizePx
 import com.playtranslate.displayWindowMetrics
@@ -22,6 +25,32 @@ data class Sides(val left: Int, val top: Int, val right: Int, val bottom: Int) {
 
     companion object {
         val NONE = Sides(0, 0, 0, 0)
+    }
+}
+
+/**
+ * The stretch of a side edge of the display that the display cutout takes
+ * out of it (the camera of a phone held in landscape): from [top] to
+ * [bottom] down the edge, reaching [depth] pixels in from it. The platform's
+ * bounding rectangle of the non-functional area on that edge
+ * (`DisplayCutout.getBoundingRectLeft` and `getBoundingRectRight`), in the
+ * edge's own terms, so that the two side edges read alike. An area set back
+ * from its edge counts from the edge: the gap between them is not kept.
+ */
+data class CutoutArea(val top: Int, val bottom: Int, val depth: Int) {
+
+    companion object {
+
+        /** The area a cutout rectangle on the left edge takes, or null for
+         *  an empty one, which is how the platform says the cutout takes
+         *  none of that edge. */
+        fun onLeft(rect: Rect): CutoutArea? =
+            if (rect.isEmpty) null else CutoutArea(rect.top, rect.bottom, depth = rect.right)
+
+        /** The same on the right edge of a display [width] pixels wide,
+         *  whose depth counts in from that edge. */
+        fun onRight(rect: Rect, width: Int): CutoutArea? =
+            if (rect.isEmpty) null else CutoutArea(rect.top, rect.bottom, depth = width - rect.left)
     }
 }
 
@@ -73,7 +102,19 @@ data class OverlayEnvironment(
      *  (DisplaySize.kt). Never equal to a real read, so a window laid out
      *  against it is laid out again by the next real one. */
     val provisional: Boolean,
+    /** The display cutout's safe insets: per edge, how far the cutout
+     *  reaches in from it, as a strip the whole length of that edge. Where
+     *  the platform tells a window not to put content, which is more than
+     *  where the cutout is: [cutoutLeft], [cutoutRight] and [waterfall] say
+     *  that. */
     private val cutout: Sides,
+    /** The part of [cutout] that is a curved edge of the display (a
+     *  waterfall), which does run the whole length of its edge. */
+    private val waterfall: Sides,
+    /** The area the cutout takes out of the left edge, and of the right, or
+     *  null where it takes none of that edge. */
+    private val cutoutLeft: CutoutArea?,
+    private val cutoutRight: CutoutArea?,
     /** Status and navigation bars the app beneath shows persistently now. A
      *  swipe-revealed (transient) bar reads as hidden in the display's state
      *  (InsetsPolicy.getInsetsForWindowMetrics), so it never counts. */
@@ -82,11 +123,51 @@ data class OverlayEnvironment(
     private val reservedBars: Sides,
 ) {
 
-    /** What lies over a window of this backend now: the display cutout and,
-     *  below the bars, the bars the app beneath shows. On the accessibility
-     *  backend the bars lie under our windows and are not counted. For a
-     *  placement that follows changes (the icon's dock, the menu card). */
-    val covered: Sides get() = if (belowBars) cutout.max(shownBars) else cutout
+    /** What a window of this backend keeps its content clear of now: the
+     *  display cutout's safe insets and, below the bars, the bars the app
+     *  beneath shows, which lie over it. On the accessibility backend the
+     *  bars lie under our windows and are not counted. For content placed
+     *  beside the icon, which follows changes (the menu card and what is
+     *  placed around it); the icon itself docks by [dockLines]. */
+    val covered: Sides get() = overWindow(cutout)
+
+    /**
+     * The floating icon's dock lines ([com.playtranslate.ui.IconDock]): per
+     * edge, how far in from it the line lies. [covered], except on a side
+     * edge where the cutout has an area ([cutoutArea]): there the cutout
+     * counts only as a curved edge, since its safe inset is a strip the
+     * length of the edge and the cutout is on one stretch of it, which the
+     * icon keeps off by its height instead
+     * ([com.playtranslate.ui.IconDock.place]). The icon is drawn cut at its
+     * dock line, as if attached there, so a line moved inboard by the safe
+     * inset left it standing off the edge with nothing beside it at every
+     * height but the camera's, whatever the app beneath showed: the platform
+     * reports the inset from the display's cutout alone (android-16
+     * `com.android.server.wm.DisplayFrames.update`). A field report of
+     * 2026-12-06, an icon off the edge of a phone in landscape under a
+     * full-screen game, is read as this. A side inset with no area (a curved
+     * edge, or a cutout the display does not locate) stays in the line, and
+     * so does the cutout's inset on the top and bottom edges, which the icon
+     * does not dock on: there it only bounds the icon's travel.
+     */
+    val dockLines: Sides get() = overWindow(
+        Sides(
+            left = if (cutoutLeft == null) cutout.left else waterfall.left,
+            top = cutout.top,
+            right = if (cutoutRight == null) cutout.right else waterfall.right,
+            bottom = cutout.bottom,
+        ),
+    )
+
+    /** The area the cutout takes out of the left or the right edge, for the
+     *  icon docked on that edge to keep off; null when the cutout takes none
+     *  of it. */
+    fun cutoutArea(left: Boolean): CutoutArea? = if (left) cutoutLeft else cutoutRight
+
+    /** [cutoutPart] and, where this backend's windows lie below the bars,
+     *  the bars the app beneath shows. */
+    private fun overWindow(cutoutPart: Sides): Sides =
+        if (belowBars) cutoutPart.max(shownBars) else cutoutPart
 
     /** What the platform's own inset fit kept a fixed-size window of ours
      *  clear of before our windows were laid out in display pixels (v3.3.1):
@@ -129,27 +210,7 @@ data class OverlayEnvironment(
             val rotation = display?.rotation ?: Surface.ROTATION_0
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val metrics = displayContext.displayWindowMetrics()
-                if (metrics != null) {
-                    val bounds = metrics.bounds
-                    if (bounds.width() <= 0 || bounds.height() <= 0) return null
-                    val insets = metrics.windowInsets
-                    val bars = WindowInsets.Type.systemBars()
-                    val hears = hearsBars(belowBars)
-                    return OverlayEnvironment(
-                        DisplayGeometry(bounds.width(), bounds.height(), rotation),
-                        belowBars,
-                        hears,
-                        insetsKnown = true,
-                        provisional = false,
-                        cutout = insets.getInsets(WindowInsets.Type.displayCutout()).toSides(),
-                        // Where no window hears the bars, no policy reads which
-                        // are shown, and nothing would follow them: kept, they
-                        // would make every bar toggle look like a change of
-                        // the environment that moves nothing.
-                        shownBars = if (hears) insets.getInsets(bars).toSides() else Sides.NONE,
-                        reservedBars = insets.getInsetsIgnoringVisibility(bars).toSides(),
-                    )
-                }
+                if (metrics != null) return from(metrics, rotation, belowBars)
             }
             // Below R there is no window-metrics query: the size comes from
             // the coarser read and nothing is inset, which is what v3.3.1
@@ -164,8 +225,47 @@ data class OverlayEnvironment(
                 insetsKnown = false,
                 provisional = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
                 cutout = Sides.NONE,
+                waterfall = Sides.NONE,
+                cutoutLeft = null,
+                cutoutRight = null,
                 shownBars = Sides.NONE,
                 reservedBars = Sides.NONE,
+            )
+        }
+
+        /**
+         * The environment one window-metrics query describes, or null when
+         * it reports no size: the size, the cutout and the bars all from
+         * [metrics], so they always agree. [read]'s reading of the platform's
+         * answer, apart from the query itself, so that it can be run against
+         * real platform objects.
+         */
+        @RequiresApi(Build.VERSION_CODES.R)
+        internal fun from(metrics: WindowMetrics, rotation: Int, belowBars: Boolean): OverlayEnvironment? {
+            val bounds = metrics.bounds
+            if (bounds.width() <= 0 || bounds.height() <= 0) return null
+            val insets = metrics.windowInsets
+            val bars = WindowInsets.Type.systemBars()
+            val hears = hearsBars(belowBars)
+            // The cutout itself, from the same query as its insets: null when
+            // the display has none.
+            val displayCutout = insets.displayCutout
+            return OverlayEnvironment(
+                DisplayGeometry(bounds.width(), bounds.height(), rotation),
+                belowBars,
+                hears,
+                insetsKnown = true,
+                provisional = false,
+                cutout = insets.getInsets(WindowInsets.Type.displayCutout()).toSides(),
+                waterfall = displayCutout?.waterfallInsets?.toSides() ?: Sides.NONE,
+                cutoutLeft = displayCutout?.let { CutoutArea.onLeft(it.boundingRectLeft) },
+                cutoutRight = displayCutout?.let { CutoutArea.onRight(it.boundingRectRight, bounds.width()) },
+                // Where no window hears the bars, no policy reads which are
+                // shown, and nothing would follow them: kept, they would make
+                // every bar toggle look like a change of the environment that
+                // moves nothing.
+                shownBars = if (hears) insets.getInsets(bars).toSides() else Sides.NONE,
+                reservedBars = insets.getInsetsIgnoringVisibility(bars).toSides(),
             )
         }
 
@@ -187,7 +287,11 @@ data class OverlayEnvironment(
         fun hearsBars(belowBars: Boolean, sdk: Int = Build.VERSION.SDK_INT): Boolean =
             sdk >= Build.VERSION_CODES.R && (belowBars || sdk == Build.VERSION_CODES.R)
 
-        /** For tests and pure callers: an environment from explicit values. */
+        /** For tests and pure callers: an environment from explicit values.
+         *  The cutout's safe insets are at least what its curved edges and
+         *  its areas take, as the platform derives them (android-16
+         *  `DisplayCutout.computeSafeInsets`), so an environment made here
+         *  from an area alone is one a display could report. */
         fun of(
             geometry: DisplayGeometry,
             belowBars: Boolean,
@@ -197,8 +301,20 @@ data class OverlayEnvironment(
             insetsKnown: Boolean = true,
             hearsBars: Boolean = belowBars,
             provisional: Boolean = false,
+            waterfall: Sides = Sides.NONE,
+            cutoutLeft: CutoutArea? = null,
+            cutoutRight: CutoutArea? = null,
         ): OverlayEnvironment =
-            OverlayEnvironment(geometry, belowBars, hearsBars, insetsKnown, provisional, cutout, shownBars, reservedBars)
+            OverlayEnvironment(
+                geometry, belowBars, hearsBars, insetsKnown, provisional,
+                cutout = cutout.max(waterfall)
+                    .max(Sides(left = cutoutLeft?.depth ?: 0, top = 0, right = cutoutRight?.depth ?: 0, bottom = 0)),
+                waterfall = waterfall,
+                cutoutLeft = cutoutLeft,
+                cutoutRight = cutoutRight,
+                shownBars = shownBars,
+                reservedBars = reservedBars,
+            )
 
         private fun android.graphics.Insets.toSides() = Sides(left, top, right, bottom)
     }

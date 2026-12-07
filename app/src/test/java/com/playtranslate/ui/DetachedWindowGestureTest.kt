@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.playtranslate.Prefs
 import com.playtranslate.R
 import com.playtranslate.WindowBounds
+import com.playtranslate.overlay.CutoutArea
 import com.playtranslate.overlay.OverlayHost
 import com.playtranslate.overlay.OwnWindows
 import com.playtranslate.overlay.Sides
@@ -549,6 +550,29 @@ class DetachedWindowGestureTest {
 
         up(100f, 500f)
         assertEquals(listOf(Side.LEFT to 500), host.docked)
+    }
+
+    @Test fun `docked level with a cutout the window is the icon where the icon will rest, clear of the cutout`() {
+        paceFrames()
+        show()
+        // A phone's camera on the left edge, level with where the finger
+        // will dock.
+        val camera = CutoutArea(top = 260, bottom = 340, depth = 60)
+        overlayHost.environmentReader = { testEnvironment(1280, 800, cutoutLeft = camera) }
+        displayReportsAChange()
+
+        down(barX, barY)
+        move(300f, barY)
+        move(150f, 280f)
+        move(100f, 280f)
+        land()
+        // The icon's 80 px window rests with its bottom on the camera's top,
+        // where the icon itself will ([IconDock.place]).
+        assertIsTheIcon(0, camera.top - 40)
+
+        // Clear of the camera it is the icon under the finger again.
+        move(100f, 500f)
+        assertIsTheIcon(0, 500)
     }
 
     @Test fun `dragged back out before letting go the window is the window again, and the release leaves it there`() {

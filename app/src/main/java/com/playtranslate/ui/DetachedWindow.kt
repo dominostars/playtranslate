@@ -556,11 +556,8 @@ internal class DetachedWindow(
     private fun iconPlaceAt(side: Side, fingerY: Int): Rect? {
         val env = overlayHost.environment(displayId) ?: return null
         val inset = (IconDock.GESTURE_INSET_DP * density).toInt()
-        val fraction = IconDock.fraction(fingerY, env.geometry.height, env.covered, inset)
-        val place = IconDock.place(
-            env.geometry.width, env.geometry.height, env.covered,
-            side == Side.LEFT, fraction, ghost.viewSizePx, inset,
-        )
+        val fraction = IconDock.fraction(fingerY, env, inset)
+        val place = IconDock.place(env, side == Side.LEFT, fraction, ghost.viewSizePx, inset)
         return Rect(place.x, place.y, place.x + ghost.viewSizePx, place.y + ghost.viewSizePx)
     }
 

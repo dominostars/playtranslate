@@ -896,7 +896,7 @@ class DetachedControlsTest {
     private fun slotFraction(y: Int): Float {
         val env = a11y.overlayHost.environment(d0)!!
         val inset = (IconDock.GESTURE_INSET_DP * ctx.resources.displayMetrics.density).toInt()
-        return IconDock.fraction(y, env.geometry.height, env.covered, inset)
+        return IconDock.fraction(y, env, inset)
     }
 
     @Test fun `the dock gesture puts the icon on that side, at the height the finger was`() {

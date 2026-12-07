@@ -3,6 +3,7 @@ package com.playtranslate.testutil
 import android.view.View
 import android.view.WindowManager
 import com.playtranslate.DisplayGeometry
+import com.playtranslate.overlay.CutoutArea
 import com.playtranslate.overlay.OverlayEnvironment
 import com.playtranslate.overlay.Sides
 
@@ -62,6 +63,9 @@ fun testEnvironment(
     insetsKnown: Boolean = true,
     hearsBars: Boolean = belowBars,
     provisional: Boolean = false,
+    waterfall: Sides = Sides.NONE,
+    cutoutLeft: CutoutArea? = null,
+    cutoutRight: CutoutArea? = null,
 ): OverlayEnvironment = OverlayEnvironment.of(
     DisplayGeometry(width, height, rotation),
     belowBars,
@@ -71,4 +75,7 @@ fun testEnvironment(
     insetsKnown = insetsKnown,
     hearsBars = hearsBars,
     provisional = provisional,
+    waterfall = waterfall,
+    cutoutLeft = cutoutLeft,
+    cutoutRight = cutoutRight,
 )
