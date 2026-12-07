@@ -1306,7 +1306,8 @@
          (the OS capture chip is the in-game indicator).
          ═══════════════════════════════════════════════════════════════ -->
 
-    <!-- The floating menu accent bar's verb. -->
+    <!-- The floating menu accent bar's verb, and the button that accepts
+         the Anki page's offer of recording (anki_audio_offer_title). -->
     <string name="record_audio_action">Record audio</string>
 
     <!-- Settings row title while audio is dark — a verb, because the tap
@@ -1765,6 +1766,16 @@
     <!-- Toast shown from the same settings row when the recording
          permission is denied and the switch reverts to off. -->
     <string name="anki_game_audio_permission_denied">Permission denied. Game audio recording stays off</string>
+
+    <!-- Title of the alert shown on the Anki Flashcards page right after
+         the user allows access to their Anki app, while game-audio
+         recording is off: it offers to turn the switch above on. Its
+         buttons are record_audio_action and Cancel. -->
+    <string name="anki_audio_offer_title">Record game audio?</string>
+
+    <!-- Message of the same alert: what recording is for, and that the
+         choice can be changed later in the app's settings. -->
+    <string name="anki_audio_offer_message">PlayTranslate can keep the last few minutes of audio, so new sentence cards can include a clip of the spoken voice line. You can change this in settings at any time.</string>
 
     <!-- Audio-source name: shown on the sentence cell's voice pill and as
          the source's section header in the audio picker. -->

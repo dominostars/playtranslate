@@ -53,6 +53,12 @@ import kotlinx.coroutines.withContext
  * for that, the row stays for as long as the page is up: the switch is not
  * taken from under the finger that turned it off.
  *
+ * Allowing an app's access is also when the page offers recording, if it
+ * is off: an alert that says what it is for, whose button is a tap on the
+ * switch ([offerRecording]). Every approval that finds recording off
+ * offers it, a second app's and a repeated one included; nothing is kept
+ * of an offer that was declined.
+ *
  * State is read, never kept: [render] asks [AnkiManager.readiness] and
  * [Prefs] each time. It runs on every change of a key in
  * [Prefs.ankiSelectionKeys] (a pick in the app row, a picker writing the
@@ -232,9 +238,32 @@ class AnkiSettingsContent(
         if (!alive) return
         if (granted) {
             refresh()
+            if (!prefs.recordGameAudio) offerRecording()
         } else {
             Toast.makeText(ctx, R.string.anki_permission_denied, Toast.LENGTH_LONG).show()
         }
+    }
+
+    /** The offer an approval ends with while recording is off: what Record
+     *  game audio does, and a button that is a tap on this page's own
+     *  switch, so it turns recording on, or asks for the microphone first,
+     *  exactly as the switch does, and the switch shows it. Shown over the
+     *  ready page [refresh] has just drawn, which has that switch's row.
+     *  Leaving the alert any other way changes nothing. */
+    private fun offerRecording() {
+        host.present(
+            OverlayAlert.Builder(ctx)
+                .setTitle(ctx.getString(R.string.anki_audio_offer_title))
+                .setMessage(ctx.getString(R.string.anki_audio_offer_message))
+                .addButton(
+                    ctx.getString(R.string.record_audio_action),
+                    ctx.themeColor(R.attr.ptAccent),
+                    ctx.themeColor(R.attr.ptAccentOn),
+                    R.drawable.ic_record_circle,
+                    iconWithLabel = true,
+                ) { gameAudioSwitch.isChecked = true }
+                .addCancelButton(ctx.getString(R.string.btn_cancel)),
+        )
     }
 
     private fun render() {

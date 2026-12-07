@@ -133,8 +133,23 @@ class OverlayAlert private constructor(
          *  the floating-icon Turn Off / Hide confirmation). */
         fun showIcon() = apply { this.showAppIcon = true }
 
-        fun addButton(label: String, color: Int, textColor: Int = context.themeColor(R.attr.ptCard), leadingIconRes: Int? = null, onClick: () -> Unit) = apply {
-            items.add(Item.Button(ButtonConfig(label, color, textColor, leadingIconRes, onClick = onClick)))
+        /** [iconWithLabel] stands the icon beside the label, the two centred
+         *  as one ([ButtonConfig.iconWithLabel]): for a button that is the
+         *  alert's one action, where an icon at the edge reads as apart
+         *  from it. Without it the icon is at the button's edge, the
+         *  pickers' mark on one of their choices. */
+        fun addButton(
+            label: String,
+            color: Int,
+            textColor: Int = context.themeColor(R.attr.ptCard),
+            leadingIconRes: Int? = null,
+            iconWithLabel: Boolean = false,
+            onClick: () -> Unit,
+        ) = apply {
+            items.add(Item.Button(ButtonConfig(
+                label, color, textColor, leadingIconRes,
+                iconWithLabel = iconWithLabel, onClick = onClick,
+            )))
         }
 
         /** Adds a full-size button drawn as an outline, with no fill: an

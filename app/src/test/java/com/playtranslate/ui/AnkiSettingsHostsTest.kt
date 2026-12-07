@@ -1,21 +1,27 @@
 package com.playtranslate.ui
 
+import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.playtranslate.AnkiApp
 import com.playtranslate.PlayTranslateApplication
+import com.playtranslate.Prefs
 import com.playtranslate.R
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -28,8 +34,9 @@ import java.lang.reflect.Proxy
 /**
  * The two hosts of [AnkiSettingsContent]: [AnkiSettingsActivity] inside the
  * app and [AnkiSettingsPage] in the floating workspace. Each builds the
- * page in every state of the chosen Anki app, and carries its button's
- * request to where that host can perform it.
+ * page in every state of the chosen Anki app, carries its button's request
+ * to where that host can perform it, and shows the offer of recording an
+ * approval ends with where that host shows an alert.
  */
 @RunWith(RobolectricTestRunner::class)
 class AnkiSettingsHostsTest {
@@ -65,6 +72,12 @@ class AnkiSettingsHostsTest {
 
     private fun hasText(root: View, text: String): Boolean =
         allViews(root).filterIsInstance<TextView>().any { it.text.toString() == text }
+
+    /** An alert's button under [root], by its label. */
+    private fun alertButton(root: View, label: String): Button =
+        allViews(root).filterIsInstance<Button>().single { it.text.toString() == label }
+
+    private fun str(id: Int): String = app.getString(id)
 
     // ── The Activity ──────────────────────────────────────────────────────
 
@@ -115,17 +128,65 @@ class AnkiSettingsHostsTest {
         controller.pause().stop().destroy()
     }
 
+    // The system's prompt is over the Activity while the user answers, and
+    // the answer reaches the page before the Activity is in front again.
+    // Mutations: the offer is shown the moment the answer comes, to an
+    // Activity that is not in front, and is never seen; its button asks
+    // for nothing.
+    @Test
+    fun `allowed through the Activity, the offer of recording is over it once it is back in front, and its button asks through the Activity`() {
+        installAnkiAppForTest(app)
+        val controller = Robolectric.buildActivity(AnkiSettingsActivity::class.java).setup()
+        idle()
+        val activity = controller.get()
+        val root = activity.findViewById<View>(R.id.ankiSettingsContent)
+        val decor = activity.window.decorView
+
+        button(root).performClick()
+        val request = shadowOf(activity).lastRequestedPermission
+        assertEquals(listOf(AnkiApp.ANKIDROID.permission), request.requestedPermissions.toList())
+
+        controller.pause()
+        shadowOf(app).grantPermissions(AnkiApp.ANKIDROID.permission)
+        activity.onRequestPermissionsResult(
+            request.requestCode,
+            request.requestedPermissions,
+            intArrayOf(PackageManager.PERMISSION_GRANTED),
+        )
+        controller.resume()
+        idle()
+
+        assertTrue("the ready page", hasText(root, str(R.string.anki_deck_row_label)))
+        assertTrue("the offer, over it", hasText(decor, str(R.string.anki_audio_offer_title)))
+
+        alertButton(decor, str(R.string.record_audio_action)).performClick()
+        idle()
+
+        assertEquals(
+            listOf(Manifest.permission.RECORD_AUDIO),
+            shadowOf(activity).lastRequestedPermission?.requestedPermissions?.toList(),
+        )
+        assertFalse("not on until the answer", Prefs(app).recordGameAudio)
+        assertFalse("the alert is gone", hasText(decor, str(R.string.anki_audio_offer_title)))
+        controller.pause().stop().destroy()
+    }
+
     // ── The workspace page ────────────────────────────────────────────────
 
     /** A workspace host that answers what the page reads of it and records
-     *  the calls it makes. */
-    private fun host(ctx: Context, calls: MutableList<String>): WorkspaceHost =
+     *  the calls it makes. [modalLayer] is where the page's alerts go. */
+    private fun host(
+        ctx: Context,
+        calls: MutableList<String>,
+        modalLayer: FrameLayout,
+    ): WorkspaceHost =
         Proxy.newProxyInstance(
             WorkspaceHost::class.java.classLoader, arrayOf(WorkspaceHost::class.java),
         ) { _, method, args ->
             when (method.name) {
                 "getCtx" -> ctx
                 "getDisplayId" -> 0
+                "getModalLayer" -> modalLayer
                 "setParkedForActivity" -> { calls += "parked=${args[0]}"; null }
                 "push" -> { calls += "push ${args[0].javaClass.simpleName}"; null }
                 else -> null
@@ -144,8 +205,9 @@ class AnkiSettingsHostsTest {
             .apply { isAccessible = true }.set(null, null)
         installAnkiAppForTest(app, AnkiApp.KUMA3)
         val calls = mutableListOf<String>()
+        val modal = FrameLayout(activity).also { activity.setContentView(it) }
         val page = AnkiSettingsPage()
-        val view = page.onCreateView(activity, FrameLayout(activity), host(activity, calls))
+        val view = page.onCreateView(activity, FrameLayout(activity), host(activity, calls, modal))
         idle()
         assertEquals(activity.getString(R.string.settings_cell_anki), page.title(activity).toString())
         assertEquals(activity.getString(R.string.anki_allow_access_button), button(view).label.toString())
@@ -171,6 +233,10 @@ class AnkiSettingsHostsTest {
         assertEquals(listOf("parked=true", "parked=false"), calls)
         assertTrue("the deck row is up", hasText(view, activity.getString(R.string.anki_deck_row_label)))
         assertEquals(View.GONE, button(view).visibility)
+        assertTrue(
+            "the offer of recording, in the workspace's own window",
+            hasText(modal, str(R.string.anki_audio_offer_title)),
+        )
 
         // Its Deck row opens the editors' own picker page.
         var deckRow: View = allViews(view).filterIsInstance<TextView>()
@@ -197,8 +263,9 @@ class AnkiSettingsHostsTest {
         // kuma3 alone installed and nothing saved: the page is kuma3's.
         installAnkiAppForTest(app, AnkiApp.KUMA3)
         val calls = mutableListOf<String>()
+        val modal = FrameLayout(activity).also { activity.setContentView(it) }
         val page = AnkiSettingsPage()
-        val view = page.onCreateView(activity, FrameLayout(activity), host(activity, calls))
+        val view = page.onCreateView(activity, FrameLayout(activity), host(activity, calls, modal))
         idle()
 
         button(view).performClick()
@@ -211,8 +278,65 @@ class AnkiSettingsHostsTest {
 
         // Saved: AnkiDroid arriving later does not take the choice.
         installAnkiAppForTest(app, AnkiApp.ANKIDROID)
-        assertEquals(AnkiApp.KUMA3, com.playtranslate.Prefs(app).ankiApp)
+        assertEquals(AnkiApp.KUMA3, Prefs(app).ankiApp)
         assertEquals("the page that is gone was not redrawn", View.VISIBLE, button(view).visibility)
+        assertEquals("and offered nothing", 0, modal.childCount)
+        themed.pause().stop().destroy()
+    }
+
+    // The offer's button is a tap on the page's switch, and a switch in an
+    // overlay window asks for the microphone the way the page asks for the
+    // app's permission. Mutations: the offer goes to a window of its own,
+    // which the workspace's modal layer never sees; its button writes the
+    // setting without the microphone.
+    @Test
+    fun `the workspace page's offer of recording asks for the microphone through the parked trampoline, and turns recording on with the answer`() {
+        val themed = Robolectric.buildActivity(Themed::class.java).setup()
+        val activity = themed.get()
+        PlayTranslateApplication::class.java.getDeclaredField("resumedActivity")
+            .apply { isAccessible = true }.set(null, null)
+        installAnkiAppForTest(app)
+        val calls = mutableListOf<String>()
+        val modal = FrameLayout(activity).also { activity.setContentView(it) }
+        val page = AnkiSettingsPage()
+        val view = page.onCreateView(activity, FrameLayout(activity), host(activity, calls, modal))
+        idle()
+        val switch = allViews(view).filterIsInstance<MaterialSwitch>().single()
+
+        // The app's access, allowed at the system's prompt.
+        button(view).performClick()
+        shadowOf(activity).nextStartedActivity
+        shadowOf(app).grantPermissions(AnkiApp.ANKIDROID.permission)
+        RuntimePermissionActivity.resultGate!!(true)
+        idle()
+        assertTrue("precondition: the offer", hasText(modal, str(R.string.anki_audio_offer_title)))
+        assertFalse(switch.isChecked)
+        calls.clear()
+
+        alertButton(modal, str(R.string.record_audio_action)).performClick()
+        idle()
+
+        assertEquals("the alert is gone", 0, modal.childCount)
+        assertEquals(listOf("parked=true"), calls)
+        val launched = shadowOf(activity).nextStartedActivity
+        assertEquals(RuntimePermissionActivity::class.java.name, launched?.component?.className)
+        val asked = Robolectric.buildActivity(RuntimePermissionActivity::class.java, launched).setup()
+        assertEquals(
+            listOf(Manifest.permission.RECORD_AUDIO),
+            shadowOf(asked.get()).lastRequestedPermission?.requestedPermissions?.toList(),
+        )
+        assertFalse("not on until the answer", Prefs(app).recordGameAudio)
+
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        RuntimePermissionActivity.resultGate!!(true)
+        idle()
+
+        assertEquals(listOf("parked=true", "parked=false"), calls)
+        assertTrue(Prefs(app).recordGameAudio)
+        assertTrue("the page's switch shows it", switch.isChecked)
+
+        page.onDestroy()
+        asked.pause().stop().destroy()
         themed.pause().stop().destroy()
     }
 }

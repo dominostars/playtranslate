@@ -142,10 +142,26 @@ class AnkiSettingsContentTest {
     private val cardTypeRow get() = str(R.string.anki_card_type_row_label)
     private val mappingRow get() = str(R.string.anki_card_type_edit_mapping_row_label)
 
+    /** The alerts on show: what the frame holds beside the page. */
+    private fun alerts(): List<View> =
+        (0 until frame.childCount).map { frame.getChildAt(it) }.filter { it !== page }
+
     /** A button of the alert on show, by its label. */
     private fun tapAlertButton(label: String) {
-        val alertViews = (0 until frame.childCount).map { frame.getChildAt(it) }.filter { it !== page }
-        row(label, alertViews.single()).performClick()
+        row(label, alerts().single()).performClick()
+        idle()
+    }
+
+    /** Whether the offer of recording is the alert on show. */
+    private fun offerShown(): Boolean = alerts().any { alert ->
+        allViews(alert).filterIsInstance<TextView>()
+            .any { it.text.toString() == str(R.string.anki_audio_offer_title) }
+    }
+
+    /** The user allows [ankiApp]'s access at the system's prompt. */
+    private fun allow(ankiApp: AnkiApp) {
+        shadowOf(app).grantPermissions(ankiApp.permission)
+        content.onPermissionResult(ankiApp.permission, granted = true)
         idle()
     }
 
@@ -356,12 +372,14 @@ class AnkiSettingsContentTest {
         assertTrue(shown(button))
         assertEquals(str(R.string.anki_allow_access_button), button.label.toString())
         assertEquals(str(R.string.anki_permission_denied), ShadowToast.getTextOfLatestToast())
+        assertTrue("nothing offered", alerts().isEmpty())
         installAnkiAppForTest(app, AnkiApp.ANKIDROID)
         assertEquals("not saved: with both installed it is AnkiDroid", AnkiApp.ANKIDROID, prefs.ankiApp)
     }
 
     // The floating workspace can be dismissed under the system's prompt.
-    // Mutation: the answer redraws a page that is gone.
+    // Mutations: the answer redraws a page that is gone; it offers
+    // recording there, through a host that has nowhere to show it.
     @Test
     fun `an answer that comes after the page is gone still saves the app, and touches no view`() {
         installAnkiAppForTest(app, AnkiApp.KUMA3)
@@ -376,8 +394,102 @@ class AnkiSettingsContentTest {
         // Drawn again it would be the ready page: no button, a deck row.
         assertTrue("the released page is as it was: its button", shown(button))
         assertFalse("and no deck row", rowShown(deckRow))
+        assertTrue("and nothing offered", alerts().isEmpty())
         installAnkiAppForTest(app, AnkiApp.ANKIDROID)
         assertEquals(AnkiApp.KUMA3, prefs.ankiApp)
+    }
+
+    // ── The offer of recording an approval ends with ──────────────────────
+
+    // Mutations: an approval offers nothing; the button writes the setting
+    // and leaves the page's switch where it was.
+    @Test
+    fun `allowing access with recording off offers it, and the offer's button is a tap on the page's switch`() {
+        installAnkiAppForTest(app)
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        build()
+        button.performClick()
+        asked.clear()
+
+        allow(AnkiApp.ANKIDROID)
+
+        assertTrue("the offer", offerShown())
+        assertFalse("nothing on before the user answers", prefs.recordGameAudio)
+        assertTrue("over the ready page, which has the switch", shown(audioSwitch))
+        assertFalse(audioSwitch.isChecked)
+
+        tapAlertButton(str(R.string.record_audio_action))
+
+        assertTrue(prefs.recordGameAudio)
+        assertTrue("the switch shows it", audioSwitch.isChecked)
+        assertEquals("the microphone was allowed already", emptyList<String>(), asked)
+        assertTrue("the alert is gone", alerts().isEmpty())
+    }
+
+    // The button is the switch, so it stops where the switch does.
+    // Mutation: the button turns recording on by itself, without the
+    // microphone.
+    @Test
+    fun `without the microphone the offer's button asks for it, and recording waits for the answer`() {
+        installAnkiAppForTest(app)
+        build()
+        allow(AnkiApp.ANKIDROID)
+
+        tapAlertButton(str(R.string.record_audio_action))
+
+        assertEquals(listOf(Manifest.permission.RECORD_AUDIO), asked)
+        assertFalse("not on until the answer", prefs.recordGameAudio)
+
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        content.onPermissionResult(Manifest.permission.RECORD_AUDIO, granted = true)
+        idle()
+        assertTrue(prefs.recordGameAudio)
+        assertTrue(audioSwitch.isChecked)
+    }
+
+    // Every approval that finds recording off offers it. Mutations: Cancel
+    // turns recording on; a declined offer is remembered, and the second
+    // app's approval offers nothing.
+    @Test
+    fun `declining the offer leaves recording off, and the next app's approval offers it again`() {
+        installAnkiAppForTest(app, AnkiApp.ANKIDROID)
+        installAnkiAppForTest(app, AnkiApp.KUMA3)
+        build()
+        allow(AnkiApp.ANKIDROID)
+        assertTrue("precondition: the offer", offerShown())
+
+        tapAlertButton(str(R.string.btn_cancel))
+
+        assertTrue("the alert is gone", alerts().isEmpty())
+        assertFalse(prefs.recordGameAudio)
+        assertFalse(audioSwitch.isChecked)
+        assertEquals("nothing asked of Android", emptyList<String>(), asked)
+
+        // kuma3 picked in the app row, and allowed in its turn.
+        row(appRow).performClick()
+        idle()
+        tapAlertButton(AnkiApp.KUMA3.label)
+        assertTrue("picking an app offers nothing", alerts().isEmpty())
+        allow(AnkiApp.KUMA3)
+
+        assertTrue("offered again", offerShown())
+    }
+
+    // Recording on is shown on a page that is not ready (the main settings
+    // screen's row opens this page for its off switch), so this approval
+    // starts from a page with the switch on. Mutation: the offer does not
+    // read the setting.
+    @Test
+    fun `with recording already on, allowing access offers nothing`() {
+        prefs.recordGameAudio = true
+        installAnkiAppForTest(app)
+        build()
+
+        allow(AnkiApp.ANKIDROID)
+
+        assertTrue("the ready page", rowShown(deckRow))
+        assertTrue("nothing offered", alerts().isEmpty())
+        assertTrue("and recording is as it was", prefs.recordGameAudio && audioSwitch.isChecked)
     }
 
     // The same for the microphone: the switch was flipped and the
