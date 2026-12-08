@@ -215,6 +215,7 @@ androidComponents {
 dependencies {
     implementation(project(":mnn"))
     implementation(project(":bergamot"))
+    implementation(project(":audioprobe"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

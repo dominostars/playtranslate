@@ -272,6 +272,8 @@ class OverlayUiController(
             // handles rather than hold zombies (notifying the app's page),
             // and give the game screen back.
             endCaptures(CaptureTakeover.DISPLAY_GONE, setOf(displayId))
+            // The fast-path alert's window died with its display too.
+            if (fastPathAlertDisplayId == displayId) dismissFastPathAlert()
             reconcileFloatingIcons()
         }
         override fun onDisplayChanged(displayId: Int) {
@@ -3283,6 +3285,88 @@ class OverlayUiController(
         builder.showAsOverlay()
     }
 
+    // ── Fast-path alert ──────────────────────────────────────────────────
+
+    /** The fast-path alert while it is up, and the display it is on. Owned
+     *  here and not by the capture service for two reasons: this
+     *  controller's context is the one that can add its backend's window
+     *  type (the accessibility service's own, for that backend), and this
+     *  is where overlay windows are swept. The alert's overlay path has no
+     *  detach listener, so a sweep that took its window without telling us
+     *  would leave the reference standing and live mode paused under an
+     *  alert nobody can see; [hideAll] and the display listener dismiss it
+     *  first. */
+    private var fastPathAlert: OverlayAlert? = null
+    private var fastPathAlertDisplayId: Int? = null
+
+    /** The fast-path alert is on screen. Live mode pauses under it
+     *  ([CaptureService.livePaused]), which the live loops read off the
+     *  main thread, hence a flag of its own beside the reference. */
+    @Volatile
+    var fastPathAlertShowing = false
+        private set
+
+    /**
+     * Put up the alert that an app opened before recording began is playing
+     * over the fast audio path, with the way round it (see
+     * [com.playtranslate.capture.FastPathWatch] for what that is and how it
+     * is found). True when the alert is on screen afterwards: the watch
+     * counts the user as told only then, and offers it again otherwise.
+     *
+     * Over the game, on the display the user last worked on, like a
+     * translation-error pill; an overlay window lies above our own screens
+     * too, so one way covers a start made from Settings. Modelled on
+     * [showHideConfirmAlert]. Callers go through
+     * [CaptureService.showFastPathAlert], which holds it back while a live
+     * start is in progress.
+     *
+     * OK is the cancel-style button on purpose: only that button's handler
+     * also runs for a tap outside the card, and both must clear the
+     * reference.
+     */
+    fun showFastPathAlert(): Boolean {
+        if (fastPathAlert != null) return true
+        val displayId = CaptureService.instance?.primaryGameDisplayId() ?: Display.DEFAULT_DISPLAY
+        val display = (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+            .getDisplay(displayId) ?: return false
+        val displayCtx = context.createDisplayContext(display)
+        val overlayWm = OwnWindows.manager(displayCtx) ?: return false
+        val alert = OverlayAlert.Builder(displayCtx, overlayHost, overlayWm, display.displayId)
+            .setTitle(context.getString(R.string.fast_path_alert_title))
+            .setMessage(context.getString(R.string.fast_path_alert_message))
+            .addCancelButton(context.getString(R.string.btn_ok)) {
+                // The button or a tap outside: the alert is already down.
+                clearFastPathAlert()
+                // Live cycles paused under it; start them again now, as the
+                // slow-OCR prompt's close does, and not at their next poll.
+                CaptureService.instance?.refreshLiveOverlay()
+            }
+            .showAsOverlay()
+        // A failed window add shows nothing: nothing may pause for it.
+        if (!alert.isShowing) return false
+        fastPathAlert = alert
+        fastPathAlertDisplayId = display.displayId
+        fastPathAlertShowing = true
+        return true
+    }
+
+    /** Take the fast-path alert down if it is up; true when it was. For the
+     *  end of the recording session, a live start, and the sweeps above. The
+     *  alert's close handler does not run for this, so the reference is
+     *  cleared here; the live loops find the pause gone at their next poll. */
+    fun dismissFastPathAlert(): Boolean {
+        val alert = fastPathAlert ?: return false
+        clearFastPathAlert()
+        alert.dismiss()
+        return true
+    }
+
+    private fun clearFastPathAlert() {
+        fastPathAlert = null
+        fastPathAlertDisplayId = null
+        fastPathAlertShowing = false
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────
 
     /**
@@ -4373,6 +4457,9 @@ class OverlayUiController(
         regionController.hideAll()
         dismissFloatingMenu()
         hideFloatingIcon("hideAll", endsCapture = true)
+        // Before the sweep, which would take its window and leave the
+        // reference (and the live pause that reads it) standing.
+        dismissFastPathAlert()
         overlayHost.removeAll()
         Log.i(TAG, "hideAll: structured teardown + overlayHost.removeAll() sweep done")
     }

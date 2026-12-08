@@ -1323,6 +1323,27 @@
          not take); the tap retries. -->
     <string name="audio_recording_row_failed">Audio recording failed</string>
 
+    <!-- Fast-path alert (this block): an on-screen alert shown over the game
+         once per recording session, on Android 15 and 16, when game-audio
+         recording starts and another app that was already open is playing its
+         sound over the low-latency audio path of Android. Android leaves that
+         path out of every recording until that app is closed and opened
+         again while a recording is running. PlayTranslate cannot tell which
+         app it is, and the text assumes it is the game being played. Its one
+         button is the shared OK. Pending l10n batch. -->
+    <!-- Title of the fast-path alert dialog (shown over the game as an
+         overlay). "Audio recording" is the game-audio recording PlayTranslate
+         keeps for flashcards (the one audio_recording_row_active names), not
+         a screen recording. Short on purpose: the body says what to do. -->
+    <string name="fast_path_alert_title">Audio recording error</string>
+    <!-- Body text of the fast-path alert dialog, under the title. Two short
+         paragraphs. First what to do: close the game for good (not just leave
+         it in the background) and start it again, with PlayTranslate left
+         running the whole time. Then one plain sentence of why; "recording"
+         there is PlayTranslate's game-audio recording. Plain language on
+         purpose: no audio terms. -->
+    <string name="fast_path_alert_message">To fix audio recording, close your game completely, then open it again while <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> is already running.\n\nSome games play audio in a way that can only be recorded if recording is on before the game opens.</string>
+
     <!-- ═══════════════════════════════════════════════════════════════
          MEDIAPROJECTION OVERLAY-PERMISSION DIALOG
          ═══════════════════════════════════════════════════════════════ -->

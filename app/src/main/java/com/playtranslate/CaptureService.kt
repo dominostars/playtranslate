@@ -1505,6 +1505,12 @@ class CaptureService : Service() {
         // everything below (consent dialog, probe, virtual-display setup).
         liveFeedback?.dispose()
         dismissSlowOcrPrompt()
+        // The fast-path alert comes down for a live start too: a start with
+        // a fresh consent reads a pattern it draws on screen, which the
+        // alert's scrim must not cover ([runWhenNoLiveStartPending]). If it
+        // was up, the test behind it is taken again at the end of this
+        // function, to run once the start has settled.
+        val fastPathAlertTakenDown = dismissFastPathAlert()
         liveFeedback = LiveSessionFeedback(
             serviceScope, mediaProjectionController, sourceLang = { Prefs(this@CaptureService).sourceLangId },
             onSlowPass = { slowDisplayId -> maybeShowSlowOcrPrompt(slowDisplayId) },
@@ -1622,6 +1628,10 @@ class CaptureService : Service() {
             // No completion-nulling: cancel() on a completed Job is a no-op,
             // so a stale reference here is harmless by construction.
         }
+        // After [pendingLiveStart] is set, so the request is held for it.
+        if (fastPathAlertTakenDown) {
+            gameAudioRecorderIfInitialized?.onFastPathAlertTakenDownForLiveStart()
+        }
     }
 
     /** The startLive currently suspended in its capture-consent await, if
@@ -1663,6 +1673,60 @@ class CaptureService : Service() {
         val feedback = liveFeedback ?: return grab()
         return feedback.blinkCardForFirstGrab(displayId, source, grab)
     }
+
+    // ── Fast-path alert ──────────────────────────────────────────────────
+
+    /**
+     * Run [action] now, or once the live start in progress has settled:
+     * finished, been abandoned, or been cancelled ([isLiveStartPending]).
+     * For the game-audio recorder's fast-path test and the alert it can put
+     * up ([com.playtranslate.capture.FastPathWatch]).
+     *
+     * Why they wait: a live start with a fresh consent measures what its
+     * stream contains by drawing a pattern on screen and reading it back
+     * ([com.playtranslate.capture.StreamKindProbe]), and an alert's scrim
+     * and card over the pattern leave frames without it, which that probe
+     * counts towards "our windows are not in this stream". Its notes say a
+     * wrong verdict of that kind has no runtime backstop and shows as
+     * overlay churn until live mode is restarted. The consent that begins
+     * such a start is also what starts the recorder, so the two land
+     * together.
+     *
+     * No clock: the wait is the pending start's own Job. Checked again when
+     * it completes, since a newer start may have taken its place, and that
+     * one is waited for in turn. Main thread, like every reader of
+     * [pendingLiveStart].
+     */
+    internal fun runWhenNoLiveStartPending(action: () -> Unit) {
+        val pending = pendingLiveStart?.takeIf { it.isActive }
+        if (pending == null) {
+            action()
+            return
+        }
+        pending.invokeOnCompletion {
+            // Completion runs on whichever thread ended the Job.
+            mainHandler.post { runWhenNoLiveStartPending(action) }
+        }
+    }
+
+    /**
+     * Put the fast-path alert up through the active backend's overlay
+     * controller; true when it is on screen afterwards. Not while a live
+     * start is in progress (see [runWhenNoLiveStartPending]): a reading that
+     * lands then is not shown, and the test is asked for again, which that
+     * same wait holds until the start has settled.
+     */
+    internal fun showFastPathAlert(): Boolean {
+        if (isLiveStartPending) {
+            gameAudioRecorderIfInitialized?.requestFastPathProbe()
+            return false
+        }
+        return CaptureBackendResolver.activeOverlayUi?.showFastPathAlert() == true
+    }
+
+    /** Take the fast-path alert down if it is up; true when it was. */
+    internal fun dismissFastPathAlert(): Boolean =
+        CaptureBackendResolver.activeOverlayUi?.dismissFastPathAlert() == true
 
     // ── Slow-OCR rescue prompt ───────────────────────────────────────────
 
@@ -2567,9 +2631,16 @@ class CaptureService : Service() {
      *  would capture and OCR its own text; and the device it appears on is
      *  by definition choking — the decision UI should not compete with
      *  another multi-second pass. Checked at every site that pauses cycles
-     *  for holds, as one derived property so the two pause sources can
-     *  never drift apart. */
-    val livePaused: Boolean get() = holdActive || slowOcrAlert != null
+     *  for holds, as one derived property so the pause sources can never
+     *  drift apart.
+     *
+     *  The fast-path alert ([showFastPathAlert]) pauses them for the first
+     *  of those reasons. It is the active overlay controller's, which clears
+     *  its flag on every path that takes the alert's window down
+     *  ([OverlayUiController.fastPathAlertShowing]). */
+    val livePaused: Boolean
+        get() = holdActive || slowOcrAlert != null ||
+            CaptureBackendResolver.activeOverlayUi?.fastPathAlertShowing == true
 
     /**
      * [livePaused], or [displayId]'s session is one whose results show in

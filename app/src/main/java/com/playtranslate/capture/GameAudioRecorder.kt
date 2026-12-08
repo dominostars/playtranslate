@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.projection.MediaProjection
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -14,6 +15,7 @@ import com.playtranslate.CaptureService
 import com.playtranslate.PlayTranslateApplication
 import com.playtranslate.Prefs
 import com.playtranslate.audio.GameAudioClip
+import com.playtranslate.audioprobe.FastPathProbe
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
@@ -153,10 +155,50 @@ class GameAudioRecorder(
     @VisibleForTesting
     internal var projectionSource: () -> MediaProjection? = { controller.projectionForAudioCapture() }
 
+    /**
+     * Tests, each time a run starts, whether another app holds a fast-path
+     * stream this recording cannot reach, and has the user told once per
+     * screen-record session ([FastPathWatch]; Android 15 and 16 only). A run
+     * is its AudioRecord: the capture a reading was taken under is gone when
+     * [record] is another object or null, and that reading is dropped.
+     *
+     * The test runs on a daemon thread of its own that nothing joins: an
+     * AAudio open can hang for good, and this recorder's reader must not
+     * wait behind it.
+     */
+    private val fastPath = FastPathWatch(
+        sdkInt = Build.VERSION.SDK_INT,
+        attempt = { FastPathProbe.openAndStart() },
+        runOffMain = { test -> Thread(test, "FastPathProbe").apply { isDaemon = true }.start() },
+        postToMain = { mainHandler.post(it) },
+        whenQuiet = { service.runWhenNoLiveStartPending(it) },
+        currentRun = { record },
+        show = { service.showFastPathAlert() },
+        log = { Log.i(TAG, it) },
+    )
+
+    /** Take the fast-path test again for the run in progress
+     *  ([CaptureService.showFastPathAlert], for a reading that landed while
+     *  a live start was in progress). Main thread. */
+    fun requestFastPathProbe() = fastPath.request()
+
+    /** A live start took the fast-path alert down while it was up
+     *  ([CaptureService.startLive]): it is offered again once that start
+     *  has settled. Main thread. */
+    fun onFastPathAlertTakenDownForLiveStart() = fastPath.onAlertTakenDownForLiveStart()
+
     private val onProjectionTeardown: () -> Unit = {
         // Fires on main, after the controller has already stopped the
         // projection — the AudioRecord is delivering end-of-stream by now.
         stop("projection ended")
+        // The screen-record session is over: its fast-path alert goes with
+        // it, and the next session is told afresh.
+        endFastPathSession()
+    }
+
+    private fun endFastPathSession() {
+        fastPath.onSessionEnded()
+        service.dismissFastPathAlert()
     }
 
     /** Re-evaluate the run gate and start/stop accordingly. Safe from any
@@ -310,6 +352,9 @@ class GameAudioRecorder(
         }
         readerThread = Thread({ readerLoop(rec) }, "GameAudioRecorder").also { it.start() }
         Log.i(TAG, "recording started (${RING_SECONDS}s ring)")
+        // The capture is registered from the AudioRecord's build to its
+        // release, which is what the fast-path test reads against.
+        fastPath.onRunStarted()
     }
 
     /** Idempotent. Safe from main (reconcile, teardown listener) and from the
@@ -347,6 +392,11 @@ class GameAudioRecorder(
             controller.removeTeardownListener(onProjectionTeardown)
             teardownRegistered = false
         }
+        // The listener just removed is what ends the fast-path session when
+        // the projection goes; the service's own teardown comes after this
+        // and would not reach it. On the accessibility backend the overlay
+        // controller outlives the service, and its alert with it.
+        endFastPathSession()
         synchronized(lock) { ring = ShortArray(0) }
     }
 
