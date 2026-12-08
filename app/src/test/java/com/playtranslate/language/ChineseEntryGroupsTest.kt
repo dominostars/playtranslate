@@ -326,7 +326,7 @@ class ChineseEntryGroupsTest {
     // first entry is.
     @Test fun `a hanzi's row is one block per entry, or an imported dictionary's meanings under every reading`() {
         val groups = row(sha, "沙", listOf("shà"))
-        val pack = ChineseEntryGroups.hanziDetail('沙', groups, imported = null)!!
+        val pack = ChineseEntryGroups.hanziDetail('沙', groups, imported = emptyList())!!
         assertEquals(
             listOf(
                 HanziEntry(listOf("shà"), listOf("(dialect) to sift; to sieve")),
@@ -343,33 +343,249 @@ class ChineseEntryGroupsTest {
         val imported = ImportedKanji(
             meanings = listOf("Sand", "Kies"), onReadings = listOf("サ"), kunReadings = emptyList(), meaningsLang = "de",
         )
-        val merged = ChineseEntryGroups.hanziDetail('沙', groups, imported)!!
+        val merged = ChineseEntryGroups.hanziDetail('沙', groups, listOf(imported))!!
         assertEquals(listOf(HanziEntry(listOf("shà", "shā", "Shā"), listOf("Sand", "Kies"))), merged.entries)
         assertEquals("de", merged.meaningsLang)
         assertEquals(2, merged.freqScore)
 
         // An import with no meaning for the character leaves the pack's.
         val bare = imported.copy(meanings = emptyList())
-        assertEquals(pack, ChineseEntryGroups.hanziDetail('沙', groups, bare))
+        assertEquals(pack, ChineseEntryGroups.hanziDetail('沙', groups, listOf(bare)))
         // A character only the import knows has its meanings and no pinyin.
         assertEquals(
             listOf(HanziEntry(emptyList(), listOf("Sand", "Kies"))),
-            ChineseEntryGroups.hanziDetail('沙', emptyList(), imported)!!.entries,
+            ChineseEntryGroups.hanziDetail('沙', emptyList(), listOf(imported))!!.entries,
         )
         // No meaning anywhere is no row.
-        assertNull(ChineseEntryGroups.hanziDetail('沙', emptyList(), null))
-        assertNull(ChineseEntryGroups.hanziDetail('沙', emptyList(), bare))
+        assertNull(ChineseEntryGroups.hanziDetail('沙', emptyList(), emptyList()))
+        assertNull(ChineseEntryGroups.hanziDetail('沙', emptyList(), listOf(bare)))
 
         // Common and the score are the character's: any entry's, the highest.
         val mixed = listOf(
             line(1, "a1", "啊", glosses = listOf("ah"), freq = 20, common = false),
             line(2, "a5", "啊", glosses = listOf("(particle)"), freq = 20, common = true),
         )
-        assertTrue(ChineseEntryGroups.hanziDetail('啊', row(mixed, "啊", emptyList()), null)!!.isCommon)
+        assertTrue(ChineseEntryGroups.hanziDetail('啊', row(mixed, "啊", emptyList()), emptyList())!!.isCommon)
         val twoWords = listOf(
             line(3061, "gan1", "干", "乾", listOf("dry"), freq = 63, common = false),
             line(3062, "qian2", "乾", null, listOf("one of the Eight Trigrams"), freq = 50, common = false),
         )
-        assertEquals(3, ChineseEntryGroups.hanziDetail('乾', row(twoWords, "乾", listOf("qián"), traditional = true), null)!!.freqScore)
+        assertEquals(3, ChineseEntryGroups.hanziDetail('乾', row(twoWords, "乾", listOf("qián"), traditional = true), emptyList())!!.freqScore)
+    }
+
+    /** A row of an imported character dictionary as CC-CEDICT Hanzi writes
+     *  one: the reading in the on field, tone-marked, the capital kept. */
+    private fun imported(reading: String, vararg meanings: String) = ImportedKanji(
+        meanings = meanings.toList(), onReadings = listOfNotNull(reading.takeIf { it.isNotEmpty() }),
+        kunReadings = emptyList(), meaningsLang = "en",
+    )
+
+    // Mutations: the blocks keep the dictionary's order (the surname
+    // leads); the first row alone is shown; the block is labelled with the
+    // pack's readings; the dictionary's language is dropped.
+    @Test fun `an imported dictionary's several rows are blocks in the row's own order, each under its reading`() {
+        // 沙 as CC-CEDICT Hanzi lists it: the surname's row first.
+        val rows = listOf(
+            imported("Shā", "surname Sha"),
+            imported("shā", "granule", "hoarse", "sand"),
+            imported("shà", "(dialect) to sift; to sieve"),
+        )
+        val detail = ChineseEntryGroups.hanziDetail('沙', row(sha, "沙", emptyList()), rows)!!
+        assertEquals(
+            listOf(
+                HanziEntry(listOf("shā"), listOf("granule", "hoarse", "sand")),
+                HanziEntry(listOf("shà"), listOf("(dialect) to sift; to sieve")),
+                HanziEntry(listOf("Shā"), listOf("surname Sha")),
+            ),
+            detail.entries,
+        )
+        // Common and the score stay the pack's; the language is the import's.
+        assertEquals(2, detail.freqScore)
+        assertEquals("de", ChineseEntryGroups.hanziDetail('沙', row(sha, "沙", emptyList()), rows.map { it.copy(meaningsLang = "de") })!!.meaningsLang)
+        // The reading the page's word uses leads, as it leads the pack's row.
+        assertEquals(
+            listOf(listOf("shà"), listOf("shā"), listOf("Shā")),
+            ChineseEntryGroups.hanziDetail('沙', row(sha, "沙", listOf("shà")), rows, listOf("shà"))!!.entries.map { it.readings },
+        )
+        // 行: the dictionary lists háng, héng, xíng; the row leads with xíng.
+        val xingRows = listOf(imported("háng", "row"), imported("héng", "used in 道行[dào héng]"), imported("xíng", "to walk"))
+        assertEquals(
+            listOf(listOf("xíng"), listOf("háng"), listOf("héng")),
+            ChineseEntryGroups.hanziDetail('行', row(xing, "行", emptyList(), lead = lead("行" to "xing2")), xingRows)!!.entries.map { it.readings },
+        )
+    }
+
+    // Mutations: a pointer row is kept beside the definition; a row is
+    // dropped although nothing else defines its reading; rows of one
+    // reading are separate blocks.
+    @Test fun `rows of one reading are one block, without a row that only points elsewhere`() {
+        // 帮 as CC-CEDICT Hanzi lists it: two old variants, then the word.
+        val bang = listOf(line(27848, "bang1", "帮", "幫", listOf("to help")))
+        val rows = listOf(
+            imported("bāng", "old variant of 幫|帮[bāng]"),
+            imported("bāng", "old variant of 幫|帮[bāng]"),
+            imported("bāng", "to help", "to assist"),
+            imported("bāng", "gang", "clique"),
+        )
+        assertEquals(
+            listOf(HanziEntry(listOf("bāng"), listOf("to help", "to assist", "gang", "clique"))),
+            ChineseEntryGroups.hanziDetail('帮', row(bang, "帮", emptyList()), rows)!!.entries,
+        )
+        // A reading whose every row points elsewhere keeps them.
+        val pointers = listOf(imported("bāng", "to help"), imported("bàng", "variant of 傍[bàng]"), imported("bàng", "see 棒[bàng]"))
+        assertEquals(
+            listOf(
+                HanziEntry(listOf("bāng"), listOf("to help")),
+                HanziEntry(listOf("bàng"), listOf("variant of 傍[bàng]", "see 棒[bàng]")),
+            ),
+            ChineseEntryGroups.hanziDetail('帮', row(bang, "帮", emptyList()), pointers)!!.entries,
+        )
+    }
+
+    // Mutations: a reading the pack lacks leads the pack's own; the
+    // dictionary's order stands for what the pack lacks (the surname
+    // leads); numbered and tone-marked spellings of one reading are two
+    // blocks; a row with no meaning counts as a row.
+    @Test fun `a reading the pack does not list follows the pack's own, words before the surname, in any pinyin spelling`() {
+        val rows = listOf(
+            imported("Shā", "surname Sha"),
+            imported("suō", "an import-only reading"),
+            imported("sha1", "sand"),
+            imported("shā", "powder"),
+            imported("", "no reading given"),
+        )
+        assertEquals(
+            listOf(
+                HanziEntry(listOf("shā"), listOf("sand", "powder")),
+                HanziEntry(listOf("suō"), listOf("an import-only reading")),
+                HanziEntry(emptyList(), listOf("no reading given")),
+                HanziEntry(listOf("Shā"), listOf("surname Sha")),
+            ),
+            ChineseEntryGroups.hanziDetail('沙', row(sha, "沙", emptyList()), rows)!!.entries,
+        )
+        // A character the pack does not list (it holds a part of CC-CEDICT
+        // only): the dictionary's order, but for the surname, which it
+        // lists first.
+        assertEquals(
+            listOf(listOf("suō"), listOf("shā"), emptyList(), listOf("Shā")),
+            ChineseEntryGroups.hanziDetail('沙', emptyList(), rows)!!.entries.map { it.readings },
+        )
+        // A second row with no meaning is no row: a kanji dictionary's one
+        // row stands, under every reading the pack lists.
+        assertEquals(
+            listOf(HanziEntry(listOf("shā", "shà", "Shā"), listOf("sand"))),
+            ChineseEntryGroups.hanziDetail('沙', row(sha, "沙", emptyList()), listOf(imported("サ", "sand"), imported("Shā")))!!.entries,
+        )
+    }
+
+    // Mutations: a block that only points elsewhere keeps the pack's place
+    // above a definition; the word's reading is not handed on (a reading
+    // the pack lacks, or one that only points elsewhere, does not lead).
+    @Test fun `a block that defines stands above one that only points elsewhere, under the word's own reading`() {
+        // 俛 in the pack is the one line, a pointer; the dictionary also
+        // lists the reading the pack lacks, which defines the character.
+        val fu = listOf(line(31001, "fu3", "俛", glosses = listOf("variant of 俯[fu3]")))
+        val rows = listOf(imported("fǔ", "variant of 俯[fǔ]"), imported("Miǎn", "surname Mian"), imported("miǎn", "to exert oneself"))
+        fun readings(used: List<String>) =
+            ChineseEntryGroups.hanziDetail('俛', row(fu, "俛", used), rows, used)!!.entries.map { it.readings.single() }
+        assertEquals(listOf("miǎn", "fǔ", "Miǎn"), readings(emptyList()))
+        // The reading the page's word uses leads whatever it is: the
+        // pointer, or a reading the pack does not list. A capital names no
+        // proper noun, as in the pack's row.
+        assertEquals(listOf("fǔ", "miǎn", "Miǎn"), readings(listOf("fǔ")))
+        assertEquals(listOf("miǎn", "fǔ", "Miǎn"), readings(listOf("Miǎn")))
+        val sands = listOf(imported("Shā", "surname Sha"), imported("shā", "sand"), imported("suō", "an import-only reading"))
+        assertEquals(
+            listOf("suō", "shā", "Shā"),
+            ChineseEntryGroups.hanziDetail('沙', row(sha, "沙", listOf("suō")), sands, listOf("suō"))!!.entries.map { it.readings.single() },
+        )
+    }
+
+    // Mutations: a single row stands under every pack reading whatever its
+    // own; a single row stands under its own reading whatever it is written
+    // in (kana labels a block); the rule asks whether the pack has the
+    // reading (a reading the pack lacks stands under the pack's, and a
+    // character the pack does not list has no reading); Zhuyin is not
+    // counted as a Chinese reading; the on field alone is read.
+    @Test fun `a single imported row stands under its own reading where it is a Chinese one, and under every pack reading where not`() {
+        // 日 in the pack is the word and the abbreviation for Japan, as
+        // CC-CEDICT Hanzi's one row for it is the word.
+        val ri = listOf(
+            line(50001, "Ri4", "日", glosses = listOf("Japan")),
+            line(50002, "ri4", "日", glosses = listOf("sun", "day")),
+        )
+        val groups = row(ri, "日", emptyList())
+        assertEquals(listOf("rì", "Rì"), groups.map { it.reading })
+        fun entries(reading: String, vararg meanings: String) =
+            ChineseEntryGroups.hanziDetail('日', groups, listOf(imported(reading, *meanings)))!!.entries
+        assertEquals(listOf(HanziEntry(listOf("rì"), listOf("sun", "day", "date"))), entries("rì", "sun", "day", "date"))
+        // In any spelling of the reading, shown tone-marked.
+        assertEquals(listOf(HanziEntry(listOf("rì"), listOf("sun"))), entries("ri4", "sun"))
+        // The proper noun's row is the proper noun's alone.
+        assertEquals(listOf(HanziEntry(listOf("Rì"), listOf("Japan"))), entries("Rì", "Japan"))
+        // A Chinese reading the pack does not list is the row's own all the
+        // same, as the dictionary writes it, Zhuyin too.
+        assertEquals(listOf(HanziEntry(listOf("mì"), listOf("an import-only reading"))), entries("mì", "an import-only reading"))
+        assertEquals(listOf(HanziEntry(listOf("ㄖˋ"), listOf("sun"))), entries("ㄖˋ", "sun"))
+        // Whichever field the dictionary writes its reading in: the kun
+        // field, or the one list of a dictionary that splits nothing.
+        val inKun = ImportedKanji(meanings = listOf("sun"), onReadings = emptyList(), kunReadings = listOf("rì"), meaningsLang = "en")
+        val unsplit = ImportedKanji(
+            meanings = listOf("sun"), onReadings = emptyList(), kunReadings = emptyList(), meaningsLang = "en",
+            combinedReadings = listOf("rì"),
+        )
+        for (row in listOf(inKun, unsplit)) {
+            assertEquals(listOf(HanziEntry(listOf("rì"), listOf("sun"))), ChineseEntryGroups.hanziDetail('日', groups, listOf(row))!!.entries)
+        }
+        // 渤 in the pack is the one line, the proper noun; the dictionary's
+        // one row is the word, and does not stand under the capital.
+        val bo = listOf(line(50003, "Bo2", "渤", glosses = listOf("Bohai Sea")))
+        assertEquals(
+            listOf(HanziEntry(listOf("bó"), listOf("same as 渤海[Bó Hǎi]"))),
+            ChineseEntryGroups.hanziDetail('渤', row(bo, "渤", emptyList()), listOf(imported("bó", "same as 渤海[Bó Hǎi]")))!!.entries,
+        )
+        // A character the pack does not list (it holds a part of CC-CEDICT
+        // only) keeps the reading its one row carries.
+        assertEquals(
+            listOf(HanziEntry(listOf("zhuó"), listOf("to peck"))),
+            ChineseEntryGroups.hanziDetail('啄', emptyList(), listOf(imported("zhuó", "to peck")))!!.entries,
+        )
+        // A reading that is not a Chinese one (a kanji dictionary's kana, on
+        // or kun, or none) divides nothing: every reading the pack lists.
+        assertEquals(listOf(HanziEntry(listOf("rì", "Rì"), listOf("day"))), entries("ニチ", "day"))
+        assertEquals(listOf(HanziEntry(listOf("rì", "Rì"), listOf("day"))), entries("ひ", "day"))
+        assertEquals(listOf(HanziEntry(listOf("rì", "Rì"), listOf("day"))), entries("", "day"))
+    }
+
+    // Mutations: several rows are blocks of their own whatever they are
+    // written in (kana stands under the pinyin label); the rows' meanings
+    // are merged; the last row stands.
+    @Test fun `rows with no Chinese reading are one block under every pack reading, the first row's meanings, however many they are`() {
+        val ri = listOf(
+            line(50001, "Ri4", "日", glosses = listOf("Japan")),
+            line(50002, "ri4", "日", glosses = listOf("sun", "day")),
+        )
+        val groups = row(ri, "日", emptyList())
+        fun entries(vararg rows: ImportedKanji) = ChineseEntryGroups.hanziDetail('日', groups, rows.toList())!!.entries
+        // A kanji dictionary that holds two rows for the character: the
+        // first, as the Japanese engine shows it.
+        val first = listOf(HanziEntry(listOf("rì", "Rì"), listOf("day")))
+        assertEquals(first, entries(imported("ニチ", "day"), imported("ジツ", "sun")))
+        assertEquals(first, entries(imported("ニチ", "day"), imported("ひ", "sun"), imported("", "counter for days")))
+        // Rows that carry no reading at all.
+        assertEquals(first, entries(imported("", "day"), imported("", "sun")))
+        // A row with no meaning is no row, so the first that has one stands.
+        assertEquals(first, entries(imported("ジツ"), imported("ニチ", "day"), imported("ひ", "sun")))
+        // The on and kun fields are read alike, and the dictionary's
+        // language is the first row's.
+        val kun = ImportedKanji(meanings = listOf("Tag"), onReadings = emptyList(), kunReadings = listOf("ひ", "-び"), meaningsLang = "de")
+        val detail = ChineseEntryGroups.hanziDetail('日', groups, listOf(kun, imported("ニチ", "day")))!!
+        assertEquals(listOf(HanziEntry(listOf("rì", "Rì"), listOf("Tag"))), detail.entries)
+        assertEquals("de", detail.meaningsLang)
+        // A character the pack does not list: the meanings and no reading.
+        assertEquals(
+            listOf(HanziEntry(emptyList(), listOf("day"))),
+            ChineseEntryGroups.hanziDetail('日', emptyList(), listOf(imported("ニチ", "day"), imported("ジツ", "sun")))!!.entries,
+        )
     }
 }

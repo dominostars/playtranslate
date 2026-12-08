@@ -191,30 +191,54 @@ internal object ChineseEntryGroups {
 
     /**
      * The Hanzi row of [literal] from its [groups], already in the row's
-     * order ([characterGroups]), and what an imported character dictionary
-     * holds for it; null when neither gives a meaning. One block per group,
-     * its glosses under its own pinyin. An imported dictionary's meanings
-     * win when it has any (the user installed it and ordered it), carrying
-     * its declared language, as a kanji's do in the Japanese engine; they
-     * are not divided by reading and a Yomitan kanji entry's on and kun
-     * readings are not pinyin, so they stand as one block under every
-     * reading the pack lists. Common and the frequency score are the
-     * character's: common in any of its entries, and the highest score
-     * among them, which only a Traditional reader's character standing for
-     * two simplified ones can differ on.
+     * order ([characterGroups]), and the rows an imported character
+     * dictionary holds for it ([imported], in the dictionary's order); null
+     * when neither gives a meaning. From the pack it is one block per
+     * group, its glosses under its own pinyin. An imported dictionary's
+     * meanings win when it has any (the user installed it and ordered it),
+     * carrying its declared language, as a kanji's do in the Japanese
+     * engine:
+     *
+     *  - Rows none of which carries a Chinese reading
+     *    ([namesChineseReading]) are a dictionary that does not divide the
+     *    character by reading (a Yomitan kanji entry's on and kun readings
+     *    are kana, and a row may carry none), so the first row's meanings
+     *    stand as one block under every reading the pack lists, however
+     *    many rows there are: the row the Japanese engine shows of such a
+     *    dictionary, and never kana under the pinyin label.
+     *  - Rows under Chinese readings are the character's entries, one a
+     *    line of the dictionary (CC-CEDICT Hanzi lists 沙 as Shā, shā and
+     *    shà, the surname first), and become blocks as the pack's lines
+     *    do, the readings the word uses ([usedReadings]) first
+     *    ([importedEntries]). A single such row is the only entry the
+     *    dictionary has and stands under its own reading alone, never
+     *    under a reading it does not define: whether the pack lists that
+     *    reading beside another (日 is rì there and rì and Rì in the
+     *    pack), lists another alone (渤 is bó there and Bó in the pack) or
+     *    does not list the character, which holds for most of what the
+     *    pack leaves out of CC-CEDICT.
+     *
+     * Common and the frequency score are the character's: common in any of
+     * its entries, and the highest score among them, which only a
+     * Traditional reader's character standing for two simplified ones can
+     * differ on.
      */
-    fun hanziDetail(literal: Char, groups: List<EntryGroup>, imported: ImportedKanji?): HanziDetail? {
+    fun hanziDetail(
+        literal: Char,
+        groups: List<EntryGroup>,
+        imported: List<ImportedKanji>,
+        usedReadings: List<String> = emptyList(),
+    ): HanziDetail? {
         val packEntries = groups.map(::toEntry)
-        val entries: List<HanziEntry>
-        val meaningsLang: String
-        if (imported != null && imported.meanings.isNotEmpty()) {
-            entries = listOf(HanziEntry(groups.map { it.reading }.distinct(), imported.meanings))
-            meaningsLang = imported.meaningsLang
-        } else {
-            entries = groups.zip(packEntries) { group, entry ->
+        val rows = imported.filter { it.meanings.isNotEmpty() }
+        val packReadings = groups.map { PinyinFormatter.canonicalPinyin(it.reading) }
+        val entries = when {
+            rows.isEmpty() -> groups.zip(packEntries) { group, entry ->
                 HanziEntry(listOf(group.reading), entry.senses.flatMap { it.targetDefinitions })
             }
-            meaningsLang = "en"
+            rows.none(::namesChineseReading) ->
+                listOf(HanziEntry(groups.map { it.reading }.distinct(), rows.first().meanings))
+            else -> importedEntries(rows, packReadings, usedReadings)
         }
         if (entries.isEmpty()) return null
         return HanziDetail(
@@ -222,9 +246,88 @@ internal object ChineseEntryGroups {
             entries = entries,
             isCommon = packEntries.any { it.isCommon == true },
             freqScore = packEntries.maxOfOrNull { it.freqScore } ?: 0,
-            meaningsLang = meaningsLang,
+            meaningsLang = rows.firstOrNull()?.meaningsLang ?: "en",
         )
     }
+
+    /**
+     * The blocks of a character an imported dictionary lists by reading
+     * ([rows], one of them at least under a Chinese reading), built as
+     * [groups] builds the pack's lines. The rows of one
+     * reading are one block, under that reading as the dictionary writes it
+     * (compared through [PinyinFormatter.canonicalPinyin], shown tone-marked):
+     * a row that only cross-references another headword is dropped when
+     * another row of its reading defines, and the block's meanings are its
+     * rows' in the dictionary's order.
+     *
+     * The blocks stand in the order the pack's row has, by its own rules
+     * and not the dictionary's (CC-CEDICT's order puts capitals first, and
+     * the pack holds a part of CC-CEDICT only, so a dictionary lists
+     * characters and readings the pack has no group for): the readings the
+     * word uses lead, in the word's order ([usedReadings], lowercased, as
+     * [characterGroups] reads them); then a common word before a proper
+     * noun and a block that defines before one that only cross-references,
+     * the first rules of [groups]; then the place the pack's row has the
+     * reading at ([packReadings], its groups' readings as keys), which
+     * carries the pack's frequency and its lead-reading table; then, for a
+     * reading the pack does not list, the dictionary's
+     * order. A row carries no written form, so a Traditional reader's 里
+     * also holds what the dictionary lists under 里 for 裡 and 裏.
+     */
+    private fun importedEntries(
+        rows: List<ImportedKanji>,
+        packReadings: List<String>,
+        usedReadings: List<String>,
+    ): List<HanziEntry> {
+        class Block(val reading: String, val entry: HanziEntry, val pointsElsewhere: Boolean)
+        val byReading = LinkedHashMap<String, MutableList<ImportedKanji>>()
+        for (row in rows) byReading.getOrPut(readingKey(row)) { mutableListOf() }.add(row)
+        val blocks = byReading.map { (reading, members) ->
+            val defining = members.filterNot { row -> row.meanings.all(::isCrossReference) }
+            Block(
+                reading,
+                HanziEntry(
+                    readings = readingsOf(members.first()).map(PinyinFormatter::numberedToToneMarks),
+                    meanings = defining.ifEmpty { members }.flatMap { it.meanings },
+                ),
+                pointsElsewhere = defining.isEmpty(),
+            )
+        }.sortedWith(
+            compareBy<Block> { if (it.reading.firstOrNull()?.isUpperCase() == true) 1 else 0 }
+                .thenBy { if (it.pointsElsewhere) 1 else 0 }
+                .thenBy { packReadings.indexOf(it.reading).takeIf { place -> place >= 0 } ?: Int.MAX_VALUE },
+        )
+        val used = usedReadings
+            .map { PinyinFormatter.canonicalPinyin(it.lowercase(Locale.ROOT)) }
+            .mapNotNull { reading -> blocks.firstOrNull { it.reading == reading } }
+            .distinct()
+        return (used + (blocks - used.toSet())).map { it.entry }
+    }
+
+    /** Every reading an imported row carries, whichever field its
+     *  dictionary writes them in. */
+    private fun readingsOf(row: ImportedKanji): List<String> =
+        row.onReadings + row.kunReadings + row.combinedReadings
+
+    /**
+     * Whether an imported row's reading is one a Chinese dictionary writes,
+     * read off its script and not off the pack, which holds a part of
+     * CC-CEDICT only: a letter of the Latin script (pinyin, numbered or
+     * tone-marked) or of Zhuyin. A kanji dictionary's kana is not one, nor
+     * is a row with no reading.
+     */
+    private fun namesChineseReading(row: ImportedKanji): Boolean =
+        readingsOf(row).any { reading ->
+            reading.any {
+                val script = Character.UnicodeScript.of(it.code)
+                script == Character.UnicodeScript.LATIN || script == Character.UnicodeScript.BOPOMOFO
+            }
+        }
+
+    /** The key an imported row's reading is compared by, with the pack's
+     *  readings and with the other rows': [PinyinFormatter.canonicalPinyin]. */
+    private fun readingKey(row: ImportedKanji): String =
+        PinyinFormatter.canonicalPinyin(readingsOf(row).joinToString(" "))
 
     /** The group as the one entry a lookup returns. */
     fun toEntry(group: EntryGroup): DictionaryEntry {

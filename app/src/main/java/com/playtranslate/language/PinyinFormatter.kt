@@ -76,12 +76,17 @@ object PinyinFormatter {
      * xī", "dōngxī"), with or without spaces, apostrophes or hyphens between
      * syllables, "u:" / "v" or ü, composed or decomposed tone marks. Case is
      * KEPT: CC-CEDICT's capital initial marks a proper noun, and Lǐ is not
-     * lǐ. The imported-term filter compares pack and imported readings
-     * through it for Chinese ([com.playtranslate.yomitan.YomitanDataStore.readingKeyFor]);
-     * nothing displays it.
+     * lǐ. A reading written in Zhuyin is read as its pinyin first ([Zhuyin]),
+     * so "ㄉㄨㄥ˙ㄒㄧ" is dōngxi; Zhuyin has no capital, so its key is
+     * never a proper noun's. The imported-term filter compares pack and
+     * imported readings through it for Chinese
+     * ([com.playtranslate.yomitan.YomitanDataStore.readingKeyFor]), and the
+     * Hanzi row groups an imported character dictionary's rows by it
+     * ([ChineseEntryGroups.hanziDetail]); nothing displays it.
      */
     fun canonicalPinyin(reading: String): String {
-        val spaced = TONE_DIGIT_RUN.replace(reading.trim(), "$1 ")
+        val pinyin = Zhuyin.toNumberedPinyin(reading) ?: reading
+        val spaced = TONE_DIGIT_RUN.replace(pinyin.trim(), "$1 ")
         val marked = foldUmlaut(numberedToToneMarks(spaced))
         return java.text.Normalizer.normalize(SYLLABLE_JOINERS.replace(marked, ""), java.text.Normalizer.Form.NFC)
     }

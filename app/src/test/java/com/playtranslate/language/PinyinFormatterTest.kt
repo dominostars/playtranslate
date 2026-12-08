@@ -89,4 +89,25 @@ class PinyinFormatterTest {
         assertEquals("dōngxi", PinyinFormatter.canonicalPinyin("dong1 xi5"))
         assertEquals("ma", PinyinFormatter.canonicalPinyin("ma"))
     }
+
+    // Mutations: a Zhuyin reading is keyed as written; its key is
+    // capitalised like the proper noun's.
+    @Test fun `canonical pinyin reads a Zhuyin reading as the pinyin it spells`() {
+        // The readings CC-CEDICT Zhuyin writes beside the pack's.
+        val pairs = listOf(
+            "ㄉㄨㄥㄒㄧ" to "dong1 xi1", "ㄉㄨㄥ˙ㄒㄧ" to "dong1 xi5", "ㄕㄚˋ" to "sha4", "ㄏㄤˊ" to "hang2",
+            "ㄒㄧㄥˊ" to "xing2", "ㄋㄩˇ" to "nu:3", "ㄌㄩㄝˋ" to "lu:e4", "ㄧㄒㄧㄚˋ˙ㄦ" to "yi1 xia4 r5",
+            "ㄙㄢC" to "san1 C",
+        )
+        for ((zhuyin, pack) in pairs) {
+            assertEquals(zhuyin, PinyinFormatter.canonicalPinyin(pack), PinyinFormatter.canonicalPinyin(zhuyin))
+        }
+        assertEquals("dōngxi", PinyinFormatter.canonicalPinyin("ㄉㄨㄥ˙ㄒㄧ"))
+        // Zhuyin writes no capital: the surname's reading and the word's are
+        // one key, the word's.
+        assertEquals(PinyinFormatter.canonicalPinyin("sha1"), PinyinFormatter.canonicalPinyin("ㄕㄚ"))
+        assertFalse(PinyinFormatter.canonicalPinyin("Sha1") == PinyinFormatter.canonicalPinyin("ㄕㄚ"))
+        // A run that is no syllable stays as it was written.
+        assertEquals("ㄇˊ", PinyinFormatter.canonicalPinyin("ㄇˊ"))
+    }
 }

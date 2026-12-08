@@ -109,11 +109,13 @@ class YomitanEnrichment(
             YomitanDataStore.pitchFor(appContext, sourceLang, pairs)
         }
 
-    /** The winning imported kanji dictionary's content for [literal], or null
-     *  when no kanji dict for this language has it. CJK character enrichment. */
-    suspend fun importedKanji(literal: Char): ImportedKanji? =
-        failOpen(null, "kanji lookup") {
-            YomitanDataStore.kanjiFor(appContext, sourceLang, listOf(literal))[literal]
+    /** The winning imported kanji dictionary's rows for [literal] in its
+     *  own order, none when no kanji dict for this language has it. One row
+     *  for a kanji; a Chinese character dictionary may hold one a reading.
+     *  CJK character enrichment. */
+    suspend fun importedKanji(literal: Char): List<ImportedKanji> =
+        failOpen(emptyList(), "kanji lookup") {
+            YomitanDataStore.kanjiFor(appContext, sourceLang, listOf(literal))[literal].orEmpty()
         }
 
     /** Per-dictionary kanji-frequency chips for [literal], in section order. */

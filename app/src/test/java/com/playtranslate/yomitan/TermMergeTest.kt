@@ -414,4 +414,50 @@ class TermMergeTest {
         )
         assertEquals(listOf("east and west", "thing"), stored.groups.single().senses.map { it.definition })
     }
+
+    // Mutations: the pinyin key leaves a Zhuyin reading as written (the
+    // three rows stay on the default and the alternatives get none).
+    @Test
+    fun `rows written in Zhuyin go to the entry of the pinyin they spell`() {
+        // 行 as CC-CEDICT Zhuyin lists it, in its file order. The default
+        // entry reads xíng; háng and héng are entries of their own.
+        val rows = listOf(
+            row("dictA", "ㄏㄤˊ", 0.0, "row; line"),
+            row("dictA", "ㄏㄥˊ", 0.0, "used in 道行"),
+            row("dictA", "ㄒㄧㄥˊ", 0.0, "to walk"),
+        )
+        val default = TermMerge.merge(
+            rows, order, normalizedReadings = null, normalizedTerm = "行",
+            readingKey = PinyinFormatter::canonicalPinyin, excludedReadings = setOf("háng", "héng"),
+        )
+        assertEquals(listOf("to walk"), default.groups.single().senses.map { it.definition })
+        val hang = TermMerge.merge(
+            rows, order, normalizedReadings = setOf("háng"), normalizedTerm = "行",
+            readingKey = PinyinFormatter::canonicalPinyin,
+        )
+        assertEquals(listOf("row; line"), hang.groups.single().senses.map { it.definition })
+    }
+
+    // Mutations: a Zhuyin key takes the capital of the reading it is
+    // compared with (the surname's row leaves the default entry, or the
+    // surname's entry takes the word's row).
+    @Test
+    fun `a Zhuyin row whose sound two entries share stays on the default entry`() {
+        // 沙: Zhuyin writes the surname Shā and the word shā alike.
+        val rows = listOf(
+            row("dictA", "ㄕㄚ", 0.0, "surname Sha"),
+            row("dictA", "ㄕㄚ", 0.0, "sand"),
+            row("dictA", "ㄕㄚˋ", 0.0, "to sift"),
+        )
+        val default = TermMerge.merge(
+            rows, order, normalizedReadings = null, normalizedTerm = "沙",
+            readingKey = PinyinFormatter::canonicalPinyin, excludedReadings = setOf("shà", "Shā"),
+        )
+        assertEquals(listOf("surname Sha", "sand"), default.groups.single().senses.map { it.definition })
+        val surname = TermMerge.merge(
+            rows, order, normalizedReadings = setOf("Shā"), normalizedTerm = "沙",
+            readingKey = PinyinFormatter::canonicalPinyin,
+        )
+        assertEquals(emptyList<ImportedSenseGroup>(), surname.groups)
+    }
 }

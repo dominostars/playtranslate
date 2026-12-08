@@ -109,7 +109,9 @@ class JapaneseEngine(private val appContext: Context) : SourceLanguageEngine {
 
     private suspend fun kanjiDetail(literal: Char, targetLang: String): KanjiDetail? {
         val base = dict.lookupKanji(literal, targetLang)
-        val imported = yomitan.importedKanji(literal)
+        // A kanji dictionary holds one row a kanji; where one holds more,
+        // the first stands, as it did when only the first was read.
+        val imported = yomitan.importedKanji(literal).firstOrNull()
         val meanings: List<String>
         val meaningsLang: String
         if (imported != null && imported.meanings.isNotEmpty()) {

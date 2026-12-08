@@ -225,11 +225,14 @@ data class FrequencyTag(
 ) : java.io.Serializable
 
 /**
- * One imported kanji dictionary's content for a character — the winning
- * dictionary's whole entry (no per-field mixing across imports). Readings
- * may be empty (some dictionaries ship meanings only); [meaningsLang] is
- * the dictionary's declared target language, defaulted to "en" upstream so
- * the character-breakdown MT fallback behaves like the built-in data.
+ * One row of the winning imported kanji dictionary for a character (no
+ * per-field mixing across imports). A kanji dictionary holds one row a
+ * character, its whole entry; a Chinese character dictionary may hold one
+ * for each reading, and the lookup hands back all of them in the
+ * dictionary's order. Readings may be empty (some dictionaries ship
+ * meanings only); [meaningsLang] is the dictionary's declared target
+ * language, defaulted to "en" upstream so the character-breakdown MT
+ * fallback behaves like the built-in data.
  *
  * Dictionaries that never populate the onyomi field across their whole
  * bank (JPDB Kanji ships one usage-ranked list instead of the on/kun
@@ -312,9 +315,13 @@ data class KanjiDetail(
 /**
  * One block of a hanzi's row: meanings and the pinyin they are read with,
  * tone-marked, a proper noun's capital kept ("shā", "Shā"). A pack entry has
- * one reading. An imported character dictionary's meanings are not divided
- * by reading, so its one block carries every reading the pack has, or none
- * when the pack does not list the character.
+ * one reading. An imported character dictionary that lists the character
+ * by reading (its rows carry readings written in Latin letters or Zhuyin,
+ * one row or several) gives a block for each of its readings, under the
+ * reading its rows carry. One whose rows carry a kanji dictionary's kana,
+ * or no reading, does not divide the character by reading, so its one
+ * block, the first row's meanings, carries every reading the pack has, or
+ * none when the pack does not list the character.
  */
 data class HanziEntry(
     val readings: List<String>,
@@ -328,7 +335,9 @@ data class HanziEntry(
  * entry of the character in the order its row shows them: the readings the
  * word on the page uses, the character's other readings as a lookup orders
  * them, proper nouns (surnames) last
- * ([com.playtranslate.language.ChineseEntryGroups.characterGroups]).
+ * ([com.playtranslate.language.ChineseEntryGroups.characterGroups]); an
+ * imported dictionary's several rows stand in that order too
+ * ([com.playtranslate.language.ChineseEntryGroups.hanziDetail]).
  * [isCommon] and [freqScore] (the 0-5 star scale of
  * [DictionaryEntry.freqScore]) are the character's own, not one reading's.
  * [meaningsLang] is "en" for the CC-CEDICT (Chinese↔English) glosses but

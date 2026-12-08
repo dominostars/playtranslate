@@ -229,7 +229,9 @@ class ChineseEngine(
      * maintaining a separate per-character table. A character with several
      * entries (沙 is shā "sand", shà "to sift" and the surname Shā) shows
      * them all, the readings the word uses first
-     * ([ChineseEntryGroups.characterGroups]).
+     * ([ChineseEntryGroups.characterGroups]). An imported character
+     * dictionary's rows for the character replace the pack's meanings, in
+     * that same order ([ChineseEntryGroups.hanziDetail]).
      */
     override suspend fun characterBreakdown(written: String, reading: String?, targetLang: String): List<CharacterDetail> {
         val used = ChineseWordMatch.characterReadings(written, reading)
@@ -240,7 +242,7 @@ class ChineseEngine(
         val groups = ChineseEntryGroups.characterGroups(
             dict.alternativeGroups(literal.toString(), profile.preferTraditional), usedReadings,
         )
-        return ChineseEntryGroups.hanziDetail(literal, groups, yomitan.importedKanji(literal))
+        return ChineseEntryGroups.hanziDetail(literal, groups, yomitan.importedKanji(literal), usedReadings)
             ?.copy(frequencies = yomitan.kanjiFrequencies(literal))
     }
 

@@ -5,6 +5,10 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.playtranslate.dictionary.DictionaryManager
 import com.playtranslate.model.KanjiDetail
+import com.playtranslate.yomitan.CharacterRow
+import com.playtranslate.yomitan.YomitanDataStore
+import com.playtranslate.yomitan.YomitanDictionaryStore
+import com.playtranslate.yomitan.importCharacterDictionary
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -18,7 +22,8 @@ import org.robolectric.RobolectricTestRunner
  * order, kana left out, each with KANJIDIC2's readings and numbers and its
  * meanings in the language asked for where the pack has them. The word's
  * reading changes nothing here: a kanji is one entry with all its readings.
- * No imported dictionary is installed in the Robolectric app.
+ * An imported kanji dictionary's meanings and readings stand in the pack's
+ * place, the first of its rows for a kanji where it holds more than one.
  *
  * Single test method on purpose: the manager is a singleton bound to the
  * first Context that builds it, so fixture and manager share one method's
@@ -28,7 +33,8 @@ import org.robolectric.RobolectricTestRunner
 class JapaneseEngineCharactersTest {
 
     // Mutations: the engine answers no row; a repeated kanji has two rows;
-    // the language asked for is not handed on.
+    // the language asked for is not handed on; an imported dictionary's
+    // last row for a kanji is read.
     @Test fun `a word's kanji, one row each in the word's order, in the language asked for`() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         DictionaryManager::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
@@ -53,6 +59,22 @@ class JapaneseEngineCharactersTest {
         // The language asked for where the pack has it, English where not.
         val french = engine.characterBreakdown("学生", null, "fr").map { it as KanjiDetail }
         assertEquals(listOf(listOf("étude") to "fr", listOf("life", "birth") to "en"), french.map { it.meanings to it.meaningsLang })
+
+        // An imported kanji dictionary, through the app's own import. A
+        // kanji dictionary holds one row a kanji; where one holds two, the
+        // first is the kanji's, as when only the first was read.
+        YomitanDataStore.resetForTest()
+        YomitanDictionaryStore.rootDir(ctx).deleteRecursively()
+        val imported = importCharacterDictionary(
+            ctx, "Kanji A",
+            listOf(CharacterRow("学", "ガツ", listOf("first row")), CharacterRow("学", "コウ", listOf("second row"))),
+        )
+        assertEquals(
+            listOf(gaku.copy(meanings = listOf("first row"), onReadings = listOf("ガツ")), sei),
+            engine.characterBreakdown("学生", null),
+        )
+        YomitanDictionaryStore.delete(ctx, imported.id)
+        assertEquals(listOf(gaku, sei), engine.characterBreakdown("学生", null))
     }
 
     private fun writeFixture(ctx: Context) {
