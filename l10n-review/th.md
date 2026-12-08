@@ -1300,3 +1300,145 @@ None.
 ### Verdict
 
 **PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Nothing for the coordinator to decide.
+
+## Delta review 2026-12-08 (Ask answer picker, saved questions and the Ask settings page, the Anki page for any Anki app, the audio recording alert, the built-in dictionary row: 46 new keys, 11 changed, 8 orphans removed)
+
+Mechanical layer: `mech.py values-th` -> "values-th: 0 problems, 1 notes". The note ("llm_prompt_fatal_missing_word: contains an em dash") is a false alarm: the two siblings the key is built on, `llm_prompt_fatal_missing_text` and `llm_prompt_fatal_missing_strings`, carry the same « — », and the no-em-dash rule covers the English source only. `widths.py values-th` -> "HARD rows over budget: 0". A key-by-key comparison of the file with `git show HEAD:` finds 46 added, 11 changed (exactly the 11 MODIFIED keys) and 8 removed (exactly the 8 orphans), nothing else. A script over the 57 values with real fills found no Thai letter touching a Latin letter or digit, no double space, nothing outside NFC, no zero-width character, no raw quote, no ครับ/ค่ะ, no comma and no final «.» or «?». Every quote is U+201C/U+201D. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+All 57 values read, screen by screen, each beside its neighbours in the Thai and English files.
+
+- **1. Ask answer picker, read as one dialog.** The answer line «ตอบโดย Gemini» and its gear (TalkBack «เลือกผู้ตอบ»), then the title «เลือกผู้ตอบ», the message and the two headers.
+  - Title: it has the shape of `translation_picker_title` «เลือกบริการแปล» (เลือก + noun). ผู้ตอบ fits a service and an on-device model alike, which บริการ would not, and it is the agent of the «ตอบโดย …» line the dialog opens from. Thai software uses ผู้ for agents that are not people (ผู้ให้บริการ, `tr_service_order_footer`). The translator's choice is upheld. `cd_choose_ask_service` is the same text (script).
+  - Message: it mirrors `translation_picker_message` clause for clause («ผู้ตอบที่คุณเลือกจะ…อีกครั้ง» for «บริการที่คุณเลือกจะ…อีกครั้ง»), and the second clause «การตั้งค่าของคุณจะยังคงเหมือนเดิม» is byte-identical (script). ผู้ตอบ…จะตอบ repeats the root, much as "the one you pick answers" would. It reads plainly and speaks of the buttons below without naming only one of the two kinds.
+  - Headers: «บริการ AI ออนไลน์» and «โมเดลบนอุปกรณ์» are both phrases taken byte for byte from `ask_no_llm_message` («เพิ่มบริการ AI ออนไลน์ หรือเปิดใช้โมเดลบนอุปกรณ์…»), with the file's Latin AI. They are not the Translation services headers «การแปลออนไลน์» / «การแปลออฟไลน์». Widths: 105 and 95 dp of 232.
+- **2. Saved questions.**
+  - The term «คำถามที่บันทึกไว้» is identical in all eight keys that have it: `cd_ask_add_question`, both editor titles, `ask_question_delete_message`, `ask_settings_header_saved`, `ask_settings_add_title`, `settings_ask_summary` and `ask_prompt_system_row_subtitle`. It joins the file's คำถาม (`ask_question_hint`, `ask_out_of_scope`) to the file's ที่บันทึกไว้ for something kept («คีย์ API ที่บันทึกไว้», `tr_service_remove_message`).
+  - New title «เพิ่มคำถามที่บันทึกไว้» is the text of the + row and of its cd, so the row opens a page under its own name, a common Thai pattern. The translator is right that ใหม่ after the phrase («คำถามที่บันทึกไว้ใหม่») reads as "saved anew", and «คำถามใหม่» would drop "saved". The edit title «แก้ไขคำถามที่บันทึกไว้» uses the file's edit verb. Both are whole on a 360 dp phone: 191 of 296 dp (191 of 221 while typing) and 207 of 232 dp (207 of 221). Nothing was cut to fit. As the 16 sp bold header over a game they are about 150 dp (scaled from the 22 sp figure, not measured).
+  - Fields: «ชื่อ» is the button's name (the file's word for a user-chosen name, as in `yomitan_alias_hint` «เพิ่มชื่อเล่น»). «คำถามที่จะถามเกี่ยวกับข้อความที่จับภาพไว้» uses the capture phrase of `history_hide_translations_toggle_subtitle`, not ประโยค, as the comment asks.
+  - Delete, read as one alert: icon cd «ลบ», title «ลบ “แจกแจงไวยากรณ์” หรือไม่» (or «ลบ “Grammar breakdown” หรือไม่»), body, button «ลบ». Both «ลบ» strings equal `history_action_delete` and `yomitan_delete_confirm` (script), not the Remove word นำออก. The quotes are upheld. The Yomitan and OCR titles name dictionaries and engines, usually Latin, but a saved question's title is typed by the user and is often a Thai verb phrase like the preset, and unquoted «ลบ แจกแจงไวยากรณ์ หรือไม่» reads as two commands. The file quotes another user-typed name the same way (`anki_first_field_empty` «ฟิลด์ “…”»), with the spaces outside the quotes as everywhere in the file.
+  - Body «การดำเนินการนี้จะนำคำถามที่บันทึกไว้ออกจากส่วน “ถาม”» opens like `tr_service_remove_message`, `yomitan_delete_message` and `settings_ocr_delete_msg`. นำ…ออก follows the English "removes" while the button stays ลบ. The section is named «“ถาม”» as `ask_no_llm_title` names it, with ส่วน as in `cd_toggle_ask_visibility`.
+- **3. The Ask settings page.**
+  - Main Settings: the header «การเรียนภาษา» sits between «กำหนดค่า» and «เครื่องมือ» as a short noun phrase for studying a language. The cell «ถาม» equals `section_ask` (script). The summary «คำถามที่บันทึกไว้ 3 ข้อ» has the file's plural shape (noun phrase, count, classifier, as `settings_yomitan_count_summary` «นำเข้าพจนานุกรมแล้ว 3 ฉบับ»). ข้อ is the classifier Thai gives questions, and the value reads right with 0, 1, 2, 3, 5, 11 and 21. It has `other` only. Width: 130 of 216 dp with 12.
+  - The page's rows, in order: «คำถามที่บันทึกไว้», «เพิ่มคำถามที่บันทึกไว้», «ขั้นสูง» (equal to `voice_service_advanced_header`, script), then «พรอมต์ระบบสำหรับทุกคำถาม». That title uses the term of `llm_prompt_row_system_title`, and "for all questions" belongs to the prompt.
+  - System prompt subtitle: the verbless English becomes a Thai row subtitle. «คำสั่ง» is the instructions word of `llm_prompt_row_system_subtitle`, and the three kinds follow «ไม่ว่าจะเป็น» with the file's list spacing and หรือ before the last. The third kind, «คำถามจากปุ่มอธิบายการใช้คำ», takes `cd_word_explain`'s verb and noun («อธิบายการใช้ในประโยคนี้»).
+  - Word row «คำถามเกี่ยวกับคำ» is a question about a word. It cannot read as "a question's word" or "a spoken question", and คำ is `section_words`. Its subtitle «สิ่งที่ถามเมื่อคุณแตะปุ่มอธิบายการใช้คำ โดยจะส่งพรอมต์ระบบด้านบนไปด้วยเช่นเดียวกับทุกคำถาม» names the same button the same way, and ด้านบน is the row above.
+  - The two prompt-editor titles: «“ถาม”: พรอมต์ระบบ» is 181 dp and «“ถาม”: คำถามเกี่ยวกับคำ» is 225 dp, of 242 beside «รีเซ็ต» on a 360 dp phone. Both are whole, and neither drops "system" or the section's name. The quoted «“ถาม”» is the section's name, as in `ask_no_llm_title`, so neither reads as an order to ask. I considered the possessive «พรอมต์ระบบของ “ถาม”». It is natural for the system prompt, but for the word question «คำถามเกี่ยวกับคำของ “ถาม”» binds ของ to คำ ("about Ask's word"), and the pair would split. The colon label has precedent in the file («การซ้อนทับ: …», «PlayTranslate Cloud: …»). The translator's label form is upheld.
+- **4. Prompt editor.**
+  - Reset dialog: «รีเซ็ตพรอมต์นี้หรือไม่» takes the verb of `llm_prompt_reset` and the shape of «ละทิ้งการเปลี่ยนแปลงหรือไม่». «การแก้ไขของคุณจะถูกแทนที่ด้วยพรอมต์ในตัว» uses การแก้ไข as `llm_prompt_discard_message` does and ในตัว, the file's built-in word. The buttons are «รีเซ็ต» and «ยกเลิก».
+  - `llm_prompt_kw_context_translation_desc` is its sibling «บรรทัดล่าสุด เมื่อเปิดใช้งานบริบท» byte for byte, plus «และข้อความบนหน้าจอรอบประโยคที่ค้นหา». ค้นหา is the look-up verb of the same editor's `llm_prompt_row_translation_subtitle` («…แต่ละวลีที่คุณค้นหา»). The space before และ makes the second item its own phrase, so the condition does not extend over it.
+  - `llm_prompt_kw_answer_language_desc` «ภาษาที่ใช้เขียนคำตอบ: ชื่อในภาษาอังกฤษ ชื่อในภาษานั้นเอง และรหัสภาษา» uses «ในภาษาอังกฤษ» and «รหัสภาษา» from the `_target_` siblings, and «ชื่อในภาษานั้นเอง» is the endonym.
+  - `llm_prompt_kw_word_desc` «คำที่ถามถึง พร้อมคำอ่านและรูปคำที่ใช้ในประโยค»: คำอ่าน is the pronunciation term of `anki_content_reading`, not the act of reading, and รูปคำ is `word_detail_group_forms`.
+  - `llm_prompt_fatal_missing_word` is built like its two siblings, dash included, with «{word}» literal and in Latin.
+- **5. Anki page.**
+  - Description, read as by someone who has never heard of Anki. It says what Anki is: a popular flashcard app «ที่ใช้ฟรี» (the retired string's wording). It says what Anki is for: «ท่องจำ» things such as vocabulary. It names the method, «การทบทวนแบบเว้นช่วง», the reviewed term of the retired `anki_not_installed_message`. It says why reviews work: each card «ใบ» comes back just before you forget it, hard material «บ่อยๆ», easy «นานๆ ครั้ง». The spaces fall at clause boundaries, after ๆ as the file writes it, and after เช่น as `ask_out_of_scope` does.
+  - Row «แอป Anki» over «สำรับ» and «ประเภทการ์ด». The alert has the same title and the message «เลือกแอปที่ PlayTranslate จะใช้บันทึกการ์ด».
+  - Buttons: «ดาวน์โหลด kuma3 Anki» (162 of 284 dp) or «ดาวน์โหลด AnkiDroid», with the file's Download word. «อนุญาตการเข้าถึง» uses Android's own verb: framework `allow` is «อนุญาต» (local SDK android-36 values-th), and PermissionController `grant_dialog_button_allow` is «อนุญาต».
+  - Denied toast «ไม่ได้รับอนุญาตให้เข้าถึง คุณอนุญาตได้ในสิทธิ์ของแอป PlayTranslate». PermissionController's `app_permissions` in values-th is «สิทธิ์ของแอป» (one fetch of AOSP main `PermissionController/res/values-th/strings.xml`), which confirms the translator's from-memory call. The phrase runs straight into the app's name, so it points at PlayTranslate's page. Android's deny answer there is «ไม่อนุญาต», which «ไม่ได้รับอนุญาต» echoes. It fits two lines at 296 dp.
+  - "Your Anki app" is «แอป Anki ของคุณ» in all four keys. `anki_send_failed_message` names the app once and then says «ตรวจสอบว่าแอปกำลังทำงานอยู่». The two too-large keys changed only in the span (git diff), and «ส่งไปยัง Anki บันทึก…» and «ที่ Anki จะรับได้» read right with the shorter name.
+  - Audio offer, read as one alert: the title «บันทึกเสียงเกมหรือไม่» is the switch title plus หรือไม่. The message reuses «ช่วงไม่กี่นาทีล่าสุด» and «เสียงพากย์จริง» from `anki_game_audio_row_subtitle`. The buttons are «บันทึกเสียง» and «ยกเลิก».
+  - The hub summary «บันทึกคำและประโยคเป็นแฟลชการ์ด» is 196 of 216 dp, whole where the English is cut.
+- **6. Audio recording alert.**
+  - The title «ข้อผิดพลาดในการบันทึกเสียง» has the shape of `translation_error_connection` «ข้อผิดพลาดในการเชื่อมต่อ». Its บันทึกเสียง is the recording of `audio_recording_row_active`, not a screen recording.
+  - The body puts the fix first. «ปิดเกมของคุณให้สนิท» is how Thai app notices say to close an app for good rather than leave it in the background (from usage knowledge, not checked against a source). «…ขณะที่ PlayTranslate ทำงานอยู่แล้ว» describes the reader's current state, not a step.
+  - Then one `\n\n` and one plain why, with no audio term. «แก้ปัญหา» has precedent (`keep_running_title` «แก้ปัญหาไอคอนหายไป»), though the translator listed it as new.
+- **7. Yomitan.** «พจนานุกรมในตัว» equals `dictionary_title_builtin` (104 of 182 dp). The subtitle «เมื่อปิด จะใช้เฉพาะกับคำที่ไม่มีในพจนานุกรมอื่น» states the off state in 2 of its 2 lines. The two reworded keys lost exactly the built-in clause, and the rest is byte-identical (git diff).
+- **8. Translation services.** The only change to `settings_llm_context_subtitle` is «…ตัวแปล AI ออนไลน์และ DeepL…». The Bilibili note's one addition is «คำถามที่คุณถามเกี่ยวกับข้อความนั้นก็อาจถูกส่งไปยัง Bilibili ด้วย», where ข้อความนั้น is the captured text of the sentence before. Bilibili is in Latin.
+- **9. Voice page.** «บริการไม่มีเสียงในรายการสำหรับบัญชีนี้» has the shape of `voice_service_model_not_listed_title` «บริการไม่มีโมเดลนี้ในรายการ». «รหัสเสียง» is `voice_service_manual_voices_label`. «ใน “การตั้งค่าบริการ”» byte-matches the row (script), quoted the way the file names rows.
+- **10. One label.** «เปิดในแอป» says what the button does, beside `floating_menu_panel_open_app` «เปิด PlayTranslate».
+
+### Source-side notes
+
+- The comment of `ask_question_editor_new_title` says a saved question is asked "about any sentence with one tap", but the comment of `ask_question_editor_question_hint` says the captured text "is often more than one sentence, so it is not called a sentence here". The two comments disagree. The Thai follows the hint's comment (ข้อความที่จับภาพไว้), but a translator who reads only the first comment could write "sentence".
+
+### Thai appendix
+
+- **Placeholder contact points, with real values:**
+  - «ตอบโดย Gemini» leads into «เลือกผู้ตอบ»;
+  - «ลบ “แจกแจงไวยากรณ์” หรือไม่» and «ลบ “Grammar breakdown” หรือไม่»;
+  - «…ขณะที่ PlayTranslate ทำงานอยู่แล้ว»;
+  - «เลือกแอปที่ PlayTranslate จะใช้บันทึกการ์ด»;
+  - «ดาวน์โหลด AnkiDroid» and «ดาวน์โหลด kuma3 Anki»;
+  - «…สิทธิ์ของแอป PlayTranslate»;
+  - «ไม่พบสำรับในแอป Anki ของคุณ»;
+  - «คำถามที่บันทึกไว้ 0 ข้อ», and the same with 1 and 21 ข้อ.
+
+  Each Latin value is bordered by spaces, and no value takes a language name, so the ภาษา rule does not come up.
+- **Spaces between Thai letters:** 1 in the picker message, 3 in the system prompt subtitle, 1 in the word subtitle, 2 in the alert body, 8 in the Anki description, 2 in the audio offer, 2 in each of two legend lines, 1 in the third, 1 in the fatal line, 1 in the Yomitan subtitle, 2 in the voice subtitle and 1 in the denied toast. Each one falls at a clause or list boundary, or after ๆ as the file writes it.
+
+### Verdict (round 1)
+
+**PASS.** 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Nothing to apply. I tested the translator's judgment calls and upheld them all: ผู้ตอบ, the เพิ่ม… new title, the “ถาม”: label titles, the quoted delete title, คำถามเกี่ยวกับคำ, and สิทธิ์ของแอป, now checked against AOSP. Not checked:
+- nothing was seen on a device; widths are the tool's font measurements on a 360 dp phone at font scale 1;
+- the 16 sp bold header over a game was scaled from the toolbar figure, not measured;
+- the Thai Anki community's term for spaced repetition was not checked against a source, so the reviewed retired term stands;
+- «ปิดแอปให้สนิท» as everyday wording comes from usage knowledge, not a source.
+
+### Disposition (round 1, 2026-12-08)
+
+Applied by the coordinator. Round 1 found nothing, so nothing was applied. Afterwards the analyzer reads missing=0 orphan=0 for the locale, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+### Round 2 (2026-12-08), final review after applying round 1
+
+Mechanical layer:
+- `mech.py values-th` -> "values-th: 0 problems, 1 notes". The note is the em dash in `llm_prompt_fatal_missing_word`, and it is a false alarm. The dash matches the two siblings `llm_prompt_fatal_missing_text` / `_strings`, and the no-em-dash rule covers only the English source.
+- `widths.py values-th` -> "HARD rows over budget: 0".
+- `git diff -- app/src/main/res/values-th/strings.xml` (read-only) shows 46 additions, the 11 MODIFIED keys and the 8 orphans removed, and nothing else. No code, layout or Thai string still names a removed key or quotes the removed «ดำเนินการต่อ» button.
+- I ran my own script over the 57 values, with real fills («แจกแจงไวยากรณ์», kuma3 Anki, 21). It found no Thai letter touching a Latin letter, digit or `{`, no double space, nothing outside NFC, no zero-width character, no raw quote, no ครับ/ค่ะ, no comma and no final «.» or «?». Every quote is “ ” with a space or a colon outside it.
+
+**No 🛑 issues.**
+
+Round 1 applied nothing, so there was no fix to check. The file is still the text round 1 read: 109 of the 129 «…» quotes in its section are found verbatim in the file. The other 20 are placeholder fills or alternatives that round 1 turned down.
+
+#### Findings
+
+None.
+
+#### Checked
+
+All 57 values read screen by screen, each beside its Thai and English neighbours.
+
+- **1. Ask answer picker.** The line «ตอบโดย Gemini», its gear and the title «เลือกผู้ตอบ», with the same text for the cd. The message's second clause is byte-identical to `translation_picker_message`'s. The headers «บริการ AI ออนไลน์» / «โมเดลบนอุปกรณ์» are the phrases of `ask_no_llm_message` (105 and 95 of 232 dp). Round 1 tested ผู้ตอบ and the root repeated in ผู้ตอบ…จะตอบ, and I find neither wrong.
+- **2. Saved questions.**
+  - «คำถามที่บันทึกไว้» is the one phrase in all eight keys that have it. It is the "saved X" shape Thai software uses for saved passwords and keys, and the file already says «คีย์ API ที่บันทึกไว้».
+  - The new title «เพิ่มคำถามที่บันทึกไว้» (round 1's call, upheld) and the edit title «แก้ไขคำถามที่บันทึกไว้» are 191 of 296 and 207 of 232 dp in the toolbar. Measured at 16 sp medium they are 139 and 151 dp as the header over a game.
+  - Hints: «ชื่อ», and «…ข้อความที่จับภาพไว้», the capture phrase of the file rather than ประโยค.
+  - The delete alert reads «ลบ “แจกแจงไวยากรณ์” หรือไม่», then «การดำเนินการนี้จะนำ…ออกจากส่วน “ถาม”» (the opening of `tr_service_remove_message` / `yomitan_delete_message`), then «ลบ». ลบ is the Delete word of `history_action_delete`, not นำออก. The quotes were upheld by round 1, and they are needed for a Thai verb-phrase title.
+- **3. Ask settings page.**
+  - The header «การเรียนภาษา» sits between «กำหนดค่า» and «เครื่องมือ». The cell «ถาม» equals `section_ask`.
+  - The summary «คำถามที่บันทึกไว้ 21 ข้อ» has the shape of `settings_yomitan_count_summary`, with ข้อ as the classifier for questions. It reads right with 0 and 1 too, `other` only, and is 130 of 216 dp.
+  - «ขั้นสูง» equals `voice_service_advanced_header`.
+  - «พรอมต์ระบบสำหรับทุกคำถาม» has a subtitle built like `llm_prompt_row_translation_subtitle` («…ที่ส่งไปพร้อมกับ…»). Its three kinds are spaced at list boundaries.
+  - «คำถามเกี่ยวกับคำ» is a question about a word. Its subtitle names the button as the system subtitle does.
+  - The two editor titles «“ถาม”: พรอมต์ระบบ» and «“ถาม”: คำถามเกี่ยวกับคำ» are 181 and 225 of 242 dp beside «รีเซ็ต» on a 360 dp phone. Neither drops "system" or the section, and neither reads as an order to ask. Round 1 weighed the label form against ของ “ถาม”, and I have nothing that makes it wrong.
+- **4. Prompt editor.**
+  - «รีเซ็ตพรอมต์นี้หรือไม่» uses the verb of `llm_prompt_reset`.
+  - «การแก้ไขของคุณจะถูกแทนที่ด้วยพรอมต์ในตัว» uses ในตัว, the built-in word of `dictionary_title_builtin`.
+  - The context line is its sibling byte for byte plus «และข้อความบนหน้าจอรอบประโยคที่ค้นหา». ค้นหา is this editor's own look-up verb («…แต่ละวลีที่คุณค้นหา»). The และ item has no verb, so it cannot be read as a second condition.
+  - «ภาษาที่ใช้เขียนคำตอบ: …» puts the colon after the word, as the file does («ไม่มี {N}: …»).
+  - คำอ่าน is `anki_content_reading`'s term and รูปคำ is `word_detail_group_forms`. «{word}» is literal Latin.
+- **5. Anki page.**
+  - Android wording, checked myself: AOSP PermissionController main `values-th` gives `app_permissions` «สิทธิ์ของแอป», `grant_dialog_button_allow` «อนุญาต» and `grant_dialog_button_deny` «ไม่อนุญาต», from one download. The local SDK android-36 framework `allow` is «อนุญาต». So «อนุญาตการเข้าถึง» and «ไม่ได้รับอนุญาตให้เข้าถึง คุณอนุญาตได้ในสิทธิ์ของแอป PlayTranslate» match what the user sees.
+  - "Your Anki app" is «แอป Anki ของคุณ» in all four keys. The four toasts fit two lines of 296 dp (single-line widths 410, 471 and 497 dp, and the deck toast takes one line).
+  - The too-large pair changed only in the span. The two clause-loss keys lost exactly «พจนานุกรมในตัวจะอยู่ลำดับสุดท้าย» / «โดยพจนานุกรมในตัวเป็นตัวสำรองสุดท้าย».
+  - The description is plain for a newcomer and keeps the reviewed «การทบทวนแบบเว้นช่วง». The audio offer reuses «ช่วงไม่กี่นาทีล่าสุด» and «เสียงพากย์จริง» under «บันทึกเสียงเกมหรือไม่», with the buttons «บันทึกเสียง» / «ยกเลิก» (`AnkiSettingsContent.offerRecording`).
+  - «ดาวน์โหลด kuma3 Anki» is 162 of 284 dp. The hub summary is 196 of 216 dp.
+- **6. Audio recording alert.** The title has the shape of «ข้อผิดพลาดในการเชื่อมต่อ». The fix comes first, and «…ทำงานอยู่แล้ว» is a state, not a step. Then one `\n\n` and one plain why, «…ก็ต่อเมื่อ…เท่านั้น», with no audio term. It is as short as the English.
+- **7–10.** «พจนานุกรมในตัว» is 104 of 182 dp, and the subtitle is 255 dp on one line, so it takes 2 of its 2 lines. «…ออนไลน์และ DeepL…» and the Bilibili sentence change only what the English changed. The voice subtitle quotes «“การตั้งค่าบริการ”» byte-exact. «เปิดในแอป» is a screen-reader label beside «เปิด PlayTranslate».
+- **Thai spacing (parameters doc), every value.** Each space between Thai letters falls at a clause or list boundary, or after ๆ as the file writes it («บ่อยๆ และ», «นานๆ ครั้ง»). Latin values are bordered by spaces. No placeholder takes a language name, so the ภาษา rule does not come up.
+
+Source-side notes:
+- Round 1's note still stands. The comment of `ask_question_editor_new_title` says "about any sentence" (English file line 1097), and the hint's comment says the captured text "is not called a sentence" (line 1109).
+- New, minor: the word page's row `word_explain_ask` asks the same word question as the word-row button (`WordExplainGroup` builds `AskQuestion.Word`, the ASK_WORD prompt). But `ask_prompt_word_row_subtitle`, `ask_prompt_system_row_subtitle` and their comments name only "a word's explain button". Both controls carry the same glyph (`ic_ai_info`, `DefRowHtml` and `WordExplainGroup`), so «ปุ่มอธิบายการใช้คำ» covers both loosely. No translation change.
+
+#### Verdict
+
+**PASS.** 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. I would ship these 57 strings as they are. Not checked:
+- nothing was seen on a device; widths are the tool's font measurements on a 360 dp phone at font scale 1;
+- the Thai Anki community's term for spaced repetition was not checked against a source; the reviewed retired term stands;
+- «ปิด…ให้สนิท» as the everyday way to say "close completely" comes from usage knowledge, not a source.

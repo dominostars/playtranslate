@@ -1071,3 +1071,122 @@ None.
 ### Verdict
 
 **PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Nothing for the coordinator to decide.
+
+## Delta review 2026-12-08 (Ask answer picker, saved questions and the Ask settings page, the Anki page for any Anki app, the audio recording alert, the built-in dictionary row: 46 new keys, 11 changed, 8 orphans removed)
+
+Mechanical layer: `mech.py values-vi` -> `values-vi: 0 problems, 1 notes` (the note: the em dash in `llm_prompt_fatal_missing_word`, judged below); `widths.py values-vi` -> `HARD rows over budget: 0`, one SOFT row `wide` (`ask_prompt_word_editor_title`, 225 of 220 dp, a finding below). `git diff --stat` of the file: 64 insertions, 20 deletions, holding the 46 new keys at English order, the 11 reworded values and the 8 orphans removed (0 occurrences of each left, and no `brand_ankidroid` span anywhere in the file); nothing else moved; `audio_source_voice_service_name` untouched. Scripted over the 57 values: all NFC, no raw apostrophe or quote, no double space, the only dash is the noted em dash; every ASCII-only token is a real toneless syllable (Anh, bao, cao, cho, Cung, do, ghi, khi, ngay, quanh, sau, thanh, thay, theo, tra, trang, trong, truy) or Latin (AI, API, id, web, Bilibili, DeepL, MainDefinition, PlayTranslate, the `{word}` keyword), so no tone mark is stripped and no syllables are merged. **No 🛑 issues.**
+
+### Findings
+
+| name | severity | current | suggested | note |
+|---|---|---|---|---|
+| ask_prompt_word_editor_title | ⚠️ | Câu hỏi về từ (Hỏi đáp) | Câu hỏi về từ | Cut on a 360 dp phone: 225.1 dp at 22 sp against the 220.5 dp the toolbar leaves beside «ĐẶT LẠI» (51.5 dp in caps plus 24 dp padding), so it shows about as «Câu hỏi về từ (Hỏi đá…». «Câu hỏi về từ» is 127.9 dp, whole on every phone, and does the title's job: it names the question asked about a word, and the app has no other word question to tell it from. It is the row's own title (`ask_prompt_word_row_title`), the way the app titles its other prompt editors (`LlmPromptEditorActivity.titleRes` gives System, Translation and Batch their row titles). Left out on purpose: the section's name, which the English comment asks for. The page opens from the Ask page, whose toolbar says «Hỏi đáp», and the system-prompt editor keeps the name where it is needed. «Hỏi đáp: Câu hỏi về từ» would keep the name at 215.2 dp, but it fits by 5 dp only and reads as a breadcrumb. |
+| ask_prompt_word_row_subtitle | 💬 | Điều được hỏi khi bạn nhấn nút giải thích cách dùng ở một từ. Câu lệnh hệ thống ở trên cũng được gửi kèm, như với mọi câu hỏi khác. | Câu hỏi được gửi khi bạn nhấn nút giải thích cách dùng ở một từ. Câu lệnh hệ thống ở trên cũng được gửi kèm, như với mọi câu hỏi khác. | «Điều được hỏi» is "What is asked" word for word, and abstract under the row title «Câu hỏi về từ». «Câu hỏi được gửi» calls it the question it is, and pairs with the next sentence's «cũng được gửi kèm» ("is also sent with it"), which is what English says. The second sentence is unchanged. |
+| yomitan_builtin_subtitle | 💬 | Khi tắt, chỉ dùng cho từ không có trong từ điển khác | Khi tắt, chỉ dùng cho từ không có trong từ điển nào khác | «không … nào khác» is the idiomatic "no other dictionary"; without «nào» it reads "not in other dictionaries", a little looser. The translator cut «nào» to fit two lines, but the cut is not needed: at 13 sp in 182 dp the fuller text breaks as «Khi tắt, chỉ dùng cho từ không» (171.4 dp) / «có trong từ điển nào khác» (147.5 dp), two lines like the current. At font scale 1.15 both wordings and English take three lines, so neither is safer there. |
+
+### Clean areas (checked, no findings)
+
+**1. Ask answer picker, as one alert.** «Chọn AI trả lời» over «AI bạn chọn sẽ trả lời lại câu hỏi này. Cài đặt của bạn vẫn giữ nguyên.», then «DỊCH VỤ AI TRỰC TUYẾN» and «MÔ HÌNH TRÊN THIẾT BỊ» over the two lists.
+- The title is built like its twin «Chọn dịch vụ dịch thuật» (Chọn + who). «AI» covers an online service and an on-device model alike, so neither list is left out. Bare «trả lời» after the noun is the verb, so it reads "choose which AI answers", not "choose an AI answer".
+- The message's first sentence has the twin's frame («Dịch vụ bạn chọn sẽ dịch lại văn bản này.») with «AI» and «trả lời lại»; the second is byte-identical to `translation_picker_message`'s second sentence.
+- The headers reuse `ask_no_llm_message`'s «dịch vụ AI trực tuyến» and «mô hình trên thiết bị», not the Translation headers «Dịch trực tuyến» / «Dịch ngoại tuyến». Uppercased, 152 and 151 dp of 232, one line.
+- `cd_choose_ask_service` equals the title: TalkBack reads «Trả lời bởi Gemini», then «Chọn AI trả lời, nút».
+
+**2. Saved questions: the row's plus button and the editor.**
+- One noun phrase in all 10 keys that have it: «câu hỏi lưu sẵn». It fits what the list holds, the built-in «Phân tích ngữ pháp» and the user's own (`AskPreset.all`), kept ready as buttons. «câu hỏi đã lưu» would read "an already saved question" after «Thêm». `cd_ask_add_question` = `ask_settings_add_title` «Thêm câu hỏi lưu sẵn».
+- Titles: «Câu hỏi lưu sẵn mới» 194 dp (of 296, and of 232 while typing); «Sửa câu hỏi lưu sẵn» 193 dp of 232 beside Delete. «Chỉnh sửa câu hỏi lưu sẵn» would be 252.5 dp, so «Sửa», the Edit word of Vietnamese iOS and many apps, is the right trade; with a question as its object it cannot read as "repair". In the floating page's 16 sp bold header they measure 142.3 and 141.0 dp, no wider than English (144.8 / 140.8).
+- Hints: «Tiêu đề»; «Câu hỏi về văn bản đã chụp», with the capture term of `history_hide_translations_toggle_subtitle` and `llm_backend_index_translate_note`, and not «câu».
+- Delete is «Xóa» on the icon and on the button (= `history_action_delete`, `yomitan_delete_confirm`).
+- The alert reads as one: «Xóa Phân tích ngữ pháp?» over «Việc này sẽ xóa câu hỏi lưu sẵn khỏi mục Hỏi đáp.», then «Xóa» and «Hủy». The title has the file's «Xóa %1$s?» shape (`yomitan_delete_title`, `settings_ocr_delete_title`); Vietnamese puts no case or particle on the title, so any typed value reads. The body is the file's «Việc này sẽ …» shape (six precedents), and «mục Hỏi đáp» is `cd_toggle_ask_visibility`'s. «xóa» rather than the Yomitan body's «gỡ» is right: the question is gone, not uninstalled.
+
+**3. Ask settings page.**
+- The header «HỌC NGÔN NGỮ» sits between «CẤU HÌNH» and «CÔNG CỤ», over «Hỏi đáp», «Thẻ ghi nhớ Anki», Yomitan and «Chuyển văn bản thành giọng nói»: the plain everyday phrase for studying a language.
+- «Hỏi đáp» = `section_ask`, as the cell and the toolbar title (76 dp).
+- The summary «%d câu hỏi lưu sẵn», `other` only, read at 0, 1, 2, 3, 5, 11 and 21 («0 câu hỏi lưu sẵn» … «21 câu hỏi lưu sẵn»); 106 dp at 12, of 216.
+- Headers «CÂU HỎI LƯU SẴN» and «NÂNG CAO» (= `voice_service_advanced_header`).
+- «Câu lệnh hệ thống cho mọi câu hỏi» (231 of 264 dp) uses `llm_prompt_row_system_title`'s term, with "for all questions" on the prompt. Its subtitle «Các chỉ dẫn được gửi kèm mọi câu hỏi: câu hỏi lưu sẵn, câu hỏi bạn tự nhập và nút giải thích cách dùng ở mỗi từ.» has the noun-phrase shape of the file's own row subtitle `llm_prompt_row_system_subtitle`, and the verb «giải thích cách dùng» of `cd_word_explain`.
+- «Câu hỏi về từ» is a question about a word; it cannot read as «từ của câu hỏi» or as a spoken question. Its subtitle: finding above (first sentence only); «Câu lệnh hệ thống ở trên» points at the row above.
+- Editor titles. «Câu lệnh Hỏi đáp» (167.1 of 220.5 dp) does the title's one job, telling the Ask section's prompt from the Translation services page's «Câu lệnh hệ thống», and has the shape of the file's «Câu lệnh dịch» (132 dp) in the same toolbar. «Câu lệnh hệ thống Hỏi đáp» would be 258.2 dp (cut at 360 dp, whole at 411) and a stack of nouns, so dropping «hệ thống» is the better title. Neither title reads as an order to ask. The word editor: finding above.
+
+**4. Prompt editor.**
+- «Đặt lại câu lệnh này?» uses the button's verb «Đặt lại». «Các chỉnh sửa của bạn sẽ được thay bằng câu lệnh tích hợp sẵn.» uses `llm_prompt_discard_message`'s «Các chỉnh sửa của bạn» and the file's built-in word.
+- The legend lines are built like their siblings:
+  - «Các dòng gần đây khi ngữ cảnh được bật, và văn bản trên màn hình quanh câu được tra cứu»: the frame of `llm_prompt_kw_context_desc`; "a looked-up sentence" stays as loose as English.
+  - «Ngôn ngữ của câu trả lời: tên tiếng Anh, tên bản ngữ và mã của ngôn ngữ đó»: the three forms of `llm_prompt_kw_target_desc` and `_code_desc`; «tên bản ngữ» is the language's own name.
+  - «Từ được hỏi, kèm cách đọc và các dạng biến đổi của từ đó trong câu»: «cách đọc» is the pronunciation reading of `anki_content_reading` «Cách đọc của từ (kana)», and «dạng biến đổi» the inflected forms, in any source language.
+- `llm_prompt_fatal_missing_word` keeps its siblings' shape «Câu lệnh phải có {…} — nếu thiếu, …», with `{word}` in literal Latin. The em dash (mech.py's note) is right here: both siblings have it, and the project's no-em-dash rule covers the English source only.
+
+**5. Anki page and its errors.**
+- The description reads for a newcomer: «Anki là một ứng dụng thẻ ghi nhớ miễn phí và phổ biến, giúp bạn học thuộc những thứ như từ vựng. Ứng dụng dùng phương pháp lặp lại ngắt quãng: …». «lặp lại ngắt quãng» is the retired `anki_not_installed_message`'s reviewed term, and «ôn phần khó thường xuyên, còn phần dễ thì hiếm khi phải ôn» is native.
+- The row «Ứng dụng Anki» sits over «Bộ thẻ» and «Loại thẻ»; the alert is «Ứng dụng Anki» over «Chọn ứng dụng mà PlayTranslate sẽ lưu thẻ vào.».
+- «Tải xuống AnkiDroid» / «Tải xuống kuma3 Anki» (158 dp of 284): «Tải xuống» is the file's Download (23 uses, e.g. «Tải xuống thất bại», «Cần tải xuống», «Tải xuống và cài đặt»); the retired «Tải» was the short form.
+- «Cho phép truy cập»: «Cho phép» is Android's Allow, checked in the SDK's framework strings (android-36 `values-vi`, `allow` = «Cho phép»; the permission controller's own dialog was not seen).
+- The audio offer: «Ghi lại âm thanh trò chơi?» is the switch title as a question, with «Ghi âm» and «Hủy». The message reuses the subtitle's «vài phút … gần nhất» and «lời thoại»; «trong cài đặt» is generic, as English is.
+- «Lưu từ và câu thành thẻ ghi nhớ»: 182 of 216 dp, no cut.
+- Reworded keys. "Your Anki app" is one phrase in the four keys, «ứng dụng Anki của bạn» (capitalised at the start of `anki_send_failed_message`). Each changed only where English did: «AnkiDroid» became «ứng dụng Anki của bạn», and in the send failure the second name became «ứng dụng» ("make sure it is running"), whose referent the sentence before fixes. `anki_card_too_large_prompt` and `_failed` only swapped the span; «gửi tới Anki» and «để Anki chấp nhận» read as before. `anki_permission_denied`, rewritten: «Chưa cho phép truy cập. Bạn có thể cho phép trong phần quyền ứng dụng của PlayTranslate.», with the button's verb and "app permissions" lowercase and generic. The four toasts each take 2 lines at 14 sp in 296 dp.
+
+**6. Audio recording alert.** «Lỗi ghi âm», where ghi âm is the game-audio recording of `audio_recording_row_active` «Đang ghi âm», not a screen recording. The body puts the fix first («đóng hẳn trò chơi của bạn», "close it for good"), then «rồi mở lại trong lúc PlayTranslate vẫn đang chạy», a state the reader is already in, not a step; then one plain sentence of why, with no audio terms and one `\n\n`. As short as English.
+
+**7. Yomitan page.** «Từ điển tích hợp sẵn» is `dictionary_title_builtin`'s «Tích hợp sẵn» on «từ điển», 138 of 182 dp. Its subtitle: finding above. The two reworded keys each lost exactly their clause and nothing else: `yomitan_single_dict_subtitle` lost «; từ điển tích hợp sẵn là phương án dự phòng cuối cùng», and `anki_content_glossary_primary_desc` lost «Từ điển tích hợp sẵn luôn đứng cuối.»; the rest of each is byte-identical.
+
+**8. Translation services.** `settings_llm_context_subtitle` gains «và DeepL» after «các trình dịch AI trực tuyến», the rest identical. `llm_backend_index_translate_note` gains «Các câu hỏi bạn đặt về văn bản đó cũng có thể được gửi đến Bilibili.» («đặt câu hỏi» is the file's ask, as in `ask_question_hint`; Bilibili in Latin), the rest identical.
+
+**9. Text-to-speech voice page.** «Dịch vụ không liệt kê giọng nói nào cho tài khoản này. Hãy thêm giọng nói vào tài khoản trên trang web của dịch vụ, hoặc nhập id giọng nói trong Cài đặt dịch vụ.» «Cài đặt dịch vụ» byte-matches `voice_service_settings_row`, capitalised mid-sentence as the file names rows (`voice_service_failure_rejected_asked`); «id giọng nói» is `voice_service_manual_voices_label`'s.
+
+**10. One label.** «Mở trong ứng dụng»: TalkBack reads «Mở trong ứng dụng, nút», the common wording for this button.
+
+### Source-side notes
+
+- `ask_prompt_word_editor_title`: the comment's "use the same word as section_ask" reads as required, while on a 360 dp phone the toolbar leaves about 220 dp beside Reset and the word question has no namesake to tell it from. A clause such as "the section's name may be left out where the toolbar is tight; the row's title alone names the page" would spare the next sync this choice.
+- `yomitan_builtin_subtitle`: the 2-line cut at 182 dp is tight for English too. At font scale 1.15 the English text takes three lines (widest 156.8 dp in 158.3) and loses its end; no locale can fix that.
+
+### Vietnamese appendix
+
+**The translator's judgment calls, tested.**
+1. «câu hỏi lưu sẵn» and «ứng dụng Anki của bạn»: right, see areas 2 and 5.
+2. «AI» for "who answers" and «AI bạn chọn»: right; one word for a service and a model.
+3. «Câu lệnh Hỏi đáp»: right. «Câu hỏi về từ (Hỏi đáp)»: the brackets do stop a reading as "a question about the word «Hỏi đáp»", but the title is cut on a 360 dp phone, and the row's own title does the job without the section's name (⚠️).
+4. «Sửa»: right; «Chỉnh sửa …» is 252.5 dp against 232.
+5. «từ điển khác»: the cut was not needed; «từ điển nào khác» fits the same two lines (💬).
+6. The em dash in `llm_prompt_fatal_missing_word`: right, as in both siblings.
+7. «Tải xuống»: right, the file's Download. «quyền ứng dụng»: what I also remember of Android's Vietnamese wording for an app's Permissions page (App info's row is «Quyền»). Lowercase and generic, it points there either way. From memory, not seen on a device.
+
+**Placeholder contact points, read with real values.** «Xóa Phân tích ngữ pháp?» and a typed lowercase title alike; «Tải xuống AnkiDroid», «Tải xuống kuma3 Anki»; «Ứng dụng Anki»; «Chọn ứng dụng mà PlayTranslate sẽ lưu thẻ vào.»; «… trong lúc PlayTranslate vẫn đang chạy.»; «… quyền ứng dụng của PlayTranslate.»; «0 / 1 / 21 câu hỏi lưu sẵn»; the Anki span in all seven Anki keys. Vietnamese puts no case, particle or agreement on any of them.
+
+**Register.** «bạn» only where a pronoun is needed («AI bạn chọn», «câu hỏi bạn tự nhập», «ứng dụng Anki của bạn»); instructions use the file's «Hãy …»; buttons and titles are bare.
+
+### Verdict (round 1)
+
+0 🛑 / 0 ❌ / 1 ⚠️ (`ask_prompt_word_editor_title`) / 2 💬 (`ask_prompt_word_row_subtitle`, `yomitan_builtin_subtitle`). The other 54 keys and the 8 orphan removals pass as written. Not checked: nothing was seen on a device; Android's Vietnamese name for an app's Permissions page (from memory); font scales above 1, except the Yomitan subtitle at 1.15; the floating page's header room, measured only against English's width.
+
+### Disposition (round 1, 2026-12-08)
+
+Applied by the coordinator. All three findings applied byte-exact (⚠️ `ask_prompt_word_editor_title` «Câu hỏi về từ», 💬 `ask_prompt_word_row_subtitle`, 💬 `yomitan_builtin_subtitle` «từ điển nào khác»). Afterwards the analyzer reads missing=0 orphan=0 for the locale, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+### Round 2 (2026-12-08), final review after applying round 1
+
+Mechanical layer: `mech.py values-vi` -> `values-vi: 0 problems, 2 notes`. Note 1, the em dash in `llm_prompt_fatal_missing_word`: both siblings have it and the project's no-em-dash rule is scoped to the English source, so a false alarm. Note 2, `ask_prompt_word_editor_title` has no «Hỏi đáp»: that is round 1's applied ⚠️, weighed below. `widths.py values-vi` -> `HARD rows over budget: 0`, and no SOFT row is `wide` now (the word editor title is 128 of 220 dp). `scripts/l10n_diff.py --locale app/src/main/res/values-vi/strings.xml` -> `values-vi missing=0 orphan=0 modified=0`, in sync. `git diff --stat` of the file: 64 insertions, 20 deletions, holding the 46 new keys at English order, the 11 reworded values and the 8 orphans removed. `audio_source_voice_service_name` is untouched. I read all 57 values in full from the diff: diacritics complete, syllables space-separated, no raw apostrophe or quote, every `<xliff:g>` span byte-identical to English (mech.py). **No 🛑 issues.**
+
+Round-1 changes checked:
+- `ask_prompt_word_editor_title` «Câu hỏi về từ»: landed byte-exact. It is 128 of 220 dp beside «ĐẶT LẠI», so it is whole on a 360 dp phone. It equals its row's title, the way `LlmPromptEditorActivity.titleRes` titles the System, Translation and Batch editors by their rows. The only way into this editor is the Ask page's row (`AskSettingsActivity.kt:50` is the one caller of `PromptKind.ASK_WORD`), and that page's toolbar says «Hỏi đáp», so leaving out the section name loses nothing. «Câu lệnh Hỏi đáp» keeps the name where it is needed, to tell two prompts apart.
+- `ask_prompt_word_row_subtitle`: landed byte-exact. «Câu hỏi được gửi khi …» under «Câu hỏi về từ» calls the thing what it is, and it pairs with «cũng được gửi kèm» in the unchanged second sentence. Its «nút giải thích cách dùng ở một từ» names the same button as the system row's «… ở mỗi từ» ("a word" in the tap, "each word" in the list), and each is right where it stands.
+- `yomitan_builtin_subtitle` «Khi tắt, chỉ dùng cho từ không có trong từ điển nào khác»: landed byte-exact. It fits 2 lines of 2 at 182 dp (widths.py). The subject is left implicit, as a switch subtitle in this file does.
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **1. Answer picker.** «Chọn AI trả lời» is built like the twin «Chọn dịch vụ dịch thuật». «Chọn X trả lời» reads "choose which X answers", and «AI» covers a service and a model alike. The message «AI bạn chọn sẽ trả lời lại câu hỏi này.» has the twin's frame, and its second sentence is byte-identical to the twin's. The headers «Dịch vụ AI trực tuyến» / «Mô hình trên thiết bị» are `ask_no_llm_message`'s own phrases (152 and 151 of 232 dp). `cd_choose_ask_service` equals the title, after «Trả lời bởi Gemini».
+- **2. Saved questions.** «câu hỏi lưu sẵn» is the one phrase in every key that has "saved question" (8 keys). Its "kept ready" sense fits a question kept as a button; kept by round 1 with reasons, and I find nothing wrong with it. On «Sửa câu hỏi lưu sẵn» I weighed one point the round-1 text does not state: elsewhere the file's Edit word is «Chỉnh sửa» (`label_edit`, `custom_region_edit_title`, `floating_menu_edit_region`), and «Sửa» otherwise means "fix" («Sửa lỗi mất biểu tượng», this delta's «Để sửa lỗi ghi âm»). The call still holds. «Sửa» is a standard Vietnamese UI Edit word, and with a question as its object it cannot mean "repair". Edit is not one of the binding terms, and «Chỉnh sửa câu hỏi lưu sẵn» (252.5 dp) does not fit the 232 dp beside Delete. Also checked: «Tiêu đề»; «Câu hỏi về văn bản đã chụp» uses the file's capture term and not «câu»; «Xóa» on the icon and the button; the alert «Xóa Phân tích ngữ pháp?» / «Việc này sẽ xóa câu hỏi lưu sẵn khỏi mục Hỏi đáp.» has the file's «Xóa %1$s?» shape and the «mục Hỏi đáp» of `cd_toggle_ask_visibility`. No case or particle falls on a typed title.
+- **3. Ask settings page.** The header «Học ngôn ngữ» sits between «Cấu hình» and «Công cụ». «Hỏi đáp» = `section_ask`. «%d câu hỏi lưu sẵn» uses `other` only and reads right at 0, 1, 2, 3, 5, 11 and 21. «Nâng cao» = `voice_service_advanced_header`. «Câu lệnh hệ thống cho mọi câu hỏi» is 231 of 264 dp, and its subtitle uses the verb of `cd_word_explain`. «Câu hỏi về từ» is a question about a word. «Câu lệnh Hỏi đáp» (167 of 220 dp) was kept by round 1 and I find it right; neither editor title reads as an order to ask.
+- **4. Prompt editor.** «Đặt lại câu lệnh này?» uses the button's verb. «Các chỉnh sửa của bạn sẽ được thay bằng câu lệnh tích hợp sẵn.» uses the file's built-in word. The three legend lines follow their siblings' frames: «cách đọc» is the pronunciation reading of `anki_content_reading`, and «dạng biến đổi» means the inflected forms. `{word}` is literal.
+- **5. Anki page.** The description is native, with the reviewed «lặp lại ngắt quãng». «Ứng dụng Anki» over «Bộ thẻ» / «Loại thẻ». «Chọn ứng dụng mà PlayTranslate sẽ lưu thẻ vào.». «Tải xuống AnkiDroid» / «Tải xuống kuma3 Anki» (158 of 284 dp). «Cho phép truy cập» uses the framework's «Cho phép» (android-36 `values-vi`, `allow`). The audio offer is the switch title as a question, and its message reuses the subtitle's «vài phút … gần nhất» and «lời thoại». «Lưu từ và câu thành thẻ ghi nhớ» is 182 of 216 dp. The reworded keys: «ứng dụng Anki của bạn» is one phrase in all four, and each value changed only where English did. The two too-large keys only swapped the span. The four toasts fit 2 lines of 296 dp.
+- **6. Audio alert.** «Lỗi ghi âm» uses the file's game-audio «ghi âm». The body gives the fix first («đóng hẳn», then «mở lại trong lúc PlayTranslate vẫn đang chạy», a state the reader is already in), then one plain sentence of why, with one `\n\n`. It is as short as English. «trước khi trò chơi mở» and «trước khi mở trò chơi» would both do; that is taste, not a finding.
+- **7. Yomitan.** «Từ điển tích hợp sẵn» is 138 of 182 dp. Each of the two reworded keys lost only its clause.
+- **8–10.** «và DeepL» and the Bilibili sentence were added, with the rest of each value unchanged. «Cài đặt dịch vụ» byte-matches `voice_service_settings_row`. «Mở trong ứng dụng» is right.
+
+#### Verdict
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. All three round-1 changes are in the file byte-exact and broke nothing around them. I would ship all 57 values as they stand. No new source-side notes; round 1's two still apply. Not checked: nothing was seen on a device; Android's Vietnamese name for an app's Permissions page («quyền ứng dụng») is from memory, as in round 1; font scales above 1 were not measured; my own scripted pass over the values was refused by the locale guard hook, so the byte-level checks rest on mech.py, widths.py, l10n_diff.py and my reading of the diff.

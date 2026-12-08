@@ -347,6 +347,11 @@
     <string name="ask_status_asking">正在詢問 <xliff:g id="service_name" example="Gemini">%1$s</xliff:g>…</string>
     <string name="ask_status_asking_unnamed">正在詢問…</string>
     <string name="ask_answered_by">由 <xliff:g id="service_name" example="Gemini">%1$s</xliff:g> 回答</string>
+    <string name="ask_picker_title">選擇由誰回答</string>
+    <string name="ask_picker_message">你選擇的 AI 會重新回答這個問題。你的設定保持不變。</string>
+    <string name="ask_picker_header_online">線上 AI 服務</string>
+    <string name="ask_picker_header_offline">裝置端模型</string>
+    <string name="cd_choose_ask_service">選擇由誰回答</string>
     <string name="ask_answer_cut">此回答已達到長度上限，因此被截斷。</string>
     <string name="ask_spoiler_warning">⚠ 回答可能會透露已隱藏的譯文。</string>
     <string name="ask_out_of_scope"><xliff:g id="service_name" example="PlayTranslate Cloud">%1$s</xliff:g> 只回答與這句話有關的問題，例如它的意思、語法或詞彙。</string>
@@ -356,6 +361,24 @@
     <string name="ask_no_llm_message">提問功能會將你關於這句話的問題傳送給 AI 模型。請在「翻譯服務」中新增線上 AI 服務，或開啟裝置端模型。</string>
     <string name="ask_no_llm_open_services">翻譯服務</string>
     <string name="ask_preset_grammar_breakdown">語法解析</string>
+    <string name="cd_ask_add_question">新增常用問題</string>
+    <string name="ask_question_editor_new_title">新建常用問題</string>
+    <string name="ask_question_editor_edit_title">編輯常用問題</string>
+    <string name="ask_question_editor_title_hint">標題</string>
+    <string name="ask_question_editor_question_hint">關於擷取到的文字要問的問題</string>
+    <string name="ask_question_editor_delete">刪除</string>
+    <string name="ask_question_delete_title">刪除「<xliff:g id="title" example="Grammar breakdown">%1$s</xliff:g>」？</string>
+    <string name="ask_question_delete_message">這會將此常用問題從「提問」部分移除。</string>
+    <string name="ask_question_delete_confirm">刪除</string>
+    <string name="ask_settings_header_saved">常用問題</string>
+    <string name="ask_settings_add_title">新增常用問題</string>
+    <string name="ask_settings_header_advanced">進階</string>
+    <string name="ask_prompt_system_row_title">適用於所有問題的系統提示詞</string>
+    <string name="ask_prompt_system_row_subtitle">隨每個問題一起傳送的指令，無論是常用問題、你輸入的問題，還是透過詞語的解釋按鈕提出的問題。</string>
+    <string name="ask_prompt_word_row_title">詞語問題</string>
+    <string name="ask_prompt_word_row_subtitle">點按詞語的解釋按鈕時提出的問題。上方的系統提示詞也會隨之傳送，所有問題都是如此。</string>
+    <string name="ask_prompt_word_editor_title">提問功能的詞語問題</string>
+    <string name="ask_prompt_system_editor_title">提問功能的系統提示詞</string>
     <string name="cd_word_explain">解釋在本句中的用法</string>
     <string name="word_explain_title">句中用法</string>
     <string name="word_explain_ask">解釋這個詞語在本句中的用法</string>
@@ -420,6 +443,8 @@
 
     <string name="audio_recording_row_active">正在錄製音訊</string>
     <string name="audio_recording_row_failed">音訊錄製失敗</string>
+    <string name="fast_path_alert_title">音訊錄製出錯</string>
+    <string name="fast_path_alert_message">要解決音訊錄製問題，請徹底關閉遊戲，然後在 <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> 已在執行的情況下重新開啟遊戲。\n\n有些遊戲播放的音訊，只有在遊戲啟動前已開啟錄製，才能被錄下來。</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          MEDIAPROJECTION OVERLAY-PERMISSION DIALOG
@@ -513,21 +538,19 @@
 
     <string name="anki_card_type_picker_loading">正在載入卡片類型…</string>
 
-    <string name="anki_not_installed_title">建立抽認卡以供複習</string>
+    <string name="anki_page_description"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> 是一款廣受歡迎的免費抽認卡應用程式，可用來記憶詞彙等內容。它採用間隔重複：每張卡片都會在你快要忘記它時出現，因此難記的內容會經常複習，易記的內容則很少複習。</string>
 
-    <string name="anki_not_installed_message">儲存你在遊戲中發現的詞語，稍後再複習。\n\n<xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> 可以將翻譯後的句子、詞彙和截圖直接儲存到 <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>——一款免費的間隔重複抽認卡應用程式。</string>
+    <string name="anki_app_row_label"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> 應用程式</string>
 
-    <string name="anki_not_installed_get">取得 <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_app_picker_message">選擇 <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> 儲存卡片的應用程式。</string>
 
-    <string name="anki_permission_rationale_title">需要 <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> 權限</string>
+    <string name="anki_download_button">下載 <xliff:g id="anki_app_name" example="AnkiDroid">%1$s</xliff:g></string>
 
-    <string name="anki_permission_rationale_message">要向 <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> 新增抽認卡，<xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> 需要存取 <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> 的權限。\n\n點按「繼續」以授予此權限。</string>
+    <string name="anki_allow_access_button">允許存取</string>
 
-    <string name="btn_continue">繼續</string>
+    <string name="anki_permission_denied">未獲允許存取。你可以在 <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> 的「應用程式權限」中允許。</string>
 
-    <string name="anki_permission_denied">權限被拒絕——請在 <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> 設定中授予</string>
-
-    <string name="anki_no_deck_selected">在 <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> 中找不到牌組</string>
+    <string name="anki_no_deck_selected">在你的 <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> 應用程式中找不到牌組</string>
 
     <string name="anki_added_no_audio">已新增到 <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>（音訊不可用）</string>
     <string name="anki_added_voice_fell_back">已新增到 <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>（語音服務不可用，已改用裝置語音）</string>
@@ -544,15 +567,15 @@
 
     <string name="anki_send_failed_title">無法新增卡片</string>
 
-    <string name="anki_send_failed_message"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> 未接受該卡片。請確保 <xliff:g id="brand_ankidroid2" example="AnkiDroid">AnkiDroid</xliff:g> 正在執行，然後重試。</string>
+    <string name="anki_send_failed_message">你的 <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> 應用程式未接受該卡片。請確保它正在執行，然後重試。</string>
 
     <string name="anki_card_too_large_title">卡片過大</string>
 
-    <string name="anki_card_too_large_prompt">這張卡片的詞典釋義過大，無法傳送到 <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>。是否儲存使用純文字釋義的簡化卡片？</string>
+    <string name="anki_card_too_large_prompt">這張卡片的詞典釋義過大，無法傳送到 <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>。是否儲存使用純文字釋義的簡化卡片？</string>
 
     <string name="anki_card_too_large_simplify">儲存簡化版</string>
 
-    <string name="anki_card_too_large_failed">即使使用簡化釋義，這張卡片仍然過大，<xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> 無法接受。請嘗試刪除部分詞語或縮短句子。</string>
+    <string name="anki_card_too_large_failed">即使使用簡化釋義，這張卡片仍然過大，<xliff:g id="brand_anki" example="Anki">Anki</xliff:g> 無法接受。請嘗試刪除部分詞語或縮短句子。</string>
     <string name="anki_notes_no_field_title">沒有可存放備註的欄位</string>
     <string name="anki_notes_no_field_message">此卡片類型沒有設為「備註」的欄位，因此你的備註無法儲存到卡片上。是否儲存不含備註的卡片？</string>
     <string name="anki_notes_no_field_save_anyway">仍然儲存</string>
@@ -619,6 +642,10 @@
 
     <string name="anki_game_audio_permission_denied">權限被拒絕——遊戲音訊錄製保持關閉</string>
 
+    <string name="anki_audio_offer_title">錄製遊戲音訊？</string>
+
+    <string name="anki_audio_offer_message">PlayTranslate 能保留最近幾分鐘的音訊，讓新的句子卡片附帶語音台詞的片段。你隨時可以在設定中更改。</string>
+
     <string name="audio_source_game_name">遊戲音訊</string>
 
     <string name="audio_source_game_ready">來自你最近的遊戲過程</string>
@@ -641,7 +668,7 @@
 
     <string name="anki_card_type_pick_title">選擇卡片類型</string>
 
-    <string name="anki_card_type_no_models">在 <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> 中找不到卡片類型</string>
+    <string name="anki_card_type_no_models">在你的 <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> 應用程式中找不到卡片類型</string>
 
     <string name="anki_card_type_stale_fallback">卡片類型已不存在，將使用預設類型</string>
 
@@ -661,7 +688,7 @@
 
     <string name="anki_first_field_empty">該卡片的「<xliff:g id="field_name" example="Key">%1$s</xliff:g>」欄位為空。<xliff:g id="brand_anki" example="Anki">Anki</xliff:g> 使用第一個欄位來辨識筆記，因此每張卡片都必須為該欄位填入內容。</string>
 
-    <string name="anki_models_unavailable">無法連線至 <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> 以查詢卡片類型。請稍後重試。</string>
+    <string name="anki_models_unavailable">無法連線至你的 <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> 應用程式以查詢卡片類型。請稍後重試。</string>
 
     <string name="anki_card_type_basic_no_mapping">基礎卡片類型不需要欄位對應——「正面」和「背面」會根據你儲存的是詞語還是句子自動填充。</string>
 
@@ -732,7 +759,7 @@
     <string name="anki_content_glossary">釋義（<xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> 格式）</string>
     <string name="anki_content_glossary_desc">所有詞典對醒目標示詞語的釋義，按 <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> 本身的寫法輸出。適用於為 <xliff:g id="brand_yomitan2" example="Yomitan">Yomitan</xliff:g> 製作的卡片類型，例如 <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g> 的「Glossary」。</string>
     <string name="anki_content_glossary_primary">主詞典（<xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> 格式）</string>
-    <string name="anki_content_glossary_primary_desc">只取收錄了醒目標示詞語、且在你的詞典優先次序中排最前的那部詞典，按 <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> 本身的寫法輸出。內置詞典排在最後。用於 <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g> 的「MainDefinition」。</string>
+    <string name="anki_content_glossary_primary_desc">只取收錄了醒目標示詞語、且在你的詞典優先次序中排最前的那部詞典，按 <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> 本身的寫法輸出。用於 <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g> 的「MainDefinition」。</string>
     <string name="anki_content_notes">備註</string>
     <string name="anki_content_notes_desc">你在儲存前為卡片輸入的備註。未輸入時為空。</string>
 
@@ -805,7 +832,7 @@
          ═══════════════════════════════════════════════════════════════ -->
 
     <string name="llm_backend_api_key_label">API 金鑰</string>
-    <string name="llm_backend_index_translate_note">免費，無需 API 金鑰。由 Bilibili 營運，未有公布使用上限。擷取到的文字會傳送至 Bilibili 進行翻譯。</string>
+    <string name="llm_backend_index_translate_note">免費，無需 API 金鑰。由 Bilibili 營運，未有公布使用上限。擷取到的文字會傳送至 Bilibili 進行翻譯。你針對這些文字提出的問題也可能會傳送至 Bilibili。</string>
 
     <string name="llm_backend_model_label">模型</string>
 
@@ -852,7 +879,7 @@
 
     <string name="settings_llm_context_title">使用最近幾行文字作為上下文</string>
 
-    <string name="settings_llm_context_subtitle">只限線上使用。向線上 AI 翻譯器提供最近記錄的幾行文字，讓代詞和專有名詞的翻譯更一致。</string>
+    <string name="settings_llm_context_subtitle">只限線上使用。向線上 AI 翻譯器和 DeepL 提供最近記錄的幾行文字，讓代詞和專有名詞的翻譯更一致。</string>
 
     <string name="llm_prompt_row_system_title">系統提示詞</string>
 
@@ -867,6 +894,10 @@
     <string name="llm_prompt_row_batch_subtitle">雲端服務一次性翻譯整個螢幕時使用的請求。</string>
 
     <string name="llm_prompt_reset">重設</string>
+
+    <string name="llm_prompt_reset_confirm_title">重設此提示詞？</string>
+
+    <string name="llm_prompt_reset_confirm_message">你的修改將被替換為內置提示詞。</string>
 
     <string name="llm_prompt_keywords_header">關鍵詞</string>
 
@@ -884,9 +915,15 @@
 
     <string name="llm_prompt_kw_context_desc">啟用上下文時的最近幾行文字</string>
 
+    <string name="llm_prompt_kw_context_translation_desc">啟用上下文時的最近幾行文字，以及所查句子周圍的螢幕文字</string>
+
     <string name="llm_prompt_kw_count_desc">本批次中的短語數量</string>
 
     <string name="llm_prompt_kw_strings_desc">待翻譯的短語，以 JSON 陣列形式呈現</string>
+
+    <string name="llm_prompt_kw_answer_language_desc">回答所用的語言：英文名稱、該語言本身的名稱和代碼</string>
+
+    <string name="llm_prompt_kw_word_desc">所問的詞語，及其讀音和在句中的詞形</string>
 
     <string name="llm_prompt_invalid_title">無法儲存此提示詞</string>
 
@@ -895,6 +932,8 @@
     <string name="llm_prompt_fatal_missing_text">提示詞必須包含 {text}——否則待翻譯的短語永遠不會傳送給模型。</string>
 
     <string name="llm_prompt_fatal_missing_strings">提示詞必須包含 {strings}——否則待翻譯的短語永遠不會傳送給模型。</string>
+
+    <string name="llm_prompt_fatal_missing_word">提示詞必須包含 {word}——否則模型永遠不會知道你問的是哪個詞語。</string>
 
     <string name="llm_prompt_warning_title">請檢查此提示詞</string>
 
@@ -1468,6 +1507,8 @@
 
     <string name="cd_close">關閉</string>
 
+    <string name="cd_open_in_app">在應用程式中開啟</string>
+
     <!-- ═══════════════════════════════════════════════════════════════
          REGION-PICKER ROW — per-row icon contentDescriptions
          ═══════════════════════════════════════════════════════════════ -->
@@ -1652,11 +1693,16 @@
     <string name="settings_header_support">支援</string>
 
     <string name="settings_header_configure">設定</string>
+    <string name="settings_header_learning">語言學習</string>
     <string name="settings_cell_appearance">外觀</string>
     <string name="settings_cell_hotkeys">快捷鍵</string>
     <string name="settings_cell_capture_overlay">擷取與疊加層</string>
     <string name="settings_cell_anki">Anki 抽認卡</string>
     <string name="settings_cell_translation_services">翻譯服務</string>
+    <string name="settings_cell_ask">提問</string>
+    <plurals name="settings_ask_summary">
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> 個常用問題</item>
+    </plurals>
     <string name="settings_cell_tts">文字轉語音</string>
 
     <string name="settings_yomitan_empty_summary">匯入詞典以增強詞語查詢</string>
@@ -1845,7 +1891,11 @@
 
     <string name="yomitan_single_dict_title">僅顯示來自單個詞典的釋義</string>
 
-    <string name="yomitan_single_dict_subtitle">釋義來自優先次序最高且有結果的詞典；內置詞典作為最後的後備。</string>
+    <string name="yomitan_single_dict_subtitle">釋義來自優先次序最高且有結果的詞典。</string>
+
+    <string name="yomitan_builtin_title">內置詞典</string>
+
+    <string name="yomitan_builtin_subtitle">關閉後，僅用於其他詞典均未收錄的詞語</string>
 
     <string name="yomitan_styling_title">詞典樣式</string>
 
@@ -2082,8 +2132,7 @@
 
     <string name="settings_anki_digest">牌組 <xliff:g id="deck_name" example="Vocabulary">%1$s</xliff:g> · 卡片類型 <xliff:g id="card_type_name" example="Lapis sentence">%2$s</xliff:g></string>
     <string name="settings_anki_default">預設</string>
-    <string name="settings_anki_get_app_summary">在 Google Play 免費下載 AnkiDroid</string>
-    <string name="settings_anki_grant_summary">授予權限以使用 AnkiDroid</string>
+    <string name="settings_anki_setup_summary">將詞語和句子儲存為抽認卡</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          SETTINGS — Text-to-Speech section
@@ -2358,6 +2407,7 @@
     <string name="voice_service_connect_subtitle">透過你自己的 API 金鑰使用線上 AI 語音</string>
     <string name="voice_service_settings_row">服務設定</string>
     <string name="voice_service_no_voices">沒有語音</string>
+    <string name="voice_service_no_voices_subtitle">該服務沒有為此帳戶列出任何語音。請在該服務的網站上為你的帳戶新增語音，或在「服務設定」中輸入語音 ID。</string>
     <string name="tts_no_engine_row_title">無文字轉語音引擎</string>
     <string name="voice_service_failed_title">語音服務沒有回應</string>
     <string name="voice_service_failure_auth">該服務拒絕了 API 金鑰。</string>

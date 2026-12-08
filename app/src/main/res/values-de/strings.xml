@@ -349,6 +349,11 @@
     <string name="ask_status_asking"><xliff:g id="service_name" example="Gemini">%1$s</xliff:g> wird gefragt…</string>
     <string name="ask_status_asking_unnamed">Wird gefragt…</string>
     <string name="ask_answered_by">Beantwortet von <xliff:g id="service_name" example="Gemini">%1$s</xliff:g></string>
+    <string name="ask_picker_title">Auswählen, wer antwortet</string>
+    <string name="ask_picker_message">Die KI, die du hier auswählst, beantwortet diese Frage noch einmal. Deine Einstellungen bleiben unverändert.</string>
+    <string name="ask_picker_header_online">Online-KI-Dienste</string>
+    <string name="ask_picker_header_offline">Modelle auf dem Gerät</string>
+    <string name="cd_choose_ask_service">Auswählen, wer antwortet</string>
     <string name="ask_answer_cut">Diese Antwort hat die Längenbegrenzung erreicht und wurde abgeschnitten.</string>
     <string name="ask_spoiler_warning">⚠ Antworten können die ausgeblendete Übersetzung verraten.</string>
     <string name="ask_out_of_scope"><xliff:g id="service_name" example="PlayTranslate Cloud">%1$s</xliff:g> beantwortet nur Fragen zu diesem Satz, etwa zu Bedeutung, Grammatik oder Wortschatz.</string>
@@ -358,6 +363,24 @@
     <string name="ask_no_llm_message">Fragen zu diesem Satz beantwortet ein KI-Modell. Füge unter „Übersetzungsdienste“ einen Online-KI-Dienst hinzu oder aktiviere ein Modell auf dem Gerät.</string>
     <string name="ask_no_llm_open_services">Übersetzungsdienste</string>
     <string name="ask_preset_grammar_breakdown">Grammatikanalyse</string>
+    <string name="cd_ask_add_question">Gespeicherte Frage hinzufügen</string>
+    <string name="ask_question_editor_new_title">Neue gespeicherte Frage</string>
+    <string name="ask_question_editor_edit_title">Frage bearbeiten</string>
+    <string name="ask_question_editor_title_hint">Titel</string>
+    <string name="ask_question_editor_question_hint">Frage zum aufgenommenen Text</string>
+    <string name="ask_question_editor_delete">Löschen</string>
+    <string name="ask_question_delete_title"><xliff:g id="title" example="Grammar breakdown">%1$s</xliff:g> löschen?</string>
+    <string name="ask_question_delete_message">Dadurch wird die gespeicherte Frage aus dem Abschnitt „Fragen“ entfernt.</string>
+    <string name="ask_question_delete_confirm">Löschen</string>
+    <string name="ask_settings_header_saved">Gespeicherte Fragen</string>
+    <string name="ask_settings_add_title">Gespeicherte Frage hinzufügen</string>
+    <string name="ask_settings_header_advanced">Erweitert</string>
+    <string name="ask_prompt_system_row_title">System-Prompt für alle Fragen</string>
+    <string name="ask_prompt_system_row_subtitle">Die Anweisungen, die mit jeder Frage gesendet werden – bei gespeicherten Fragen, bei eigenen Fragen und wenn du dir ein Wort erklären lässt.</string>
+    <string name="ask_prompt_word_row_title">Frage zum Wort</string>
+    <string name="ask_prompt_word_row_subtitle">Was gefragt wird, wenn du dir ein Wort erklären lässt. Der System-Prompt darüber wird wie bei jeder Frage mitgesendet.</string>
+    <string name="ask_prompt_word_editor_title">Frage zum Wort</string>
+    <string name="ask_prompt_system_editor_title">Fragen-Prompt</string>
     <string name="cd_word_explain">In diesem Satz erklären</string>
     <string name="word_explain_title">In diesem Satz</string>
     <string name="word_explain_ask">Erklären, wie dieses Wort verwendet wird</string>
@@ -422,6 +445,8 @@
 
     <string name="audio_recording_row_active">Audio wird aufgenommen</string>
     <string name="audio_recording_row_failed">Audioaufnahme fehlgeschlagen</string>
+    <string name="fast_path_alert_title">Fehler bei der Audioaufnahme</string>
+    <string name="fast_path_alert_message">Damit die Audioaufnahme funktioniert, schließe dein Spiel vollständig und öffne es dann wieder, während <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> bereits läuft.\n\nManche Spiele geben Audio so wieder, dass es sich nur aufnehmen lässt, wenn die Aufnahme schon vor dem Öffnen des Spiels eingeschaltet ist.</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          MEDIAPROJECTION OVERLAY-PERMISSION DIALOG
@@ -516,21 +541,19 @@
 
     <string name="anki_card_type_picker_loading">Kartentypen werden geladen…</string>
 
-    <string name="anki_not_installed_title">Karteikarte zum Wiederholen erstellen</string>
+    <string name="anki_page_description"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> ist eine beliebte, kostenlose Karteikarten-App, mit der du dir zum Beispiel Vokabeln einprägen kannst. Sie nutzt verteilte Wiederholung und zeigt dir jede Karte, kurz bevor du sie vergessen würdest. So wiederholst du Schwieriges oft und Leichtes selten.</string>
 
-    <string name="anki_not_installed_message">Speichere Wörter, die du beim Spielen entdeckst, und wiederhole sie später.\n\n<xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> kann übersetzte Sätze, Vokabeln und Screenshots direkt in <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> speichern, einer kostenlosen App für Karteikarten mit verteilter Wiederholung.</string>
+    <string name="anki_app_row_label"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g>-App</string>
 
-    <string name="anki_not_installed_get"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> herunterladen</string>
+    <string name="anki_app_picker_message">Wähle die App, in der <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> Karten speichert.</string>
 
-    <string name="anki_permission_rationale_title"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>-Berechtigung erforderlich</string>
+    <string name="anki_download_button"><xliff:g id="anki_app_name" example="AnkiDroid">%1$s</xliff:g> herunterladen</string>
 
-    <string name="anki_permission_rationale_message">Um Karteikarten zu <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> hinzuzufügen, benötigt <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> die Berechtigung, auf <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> zuzugreifen.\n\nTippe auf Weiter, um diese Berechtigung zu erteilen.</string>
+    <string name="anki_allow_access_button">Zugriff zulassen</string>
 
-    <string name="btn_continue">Weiter</string>
+    <string name="anki_permission_denied">Zugriff nicht zugelassen. Lass ihn in den App-Berechtigungen von <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> zu.</string>
 
-    <string name="anki_permission_denied">Berechtigung verweigert – erteile sie in den <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>-Einstellungen</string>
-
-    <string name="anki_no_deck_selected">Keine Stapel in <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> gefunden</string>
+    <string name="anki_no_deck_selected">Keine Stapel in deiner <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>-App gefunden</string>
 
     <string name="anki_added_no_audio">Zu <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> hinzugefügt (Audio nicht verfügbar)</string>
     <string name="anki_added_voice_fell_back">Zu <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> hinzugefügt (Sprachausgabe-Dienst nicht verfügbar, Gerätestimme verwendet)</string>
@@ -547,15 +570,15 @@
 
     <string name="anki_send_failed_title">Karte konnte nicht hinzugefügt werden</string>
 
-    <string name="anki_send_failed_message"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> hat die Karte nicht akzeptiert. Stelle sicher, dass <xliff:g id="brand_ankidroid2" example="AnkiDroid">AnkiDroid</xliff:g> läuft, und versuche es erneut.</string>
+    <string name="anki_send_failed_message">Deine <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>-App hat die Karte nicht akzeptiert. Prüfe, ob sie läuft, und versuche es erneut.</string>
 
     <string name="anki_card_too_large_title">Karte zu groß</string>
 
-    <string name="anki_card_too_large_prompt">Die Wörterbuchdefinitionen dieser Karte sind zu groß, um sie an <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> zu senden. Eine vereinfachte Karte mit Definitionen als reinem Text speichern?</string>
+    <string name="anki_card_too_large_prompt">Die Wörterbuchdefinitionen dieser Karte sind zu groß, um sie an <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> zu senden. Eine vereinfachte Karte mit Definitionen als reinem Text speichern?</string>
 
     <string name="anki_card_too_large_simplify">Vereinfacht speichern</string>
 
-    <string name="anki_card_too_large_failed">Diese Karte ist selbst mit vereinfachten Definitionen zu groß für <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>. Entferne ein paar Wörter oder kürze den Satz.</string>
+    <string name="anki_card_too_large_failed">Diese Karte ist selbst mit vereinfachten Definitionen zu groß für <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>. Entferne ein paar Wörter oder kürze den Satz.</string>
     <string name="anki_notes_no_field_title">Kein Feld für deine Anmerkung</string>
     <string name="anki_notes_no_field_message">In diesem Kartentyp ist „Anmerkungen“ keinem Feld zugeordnet, daher kann deine Anmerkung nicht auf der Karte gespeichert werden. Karte ohne sie speichern?</string>
     <string name="anki_notes_no_field_save_anyway">Trotzdem speichern</string>
@@ -622,6 +645,10 @@
 
     <string name="anki_game_audio_permission_denied">Berechtigung verweigert – die Aufnahme von Spiel-Audio bleibt aus</string>
 
+    <string name="anki_audio_offer_title">Spiel-Audio aufnehmen?</string>
+
+    <string name="anki_audio_offer_message">PlayTranslate kann die letzten Minuten des Spiel-Audios behalten, damit neue Satzkarten einen Ausschnitt der Originalstimme aus dem Spiel enthalten können. Du kannst das jederzeit in den Einstellungen ändern.</string>
+
     <string name="audio_source_game_name">Spiel-Audio</string>
 
     <string name="audio_source_game_ready">Aus deiner letzten Spielsitzung</string>
@@ -644,7 +671,7 @@
 
     <string name="anki_card_type_pick_title">Kartentyp auswählen</string>
 
-    <string name="anki_card_type_no_models">Keine Kartentypen in <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> gefunden</string>
+    <string name="anki_card_type_no_models">Keine Kartentypen in deiner <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>-App gefunden</string>
 
     <string name="anki_card_type_stale_fallback">Kartentyp existiert nicht mehr; Standard wird verwendet</string>
 
@@ -664,7 +691,7 @@
 
     <string name="anki_first_field_empty">Das Feld „<xliff:g id="field_name" example="Key">%1$s</xliff:g>“ ist auf dieser Karte leer. <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> erkennt Notizen anhand des ersten Feldes, deshalb muss dort auf jeder Karte ein Wert stehen.</string>
 
-    <string name="anki_models_unavailable"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> konnte nicht erreicht werden, um Kartentypen abzurufen. Versuche es gleich noch einmal.</string>
+    <string name="anki_models_unavailable">Deine <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>-App war nicht erreichbar. Versuche gleich noch einmal, die Kartentypen abzurufen.</string>
 
     <string name="anki_card_type_basic_no_mapping">Einfache Kartentypen benötigen keine Feldzuordnung – Vorder- und Rückseite werden automatisch ausgefüllt, je nachdem, ob du ein Wort oder einen Satz speicherst.</string>
 
@@ -735,7 +762,7 @@
     <string name="anki_content_glossary">Definitionen (<xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>-Format)</string>
     <string name="anki_content_glossary_desc">Die Definitionen aller Wörterbücher für das hervorgehobene Wort, so geschrieben, wie <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> sie schreibt. Für Kartentypen, die für <xliff:g id="brand_yomitan2" example="Yomitan">Yomitan</xliff:g> gemacht sind, etwa „Glossary“ von <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
     <string name="anki_content_glossary_primary">Hauptwörterbuch (<xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>-Format)</string>
-    <string name="anki_content_glossary_primary_desc">Nur das erste Wörterbuch in deiner Reihenfolge, das das hervorgehobene Wort enthält, so geschrieben, wie <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> es schreibt. Das integrierte Wörterbuch kommt zuletzt. Für „MainDefinition“ von <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
+    <string name="anki_content_glossary_primary_desc">Nur das erste Wörterbuch in deiner Reihenfolge, das das hervorgehobene Wort enthält, so geschrieben, wie <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> es schreibt. Für „MainDefinition“ von <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
     <string name="anki_content_notes">Anmerkungen</string>
     <string name="anki_content_notes_desc">Die Anmerkung, die du vor dem Speichern auf der Karte eingibst. Leer, wenn du keine eingibst.</string>
 
@@ -808,7 +835,7 @@
          ═══════════════════════════════════════════════════════════════ -->
 
     <string name="llm_backend_api_key_label">API-Schlüssel</string>
-    <string name="llm_backend_index_translate_note">Kostenlos, kein API-Schlüssel nötig. Betrieben von Bilibili, das dafür keine Nutzungslimits veröffentlicht. Der aufgenommene Text wird zur Übersetzung an Bilibili gesendet.</string>
+    <string name="llm_backend_index_translate_note">Kostenlos, kein API-Schlüssel nötig. Betrieben von Bilibili, das dafür keine Nutzungslimits veröffentlicht. Der aufgenommene Text wird zur Übersetzung an Bilibili gesendet. Auch deine Fragen dazu können dorthin gesendet werden.</string>
 
     <string name="llm_backend_model_label">Modell</string>
 
@@ -852,7 +879,7 @@
     <string name="settings_header_advanced_llm">Erweiterte KI-Konfiguration</string>
 
     <string name="settings_llm_context_title">Letzte Zeilen als Kontext verwenden</string>
-    <string name="settings_llm_context_subtitle">Nur online. Gibt Online-KI-Übersetzern die letzten Zeilen des aufgenommenen Texts, damit Pronomen und Namen einheitlicher bleiben.</string>
+    <string name="settings_llm_context_subtitle">Nur online. Gibt Online-KI-Übersetzern und DeepL die letzten Zeilen des aufgenommenen Texts, damit Pronomen und Namen einheitlicher bleiben.</string>
 
     <string name="llm_prompt_row_system_title">System-Prompt</string>
     <string name="llm_prompt_row_system_subtitle">Die Rolle und die Anweisungen, die an KI-Übersetzer gesendet werden – in der Cloud und auf dem Gerät.</string>
@@ -862,6 +889,8 @@
     <string name="llm_prompt_row_batch_subtitle">Die Anfrage, mit der Cloud-Dienste einen ganzen Bildschirm auf einmal übersetzen.</string>
 
     <string name="llm_prompt_reset">Zurücksetzen</string>
+    <string name="llm_prompt_reset_confirm_title">Diesen Prompt zurücksetzen?</string>
+    <string name="llm_prompt_reset_confirm_message">Deine Änderungen werden durch den integrierten Prompt ersetzt.</string>
     <string name="llm_prompt_keywords_header">Schlüsselwörter</string>
     <string name="llm_prompt_save_anyway">Trotzdem speichern</string>
 
@@ -871,13 +900,17 @@
     <string name="llm_prompt_kw_target_code_desc">Der Sprachcode der Zielsprache, z. B. en</string>
     <string name="llm_prompt_kw_text_desc">Der zu übersetzende Text</string>
     <string name="llm_prompt_kw_context_desc">Die letzten Zeilen, wenn Kontext aktiviert ist</string>
+    <string name="llm_prompt_kw_context_translation_desc">Die letzten Zeilen, wenn Kontext aktiviert ist, und bei einem nachgeschlagenen Satz der übrige Text auf dem Bildschirm</string>
     <string name="llm_prompt_kw_count_desc">Die Anzahl der Texte im Batch</string>
     <string name="llm_prompt_kw_strings_desc">Die zu übersetzenden Texte als JSON-Array</string>
+    <string name="llm_prompt_kw_answer_language_desc">Die Sprache der Antworten: ihr englischer Name, ihre Eigenbezeichnung und ihr Sprachcode</string>
+    <string name="llm_prompt_kw_word_desc">Das Wort, nach dem gefragt wird, mit seiner Lesung und seinen Formen im Satz</string>
 
     <string name="llm_prompt_invalid_title">Dieser Prompt kann nicht gespeichert werden</string>
     <string name="llm_prompt_fatal_blank">Der Prompt darf nicht leer sein.</string>
     <string name="llm_prompt_fatal_missing_text">Der Prompt muss {text} enthalten – sonst wird der zu übersetzende Text nie an das Modell gesendet.</string>
     <string name="llm_prompt_fatal_missing_strings">Der Prompt muss {strings} enthalten – sonst werden die zu übersetzenden Texte nie an das Modell gesendet.</string>
+    <string name="llm_prompt_fatal_missing_word">Der Prompt muss {word} enthalten – sonst erfährt das Modell nie, nach welchem Wort du gefragt hast.</string>
 
     <string name="llm_prompt_warning_title">Diesen Prompt prüfen</string>
     <string name="llm_prompt_advisory_missing_source">{source} oder {source_code} fehlt: Das Modell erfährt nicht, aus welcher Sprache es übersetzt.</string>
@@ -1447,6 +1480,8 @@
 
     <string name="cd_close">Schließen</string>
 
+    <string name="cd_open_in_app">In der App öffnen</string>
+
     <!-- ═══════════════════════════════════════════════════════════════
          REGION-PICKER ROW — per-row icon contentDescriptions
          ═══════════════════════════════════════════════════════════════ -->
@@ -1627,11 +1662,19 @@
     <string name="settings_header_support">Support</string>
 
     <string name="settings_header_configure">Konfigurieren</string>
+    <string name="settings_header_learning">Sprachenlernen</string>
     <string name="settings_cell_appearance">Darstellung</string>
     <string name="settings_cell_hotkeys">Tastenkürzel</string>
     <string name="settings_cell_capture_overlay">Aufnahme und Overlay</string>
     <string name="settings_cell_anki">Anki-Karteikarten</string>
     <string name="settings_cell_translation_services">Übersetzungsdienste</string>
+    <string name="settings_cell_ask">Fragen</string>
+
+    <plurals name="settings_ask_summary">
+        <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> gespeicherte Frage</item>
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> gespeicherte Fragen</item>
+    </plurals>
+
     <string name="settings_cell_tts">Sprachausgabe</string>
 
     <string name="settings_yomitan_empty_summary">Wörterbücher importieren, um die Wortsuche zu verbessern</string>
@@ -1827,7 +1870,11 @@
 
     <string name="yomitan_single_dict_title">Definitionen nur aus einem Wörterbuch anzeigen</string>
 
-    <string name="yomitan_single_dict_subtitle">Die Definitionen stammen aus dem Wörterbuch mit der höchsten Priorität, das Ergebnisse liefert; das integrierte Wörterbuch ist die letzte Ausweichlösung</string>
+    <string name="yomitan_single_dict_subtitle">Die Definitionen stammen aus dem Wörterbuch mit der höchsten Priorität, das Ergebnisse liefert</string>
+
+    <string name="yomitan_builtin_title">Integriertes Wörterbuch</string>
+
+    <string name="yomitan_builtin_subtitle">Aus: nur für Wörter verwendet, die sonst kein Wörterbuch hat</string>
 
     <string name="yomitan_styling_title">Wörterbuch-Formatierung</string>
 
@@ -2065,8 +2112,7 @@
 
     <string name="settings_anki_digest">Stapel <xliff:g id="deck_name" example="Vocabulary">%1$s</xliff:g> · Kartentyp <xliff:g id="card_type_name" example="Lapis sentence">%2$s</xliff:g></string>
     <string name="settings_anki_default">Standard</string>
-    <string name="settings_anki_get_app_summary">Lade AnkiDroid kostenlos bei Google Play herunter</string>
-    <string name="settings_anki_grant_summary">Erteile Berechtigungen, um AnkiDroid zu verwenden</string>
+    <string name="settings_anki_setup_summary">Wörter und Sätze als Karten anlegen</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          SETTINGS — Text-to-Speech section
@@ -2349,6 +2395,7 @@
     <string name="voice_service_connect_subtitle">Eine Online-KI-Stimme mit deinem eigenen API-Schlüssel nutzen</string>
     <string name="voice_service_settings_row">Diensteinstellungen</string>
     <string name="voice_service_no_voices">Keine Stimmen</string>
+    <string name="voice_service_no_voices_subtitle">Der Dienst hat für dieses Konto keine Stimmen aufgelistet. Füge deinem Konto auf der Website des Dienstes Stimmen hinzu oder gib unter „Diensteinstellungen“ Stimmen-IDs ein.</string>
     <string name="tts_no_engine_row_title">Keine Sprachausgabe-Engine</string>
     <string name="voice_service_failed_title">Der Sprachausgabe-Dienst hat nicht geantwortet</string>
     <string name="voice_service_failure_auth">Der Dienst hat den API-Schlüssel abgelehnt.</string>

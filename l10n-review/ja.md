@@ -1244,3 +1244,132 @@ None.
 ### Verdict
 
 **PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Nothing for the coordinator to decide.
+
+## Delta review 2026-12-08 (Ask answer picker, saved questions and the Ask settings page, the Anki page for any Anki app, the audio recording alert, the built-in dictionary row: 46 new keys, 11 changed, 8 orphans removed)
+
+Mechanical layer: `mech.py values-ja` -> `values-ja: 0 problems, 0 notes` (57 keys). `widths.py values-ja` -> `HARD rows over budget: 0`, with one SOFT row marked `wide`: `ask_prompt_system_editor_title`, 220 of 216 dp, ruled on below. `git diff` of values-ja: 70 insertions, 20 deletions. 54 names appear once: the 46 new keys, and the 8 orphans `anki_not_installed_title` / `_message` / `_get`, `anki_permission_rationale_title` / `_message`, `btn_continue`, `settings_anki_get_app_summary` and `settings_anki_grant_summary`. 11 appear twice: the reworded keys. Nothing else moved, and `audio_source_voice_service_name` is untouched. No string left in the file quotes a retired one: 「続ける」 is now only `onboarding_welcome_continue`, its own button. A scripted pass over the 57 values: all NFC, no あなた, no half-width punctuation or space touching Japanese, no em dash or NBSP. `{word}` is bare Latin, as its siblings write `{strings}`. Every reworded Anki key carries `brand_anki`, and `anki_send_failed_message` has one span. **No 🛑 issues.**
+
+### Findings
+
+None. (`fixes/values-ja-r1.json` is an empty array.)
+
+### Clean areas (checked, no findings)
+
+**1. Ask answer picker** (`AskPicker.populate`, in the translation picker's card).
+- Title. 「回答するAIを選択」 is built like 「翻訳サービスを選択」. Its AI covers both lists: the online services (PlayTranslate Cloud among them) and the on-device models. It does not say サービス or モデル alone. The gear's label is the same text, read after 「Geminiによる回答」.
+- Message. 「選択したAIに、この質問のみをもう一度尋ねます。設定は変更されません。」 mirrors 「選択したサービスで、このテキストのみを再翻訳します。設定は変更されません。」 sentence for sentence. The second sentence is byte-identical, and のみ says "only the question on show". 尋ねる with 質問 is ordinary Japanese (よく尋ねられる質問).
+- Headers. オンラインのAIサービス and 端末内のモデル are `ask_no_llm_message`'s own words, byte for byte (136 and 86 of 232 dp). They do not reuse オンライン翻訳 / オフライン翻訳.
+
+**2. Saved questions.**
+- The term. I tested the translator's 保存した質問. It is one phrase in all nine keys that have it: `cd_ask_add_question`, both editor titles, the delete message, `ask_settings_header_saved`, `ask_settings_add_title`, `settings_ask_summary` and `ask_prompt_system_row_subtitle`. 保存した〜 is an ordinary Japanese UI category name (Chrome's 保存したパスワード, from memory), and 質問 is `section_ask`'s word.
+- The add row. 「保存した質問を追加」 is the row, the + button's label and the new page's title, and it leans on that category name the way "Add a saved question" does. 「新しい保存した質問」 would be clumsy. 「質問を追加」 alone would no longer say the question is kept, which the row's comment asks for.
+- The editor titles. 保存した質問を追加 and 保存した質問を編集 pair as 追加 / 編集. Both fit: 198 dp against 296 / 232 dp, and against 228 dp with Save in the bar. In the 16 sp bold header over a game they are 144 dp.
+- The fields. タイトル is the word the delete alert quotes back. 「キャプチャしたテキストについて尋ねる質問」 uses the file's キャプチャしたテキスト (`tr_service_order_footer`, `llm_backend_index_translate_note`), not 文. It wraps in its four-line field (`ask_preset_editor.xml`, minLines 4).
+- The delete set reads as one. The trash icon's label is 削除. The title is 「「文法の解説」を削除しますか？」 (「「Grammar breakdown」を削除しますか？」 alike), with 「」 around a user-typed title as in `yomitan_delete_title`. The body 「この保存した質問を「質問」セクションから削除します。」 quotes `section_ask`. Then the red 削除 beside キャンセル. 削除 is `history_action_delete` / `yomitan_delete_confirm`.
+
+**3. Ask settings page.**
+- 語学学習 is the plain noun for the group between 各種設定 and ツール. The cell and its toolbar title are 質問, exactly `section_ask` (44 of 296 dp).
+- 「保存した質問：3件」 keeps the noun phrase, with the file's full-width colon and its 件 (`settings_yomitan_count_summary` 「3件の辞書をインポート済み」). Counts 0 through 21 all read correctly, from 「保存した質問：0件」 up (`other` only). 「保存した質問：12件」 is 119 of 216 dp. 詳細設定 = `voice_service_advanced_header`.
+- 「全質問共通のシステムプロンプト」 keeps the term of `llm_prompt_row_system_title` and gives "for all questions" to the prompt (225 of 264 dp, one line).
+- Its subtitle starts like `llm_prompt_row_system_subtitle`, with a noun ending, 「…送られる指示。」. It then names the three kinds: 保存した質問; 自由に入力した質問 (`ask_question_hint` 「質問を自由に入力…」); and 単語の用法を解説するボタン, which takes `cd_word_explain`'s 用法を解説.
+- 「単語についての質問」 is a question about a word, not 質問の単語 and not a spoken question. Its subtitle 「…タップしたときに尋ねる内容。すべての質問と同様に、上のシステムプロンプトも一緒に送られます。」 points at the row above.
+
+The editor titles, the brief's main point:
+- `ask_prompt_word_editor_title` 単語についての質問 is 198 of 216 dp, whole on a 360 dp phone. It names the question about a word. The Translation services page has no word prompt, so the section's name would tell nothing apart, and 「質問：単語についての質問」 would say 質問 twice.
+- `ask_prompt_system_editor_title` 「質問の共通プロンプト」 names the section and echoes the row's 全質問共通. It cannot be taken for the Translation services editor, whose title is システムプロンプト (198 dp), and it does not read as an order to ask.
+- Its width: 220 dp against 216 dp beside リセット on a 360 dp phone. It loses about its last character there, 「質問の共通プロンプ…」 at 212.7 dp with the ellipsis (measured, not seen on a device). It is whole from about a 364 dp phone.
+- The alternatives are worse on the brief's terms. 「質問のシステムプロンプト」 is 264.0 dp, whole only from about 408 dp, so it would be cut on most phones under 411 dp. 「質問共通プロンプト」 (198.0 dp) fits, but 共通 without a scope word such as 全 reads clipped. No natural nine-character title keeps both 質問 and システムプロンプト. Keep it.
+- For scale, the file's own 翻訳プロンプト is 154 dp in that toolbar.
+
+**4. Prompt editor.**
+- 「このプロンプトをリセットしますか？」 takes `llm_prompt_reset`'s リセット and is shaped like 「変更を破棄しますか？」. 「編集内容がデフォルトのプロンプトに置き換えられます。」 shares 編集内容 with `llm_prompt_discard_message`.
+- I tested デフォルトのプロンプト. 内蔵 is the file's word for bundled components (内蔵辞書, `settings_ocr_note_builtin` 内蔵) and does not fit a text template. デフォルト is the file's Default (`settings_anki_default`, `anki_card_type_section_default`), and nothing else on this screen says デフォルト.
+- 「直近の行（コンテキストが有効な場合）と、調べた文の周りの画面テキスト」 starts with `llm_prompt_kw_context_desc` byte for byte. 周り fits the text around a sentence on a manga page as well as on a visual novel's screen.
+- 「回答に使う言語（英語名、その言語での名称、言語コード）」 is a head noun with parentheses, like 「翻訳先の言語の英語名（例：English）」. It lists the parts in the order `AskPrompts.answerLanguage` writes them: "Japanese (日本語, ja)".
+- 「質問した単語（読みと、文中での活用形を含む）」: 読み is the pronunciation reading of `anki_content_reading` 「単語の読み（かな）」. 活用形 is the brief's "inflected forms", and it matches the word page's 活用 (`word_detail_group_conjugation`).
+- 「プロンプトには{word}が必要です。これがないと、質問した単語がモデルに伝わりません。」 is built like the {strings} line. It ends like `llm_prompt_advisory_missing_source` (…がモデルに伝わりません).
+
+**5. Anki page and its errors.**
+- The description introduces Anki to someone who has never heard of it: 「Ankiは、…人気の無料フラッシュカードアプリです。」. Then it names 間隔反復 (the retired, reviewed term, and the one Japanese Anki users use) and explains it in the same sentence: 忘れかけた頃に表示するため、難しい内容は頻繁に、簡単な内容はたまに.
+- Ankiアプリ heads the row (value AnkiDroid or kuma3 Anki) and the alert, with 「PlayTranslateがカードを保存するアプリを選択してください。」 under it. The button reads 「AnkiDroidをダウンロード」 or 「kuma3 Ankiをダウンロード」 (196 of 284 dp).
+- Android wording, checked: AOSP PermissionController (android13-release, values-ja) has `grant_dialog_button_allow` 「許可」 and `app_permissions` 「アプリの権限」. So アクセスを許可 uses the prompt's own verb, and the toast's 「アプリの権限」 is the title of the page that App info's 権限 row opens.
+- "Your Anki app" is お使いのAnkiアプリ in all four keys: the polite Japanese "your", with no あなた.
+- The two brand-only keys changed only the span (…大きすぎてAnkiに送信できません / Ankiが受け付けられません). The particles read the same after Anki.
+- The two shortened toasts. I measured the fuller wordings at 14 sp in 296 dp, and each needs a third line, which a toast drops:
+  - 「起動していることを確認して、もう一度お試しください」: 713.4 dp.
+  - 「起動中か確認して、もう一度…」: 643.4 dp.
+  - 「取得できませんでした。しばらくしてからもう一度お試しください」: 755.4 dp.
+
+  Both current texts are 587.4 dp, two lines. 再度お試しください and 後ほどお試しください are standard Japanese error closings. Each toast still says what failed, what to check and to try again; only words went, not facts.
+- The alert. 「ゲーム音声を録音しますか？」 is the question form of 「ゲーム音声を録音」, over 音声を録音 / キャンセル. The message reuses 直近数分間 and 実際のセリフの音声 from the switch's subtitle, then says 「設定からいつでも変更できます。」.
+- 「単語や文をフラッシュカードに保存」 is 208 of 216 dp, whole.
+
+**6. Audio recording alert.** 音声の録音エラー names PlayTranslate's audio recording (`audio_recording_row_failed` 音声の録音に失敗しました), not a screen recording. The body gives the fix first (ゲームを完全に終了してから … もう一度開いてください). PlayTranslate running is a state the reader is in (起動している状態で), not a step. Then comes one plain why, with no audio terms. `\n\n` appears once. The text is as short as the English.
+
+**7. Yomitan page.** 内蔵辞書 = `dictionary_title_builtin` (60 of 182 dp). 「オフにすると、他の辞書にない単語にのみ使用します」 fits two lines of 182 dp. It speaks in the app's voice, as `yomitan_styling_subtitle` 「オフにすると常にプレーンテキストで表示します」 does on the same page. Each reworded key lost only its clause: 「。内蔵辞書が最後の代替となります」 and 「内蔵辞書は最後になります。」. The rest is byte-identical, and `yomitan_single_dict_subtitle` still has no final 。, like its English.
+
+**8. Translation services.** `settings_llm_context_subtitle` adds only 「とDeepL」. `llm_backend_index_translate_note` adds only 「このテキストについての質問も送信される場合があります。」. Its も carries "there too" after the sentence that names Bilibili.
+
+**9. Voice page.** 「サービスの一覧に、このアカウントの音声がありません。」 says サービスの一覧 as `voice_service_model_not_listed_title` does. 音声ID = `voice_service_manual_voices_label`. 「サービスの設定」 byte-matches `voice_service_settings_row` inside 「」, as `voice_service_failure_rejected_asked` quotes it.
+
+**10. One label.** アプリで開く is the ordinary Japanese label for this action.
+
+### Source-side notes
+
+None.
+
+### Japanese appendix
+
+Placeholder contact points, read with real values: 「「Grammar breakdown」を削除しますか？」, 「「文法の解説」を削除しますか？」, 「AnkiDroidをダウンロード」, 「kuma3 Ankiをダウンロード」, 「PlayTranslateがカードを保存するアプリを…」, 「PlayTranslateの「アプリの権限」で許可できます。」, 「PlayTranslateが起動している状態で」, 「Ankiは、…」, 「Ankiアプリ」, 「お使いのAnkiアプリに / が…」, 「…大きすぎてAnkiに送信できません」, 「…Ankiが受け付けられません」, and 「保存した質問：0件」 through 「21件」. Latin values sit flush against the particle, as in the rest of the file.
+
+Register:
+- です/ます in alert bodies, toast sentences and subtitle sentences.
+- A noun or 体言止め on titles, rows, headers and buttons (回答するAIを選択, 保存した質問を追加, アクセスを許可, アプリで開く).
+- Legend lines are noun phrases with （）.
+- お使いの for "your", and no あなた.
+
+### Verdict (round 1)
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬.
+
+The 57 values read as native Japanese and keep the file's terms: 質問, キャプチャしたテキスト, 削除, システムプロンプト, 内蔵辞書, 端末内のモデル, AI. Every cross-reference byte-matches its label: 「サービスの設定」, 「質問」, and the picker twin's second sentence.
+
+Not checked:
+- Nothing was seen on a device. All widths are the tool's font measurements at font scale 1.
+- The two shortened toasts (`anki_send_failed_message`, `anki_models_unavailable`) fill 587.4 of 592 dp. At any font scale above 1.0, their closing お試しください。 moves to a third line, which a toast drops. The English has room up to about 1.27. I found no natural Japanese that keeps all three facts in fewer dp. This is not a finding under the brief's scale-1 rule.
+
+### Disposition (round 1, 2026-12-08)
+
+Applied by the coordinator. Round 1 found nothing, so nothing was applied. Afterwards the analyzer reads missing=0 orphan=0 for the locale, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+### Round 2 (2026-12-08), final review after applying round 1
+
+Mechanical layer: `mech.py values-ja` -> `values-ja: 0 problems, 0 notes` (57 keys). `widths.py values-ja` -> `HARD rows over budget: 0`, with the one SOFT row `wide` that round 1 ruled on (`ask_prompt_system_editor_title`, 220 of 216 dp). `git diff --stat` of values-ja: 70 insertions, 20 deletions, the figures round 1 gave, and every value round 1 quoted is the value in the file. Round 1 applied nothing, so there is no change to check and nothing beside one that could break. A scan of the 57 added values (tags and spans stripped): no あなた, no em or en dash, no half-width punctuation or space touching Japanese. **No 🛑 issues.**
+
+#### Findings
+
+None. (`fixes/values-ja-r2.json` is an empty array.)
+
+#### Checked
+
+All 57 values, read by screen beside each screen's existing strings and its render code.
+
+- **Ask answer picker** (`AskPicker.populate`). 回答するAIを選択, and the gear's identical label read after 「Geminiによる回答」. The message keeps the twin's second sentence 設定は変更されません。 byte for byte. Its AI covers both lists: the online services, PlayTranslate Cloud included, and the on-device models. The headers オンラインのAIサービス / 端末内のモデル are `ask_no_llm_message`'s own words.
+- **Saved questions.** 保存した質問 in all nine keys. The delete alert read as one (`AskPresetEditorView.confirmDelete`): trash label 削除, 「「文法の解説」を削除しますか？」 (「「Grammar breakdown」を…」 alike), 「この保存した質問を「質問」セクションから削除します。」 with 「質問」 byte-matching `section_ask`, then the red 削除 beside キャンセル. The question hint says キャプチャしたテキスト, not 文.
+- **Ask settings page** (`AskSettingsActivity`). The header 保存した質問 sits over the subtitle-less row 保存した質問を追加, which by itself says the question is kept, then one row per question. 詳細設定 = `voice_service_advanced_header`. 全質問共通のシステムプロンプト keeps the term. Its subtitle names the three kinds with `ask_question_hint`'s 自由に入力 and `cd_word_explain`'s 用法を解説. The word row's 上のシステムプロンプト points at that row. 語学学習 over 質問 with 「保存した質問：0件」 to 「21件」.
+- **The four editor titles, judged afresh.**
+  - 保存した質問を追加 / 保存した質問を編集: an ordinary 追加 / 編集 pair, nothing dropped, whole everywhere (198 of 296 / 232 dp, 228 dp with Save in the bar; 144 dp in the 16 sp bold header over a game).
+  - 単語についての質問 (198 of 216 dp): names the question asked about a word. One reason beyond round 1's: the Japanese `section_ask` is 質問 itself, so the title already carries the section's word. "Ask word question" folds into it with nothing lost.
+  - 質問の共通プロンプト: not an order to ask. It names the section, echoes the row's 全質問共通, and cannot be taken for the Translation services editor's システムプロンプト. On a 360 dp phone it loses its last character (「質問の共通プロンプ…」, 212.7 dp) and is whole from about 364 dp. The title that keeps the term, 「質問のシステムプロンプト」, is 264.0 dp: below about 408 dp it shows 「質問のシステムプロ…」. システムプロンプト alone already takes 198 dp, so no natural nine-character title keeps both words. Kept, as round 1 did.
+- **Prompt editor** (`LlmPromptEditorActivity.onReset`). The title takes リセット; the message shares 編集内容 with the discard alert and uses the file's デフォルト; the buttons are リセット / キャンセル. In the legend, 調べた文 matches `llm_prompt_row_translation_subtitle` 「調べるフレーズごとに…」, 読み is `anki_content_reading`'s reading, and the {word} line is built like the {strings} line.
+- **Anki page.** 間隔反復 is explained in its own sentence. The Ankiアプリ row and alert, 「kuma3 Ankiをダウンロード」, アクセスを許可 and 「アプリの権限」 (round 1's AOSP check). お使いのAnkiアプリ in all four keys. The brand-only keys changed only the span. The offer alert reuses 直近数分間 and 実際のセリフの音声.
+  - Toasts, measured again at 14 sp in 296 dp. `anki_send_failed_message` and `anki_models_unavailable` take 294.0 dp on their second line; that is round 1's call, kept. Round 1 did not mention that `anki_permission_denied` is as tight: its first line 「アクセスが許可されていません。PlayTranslate」 is 295.2 dp, and at font scale 1.15 it needs a third line (the English stays on two lines up to 1.3). A shorter opening such as 「アクセス許可がありません。」 does not help: at 1.15 the unbreakable PlayTranslate still drops to line 2 and pushes the end to line 3. No change proposed; it fits at scale 1.
+- **Audio recording alert.** The fix comes first, PlayTranslate running is a state (起動している状態で), then one plain why. `\n\n` appears once.
+- **Yomitan.** 内蔵辞書; the subtitle fills its two lines of 182 dp; the two reworded keys lost only their clause.
+- **Translation services.** Only とDeepL, and only the last sentence, were added.
+- **Voice page.** 「サービスの設定」 byte-matches the row; 音声ID is the file's word.
+- **アプリで開く**, the ordinary label for this action.
+
+#### Verdict
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. I would ship the 57 values as they are. Not checked: nothing was seen on a device, and all widths are font measurements. The Android 13 wording (許可, アプリの権限) rests on round 1's AOSP check; I did not re-read AOSP (no browser this round).

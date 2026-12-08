@@ -346,6 +346,11 @@
     <string name="ask_status_asking">Soruluyor: <xliff:g id="service_name" example="Gemini">%1$s</xliff:g>…</string>
     <string name="ask_status_asking_unnamed">Soruluyor…</string>
     <string name="ask_answered_by"><xliff:g id="service_name" example="Gemini">%1$s</xliff:g> tarafından yanıtlandı</string>
+    <string name="ask_picker_title">Kimin yanıtlayacağını seçin</string>
+    <string name="ask_picker_message">Seçtiğiniz hizmet veya model bu soruyu yeniden yanıtlar. Ayarlarınız değişmez.</string>
+    <string name="ask_picker_header_online">Çevrimiçi AI hizmetleri</string>
+    <string name="ask_picker_header_offline">Cihaz üzerindeki modeller</string>
+    <string name="cd_choose_ask_service">Kimin yanıtlayacağını seç</string>
     <string name="ask_answer_cut">Bu yanıt uzunluk sınırına ulaştığı için kesildi.</string>
     <string name="ask_spoiler_warning">⚠ Yanıtlar gizli çeviriyi ele verebilir.</string>
     <string name="ask_out_of_scope"><xliff:g id="service_name" example="PlayTranslate Cloud">%1$s</xliff:g> yalnızca bu cümleyle ilgili soruları (anlamı, dil bilgisi veya sözcükleri gibi) yanıtlar.</string>
@@ -355,6 +360,24 @@
     <string name="ask_no_llm_message">Bu cümleyle ilgili sorunuz bir AI modeline gönderilir. Çeviri hizmetleri bölümünde çevrimiçi bir AI hizmeti ekleyin veya cihaz üzerindeki bir modeli açın.</string>
     <string name="ask_no_llm_open_services">Çeviri hizmetleri</string>
     <string name="ask_preset_grammar_breakdown">Dil bilgisi çözümlemesi</string>
+    <string name="cd_ask_add_question">Kayıtlı soru ekle</string>
+    <string name="ask_question_editor_new_title">Yeni kayıtlı soru</string>
+    <string name="ask_question_editor_edit_title">Kayıtlı soruyu düzenle</string>
+    <string name="ask_question_editor_title_hint">Başlık</string>
+    <string name="ask_question_editor_question_hint">Yakalanan metinle ilgili sorulacak soru</string>
+    <string name="ask_question_editor_delete">Sil</string>
+    <string name="ask_question_delete_title"><xliff:g id="title" example="Grammar breakdown">%1$s</xliff:g> silinsin mi?</string>
+    <string name="ask_question_delete_message">Bu işlem kayıtlı soruyu Soru sor bölümünden kaldırır.</string>
+    <string name="ask_question_delete_confirm">Sil</string>
+    <string name="ask_settings_header_saved">Kayıtlı sorular</string>
+    <string name="ask_settings_add_title">Kayıtlı soru ekle</string>
+    <string name="ask_settings_header_advanced">Gelişmiş</string>
+    <string name="ask_prompt_system_row_title">Tüm sorular için sistem istemi</string>
+    <string name="ask_prompt_system_row_subtitle">Her soruyla birlikte gönderilen talimatlar. Kayıtlı sorular, yazdığınız sorular ve bir sözcüğün açıklama düğmesi için geçerlidir.</string>
+    <string name="ask_prompt_word_row_title">Sözcük sorusu</string>
+    <string name="ask_prompt_word_row_subtitle">Bir sözcüğün açıklama düğmesine dokunduğunuzda sorulan soru. Yukarıdaki sistem istemi, her soruda olduğu gibi bu soruyla da gönderilir.</string>
+    <string name="ask_prompt_word_editor_title">Soru sor: Sözcük sorusu</string>
+    <string name="ask_prompt_system_editor_title">Soru sor: Sistem istemi</string>
     <string name="cd_word_explain">Bu cümledeki kullanımını açıkla</string>
     <string name="word_explain_title">Bu cümlede</string>
     <string name="word_explain_ask">Bu sözcüğün nasıl kullanıldığını açıkla</string>
@@ -419,6 +442,8 @@
 
     <string name="audio_recording_row_active">Ses kaydediliyor</string>
     <string name="audio_recording_row_failed">Ses kaydı başarısız oldu</string>
+    <string name="fast_path_alert_title">Ses kaydı hatası</string>
+    <string name="fast_path_alert_message">Ses kaydını düzeltmek için oyununuzu tamamen kapatın, ardından <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> zaten çalışırken oyunu yeniden açın.\n\nBazı oyunların sesi, yalnızca oyun açılmadan önce kayıt başlamışsa kaydedilebilir.</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          MEDIAPROJECTION OVERLAY-PERMISSION DIALOG
@@ -513,21 +538,19 @@
 
     <string name="anki_card_type_picker_loading">Kart türleri yükleniyor…</string>
 
-    <string name="anki_not_installed_title">Gözden geçirmek için bilgi kartı oluştur</string>
+    <string name="anki_page_description"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g>, sözcükler gibi bilgileri ezberlemeye yarayan popüler ve ücretsiz bir bilgi kartı uygulamasıdır. Aralıklı tekrar yöntemiyle çalışır: her kartı tam unutmak üzereyken size gösterir; böylece zor konuları sık, kolay konuları seyrek tekrar edersiniz.</string>
 
-    <string name="anki_not_installed_message">Oyun oynarken keşfettiğiniz sözcükleri kaydedin ve daha sonra gözden geçirin.\n\n<xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g>, çevrilen cümleleri, sözcükleri ve ekran görüntülerini, ücretsiz bir aralıklı tekrar bilgi kartı uygulaması olan <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>\'e doğrudan kaydedebilir.</string>
+    <string name="anki_app_row_label"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> Uygulaması</string>
 
-    <string name="anki_not_installed_get"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>\'i Edin</string>
+    <string name="anki_app_picker_message"><xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g>, kartları seçtiğiniz uygulamaya kaydeder.</string>
 
-    <string name="anki_permission_rationale_title"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> izni gerekli</string>
+    <string name="anki_download_button"><xliff:g id="anki_app_name" example="AnkiDroid">%1$s</xliff:g> uygulamasını indir</string>
 
-    <string name="anki_permission_rationale_message"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g>\'ye bilgi kartı eklemek için <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> uygulamasının <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>\'e erişim izni gerekir.\n\nBu izni vermek için Devam Et düğmesine dokunun.</string>
+    <string name="anki_allow_access_button">Erişime izin ver</string>
 
-    <string name="btn_continue">Devam Et</string>
+    <string name="anki_permission_denied">Erişime izin verilmedi. Bu izni <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> uygulamasının izinlerinden verebilirsiniz.</string>
 
-    <string name="anki_permission_denied">İzin reddedildi — <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> ayarlarından verin</string>
-
-    <string name="anki_no_deck_selected"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> içinde deste bulunamadı</string>
+    <string name="anki_no_deck_selected"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> uygulamanızda deste bulunamadı</string>
 
     <string name="anki_added_no_audio"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g>\'ye eklendi (ses kullanılamıyor)</string>
     <string name="anki_added_voice_fell_back"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g>\'ye eklendi (ses hizmeti kullanılamadı, cihazın sesi kullanıldı)</string>
@@ -544,15 +567,15 @@
 
     <string name="anki_send_failed_title">Kart eklenemedi</string>
 
-    <string name="anki_send_failed_message"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> kartı kabul etmedi. <xliff:g id="brand_ankidroid2" example="AnkiDroid">AnkiDroid</xliff:g> uygulamasının çalıştığından emin olun, ardından tekrar deneyin.</string>
+    <string name="anki_send_failed_message"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> uygulamanız kartı kabul etmedi. Çalıştığından emin olun ve tekrar deneyin.</string>
 
     <string name="anki_card_too_large_title">Kart çok büyük</string>
 
-    <string name="anki_card_too_large_prompt">Bu kartın sözlük tanımları <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> uygulamasına gönderilemeyecek kadar büyük. Tanımları düz metin olan sadeleştirilmiş bir kart kaydedilsin mi?</string>
+    <string name="anki_card_too_large_prompt">Bu kartın sözlük tanımları <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> uygulamasına gönderilemeyecek kadar büyük. Tanımları düz metin olan sadeleştirilmiş bir kart kaydedilsin mi?</string>
 
     <string name="anki_card_too_large_simplify">Sadeleştirerek kaydet</string>
 
-    <string name="anki_card_too_large_failed">Bu kart, tanımlar sadeleştirilmiş olsa bile <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> uygulamasının kabul edemeyeceği kadar büyük. Birkaç sözcük çıkarmayı veya cümleyi kısaltmayı deneyin.</string>
+    <string name="anki_card_too_large_failed">Bu kart, tanımlar sadeleştirilmiş olsa bile <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> uygulamasının kabul edemeyeceği kadar büyük. Birkaç sözcük çıkarmayı veya cümleyi kısaltmayı deneyin.</string>
     <string name="anki_notes_no_field_title">Notunuz için alan yok</string>
     <string name="anki_notes_no_field_message">Bu kart türünde Notlar ile eşlenmiş bir alan yok, bu yüzden notunuz karta kaydedilemez. Kart notunuz olmadan kaydedilsin mi?</string>
     <string name="anki_notes_no_field_save_anyway">Yine de kaydet</string>
@@ -619,6 +642,10 @@
 
     <string name="anki_game_audio_permission_denied">İzin reddedildi — oyun sesi kaydı kapalı kalır</string>
 
+    <string name="anki_audio_offer_title">Oyun sesi kaydedilsin mi?</string>
+
+    <string name="anki_audio_offer_message">PlayTranslate, yeni cümle kartlarının seslendirmeden bir kesit içerebilmesi için sesin son birkaç dakikasını saklayabilir. Bunu istediğiniz zaman ayarlardan değiştirebilirsiniz.</string>
+
     <string name="audio_source_game_name">Oyun sesi</string>
 
     <string name="audio_source_game_ready">Yakın zamanda oynadığınız oyundan</string>
@@ -641,7 +668,7 @@
 
     <string name="anki_card_type_pick_title">Kart Türü Seç</string>
 
-    <string name="anki_card_type_no_models"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> içinde kart türü bulunamadı</string>
+    <string name="anki_card_type_no_models"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> uygulamanızda kart türü bulunamadı</string>
 
     <string name="anki_card_type_stale_fallback">Kart türü artık mevcut değil; varsayılan kullanılıyor</string>
 
@@ -661,7 +688,7 @@
 
     <string name="anki_first_field_empty">Bu kartta “<xliff:g id="field_name" example="Key">%1$s</xliff:g>” alanı boş. <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>, notu tanımlamak için ilk alanı kullanır; bu nedenle her kartta bir değeri olmalıdır.</string>
 
-    <string name="anki_models_unavailable">Kart türlerine bakmak için <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> uygulamasına ulaşılamadı. Birazdan tekrar deneyin.</string>
+    <string name="anki_models_unavailable">Kart türlerine bakmak için <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> uygulamanıza ulaşılamadı. Birazdan tekrar deneyin.</string>
 
     <string name="anki_card_type_basic_no_mapping">Temel kart türleri alan eşlemesi gerektirmez — Ön ve Arka, bir sözcük mü yoksa cümle mi kaydettiğinize göre otomatik olarak doldurulur.</string>
 
@@ -732,7 +759,7 @@
     <string name="anki_content_glossary">Tanımlar (<xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> biçimi)</string>
     <string name="anki_content_glossary_desc">Vurgulanan sözcüğün tüm sözlüklerdeki tanımları, <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>\'ın yazdığı biçimde. <xliff:g id="brand_yomitan2" example="Yomitan">Yomitan</xliff:g> için hazırlanmış kart türlerine yöneliktir; örneğin <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>\'in “Glossary” alanı.</string>
     <string name="anki_content_glossary_primary">Ana sözlük (<xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> biçimi)</string>
-    <string name="anki_content_glossary_primary_desc">Vurgulanan sözcüğü içeren sözlüklerden yalnızca sıralamanızda ilk gelen, <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>\'ın yazdığı biçimde. Yerleşik sözlük en sona gelir. <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>\'in “MainDefinition” alanı için.</string>
+    <string name="anki_content_glossary_primary_desc">Vurgulanan sözcüğü içeren sözlüklerden yalnızca sıralamanızda ilk gelen, <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>\'ın yazdığı biçimde. <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>\'in “MainDefinition” alanı için.</string>
     <string name="anki_content_notes">Notlar</string>
     <string name="anki_content_notes_desc">Kaydetmeden önce karta eklediğiniz not. Not eklemezseniz boş kalır.</string>
 
@@ -805,7 +832,7 @@
          ═══════════════════════════════════════════════════════════════ -->
 
     <string name="llm_backend_api_key_label">API Anahtarı</string>
-    <string name="llm_backend_index_translate_note">Ücretsizdir, API anahtarı gerekmez. Bilibili tarafından işletilir ve bu hizmet için kullanım sınırı yayımlanmamıştır. Yakalanan metin, çeviri için Bilibili\'ye gönderilir.</string>
+    <string name="llm_backend_index_translate_note">Ücretsizdir, API anahtarı gerekmez. Bilibili tarafından işletilir ve bu hizmet için kullanım sınırı yayımlanmamıştır. Yakalanan metin, çeviri için Bilibili\'ye gönderilir. Bu metinle ilgili sorduğunuz sorular da oraya gönderilebilir.</string>
 
     <string name="llm_backend_model_label">Model</string>
 
@@ -849,7 +876,7 @@
 
     <string name="settings_llm_context_title">Son satırları bağlam olarak kullan</string>
 
-    <string name="settings_llm_context_subtitle">Yalnızca çevrimiçi. Zamirlerin ve adların daha tutarlı olması için çevrimiçi AI çevirmenlerine kaydedilen metnin son birkaç satırını verir.</string>
+    <string name="settings_llm_context_subtitle">Yalnızca çevrimiçi. Zamirlerin ve adların daha tutarlı olması için çevrimiçi AI çevirmenlerine ve DeepL\'e kaydedilen metnin son birkaç satırını verir.</string>
 
     <string name="llm_prompt_row_system_title">Sistem istemi</string>
 
@@ -864,6 +891,10 @@
     <string name="llm_prompt_row_batch_subtitle">Bulut hizmetlerinin tüm ekranı bir kerede çevirmek için kullandığı istem.</string>
 
     <string name="llm_prompt_reset">Sıfırla</string>
+
+    <string name="llm_prompt_reset_confirm_title">Bu istem sıfırlansın mı?</string>
+
+    <string name="llm_prompt_reset_confirm_message">Düzenlemelerinizin yerini yerleşik istem alır.</string>
 
     <string name="llm_prompt_keywords_header">Anahtar sözcükler</string>
 
@@ -881,9 +912,15 @@
 
     <string name="llm_prompt_kw_context_desc">Bağlam etkinken son satırlar</string>
 
+    <string name="llm_prompt_kw_context_translation_desc">Bağlam etkinken son satırlar ve aranan bir cümlenin çevresindeki ekran metni</string>
+
     <string name="llm_prompt_kw_count_desc">Toplu çevirideki ifade sayısı</string>
 
     <string name="llm_prompt_kw_strings_desc">Çevrilecek ifadeler, JSON dizisi olarak</string>
+
+    <string name="llm_prompt_kw_answer_language_desc">Yanıtların yazıldığı dil: İngilizce adı, kendi dilindeki adı ve kodu</string>
+
+    <string name="llm_prompt_kw_word_desc">Sorulan sözcük, okunuşu ve cümlede aldığı biçimlerle birlikte</string>
 
     <string name="llm_prompt_invalid_title">Bu istem kaydedilemiyor</string>
 
@@ -892,6 +929,8 @@
     <string name="llm_prompt_fatal_missing_text">İstem {text} içermelidir — aksi takdirde çevrilecek ifade modele hiç gönderilmez.</string>
 
     <string name="llm_prompt_fatal_missing_strings">İstem {strings} içermelidir — aksi takdirde çevrilecek ifadeler modele hiç gönderilmez.</string>
+
+    <string name="llm_prompt_fatal_missing_word">İstem {word} içermelidir — aksi takdirde modele hangi sözcüğü sorduğunuz hiç bildirilmez.</string>
 
     <string name="llm_prompt_warning_title">Bu istemi gözden geçirin</string>
 
@@ -1476,6 +1515,8 @@
 
     <string name="cd_close">Kapat</string>
 
+    <string name="cd_open_in_app">Uygulamada aç</string>
+
     <!-- ═══════════════════════════════════════════════════════════════
          REGION-PICKER ROW
          ═══════════════════════════════════════════════════════════════ -->
@@ -1660,11 +1701,17 @@
     <string name="settings_header_support">Destek</string>
 
     <string name="settings_header_configure">Yapılandır</string>
+    <string name="settings_header_learning">Dil öğrenimi</string>
     <string name="settings_cell_appearance">Görünüm</string>
     <string name="settings_cell_hotkeys">Kısayol tuşları</string>
     <string name="settings_cell_capture_overlay">Yakalama &amp; yer paylaşımı</string>
     <string name="settings_cell_anki">Anki Bilgi Kartları</string>
     <string name="settings_cell_translation_services">Çeviri hizmetleri</string>
+    <string name="settings_cell_ask">Soru sor</string>
+    <plurals name="settings_ask_summary">
+        <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> kayıtlı soru</item>
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> kayıtlı soru</item>
+    </plurals>
     <string name="settings_cell_tts">Metin okuma</string>
     <string name="settings_yomitan_empty_summary">Sözcük aramalarını geliştirmek için sözlük içe aktarın</string>
     <plurals name="settings_yomitan_count_summary">
@@ -1832,7 +1879,9 @@
     <string name="yomitan_no_space_title">Yeterli alan yok</string>
     <string name="yomitan_no_space_message">Bu sözlüğü içe aktarmak için yaklaşık <xliff:g id="needed" example="180 MB">%1$s</xliff:g> boş alan gerekir, ancak yalnızca <xliff:g id="available" example="42 MB">%2$s</xliff:g> kullanılabilir. Yer açıp tekrar deneyin.</string>
     <string name="yomitan_single_dict_title">Tanımları yalnızca tek bir sözlükten göster</string>
-    <string name="yomitan_single_dict_subtitle">Tanımlar, sonuç bulunan en yüksek öncelikli sözlükten gelir; yerleşik sözlük son seçenektir</string>
+    <string name="yomitan_single_dict_subtitle">Tanımlar, sonuç bulunan en yüksek öncelikli sözlükten gelir</string>
+    <string name="yomitan_builtin_title">Yerleşik sözlük</string>
+    <string name="yomitan_builtin_subtitle">Kapalıyken yalnızca sözcük başka sözlükte yoksa kullanılır</string>
     <string name="yomitan_styling_title">Sözlük stili</string>
     <string name="yomitan_styling_subtitle">Tanımları her sözlüğün kendi düzeni ve stiliyle gösterir. Bundan sonra içe aktarılan sözlükler için geçerlidir; her zaman düz metin kullanmak için kapatın</string>
     <string name="yomitan_auto_update_label">Otomatik güncelle</string>
@@ -2006,8 +2055,7 @@
 
     <string name="settings_anki_digest">Deste: <xliff:g id="deck_name" example="Vocabulary">%1$s</xliff:g> · Kart türü: <xliff:g id="card_type_name" example="Lapis sentence">%2$s</xliff:g></string>
     <string name="settings_anki_default">Varsayılan</string>
-    <string name="settings_anki_get_app_summary">AnkiDroid\'i Google Play\'den ücretsiz indirin</string>
-    <string name="settings_anki_grant_summary">AnkiDroid kullanmak için izin verin</string>
+    <string name="settings_anki_setup_summary">Sözcük ve cümleleri bilgi kartı yapın</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          SETTINGS — Text-to-Speech section
@@ -2283,6 +2331,7 @@
     <string name="voice_service_connect_subtitle">Kendi API anahtarınızla çevrimiçi bir AI sesi kullanın</string>
     <string name="voice_service_settings_row">Hizmet ayarları</string>
     <string name="voice_service_no_voices">Ses yok</string>
+    <string name="voice_service_no_voices_subtitle">Hizmet bu hesap için hiç ses listelemedi. Hizmetin sitesinde hesabınıza ses ekleyin veya Hizmet ayarları bölümünde ses kimliklerini yazın.</string>
     <string name="tts_no_engine_row_title">Metin okuma motoru yok</string>
     <string name="voice_service_failed_title">Ses hizmeti yanıt vermedi</string>
     <string name="voice_service_failure_auth">Hizmet API anahtarını reddetti.</string>

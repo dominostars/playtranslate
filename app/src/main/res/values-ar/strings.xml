@@ -352,6 +352,11 @@
     <string name="ask_status_asking">جارٍ طرح السؤال على <xliff:g id="service_name" example="Gemini">%1$s</xliff:g>…</string>
     <string name="ask_status_asking_unnamed">جارٍ طرح السؤال…</string>
     <string name="ask_answered_by">تمت الإجابة بواسطة <xliff:g id="service_name" example="Gemini">%1$s</xliff:g></string>
+    <string name="ask_picker_title">اختيار مَن يجيب</string>
+    <string name="ask_picker_message">يُعاد طرح هذا السؤال على ما تختاره. تبقى إعداداتك كما هي.</string>
+    <string name="ask_picker_header_online">خدمات الذكاء الاصطناعي عبر الإنترنت</string>
+    <string name="ask_picker_header_offline">النماذج العاملة على الجهاز</string>
+    <string name="cd_choose_ask_service">اختيار مَن يجيب</string>
     <string name="ask_answer_cut">بلغت هذه الإجابة الحد الأقصى للطول، فقُطعت قبل اكتمالها.</string>
     <string name="ask_spoiler_warning">⚠ قد تكشف الإجابات الترجمة المخفية.</string>
     <string name="ask_out_of_scope">لا تجيب خدمة <xliff:g id="service_name" example="PlayTranslate Cloud">%1$s</xliff:g> إلا عن الأسئلة المتعلقة بهذه الجملة، مثل معناها أو قواعدها أو مفرداتها.</string>
@@ -361,6 +366,24 @@
     <string name="ask_no_llm_message">ترسل ميزة «اسأل» سؤالك عن هذه الجملة إلى نموذج ذكاء اصطناعي. أضف خدمة ذكاء اصطناعي عبر الإنترنت، أو فعّل نموذجًا يعمل على الجهاز، من «خدمات الترجمة».</string>
     <string name="ask_no_llm_open_services">خدمات الترجمة</string>
     <string name="ask_preset_grammar_breakdown">تحليل نحوي</string>
+    <string name="cd_ask_add_question">إضافة سؤال محفوظ</string>
+    <string name="ask_question_editor_new_title">سؤال محفوظ جديد</string>
+    <string name="ask_question_editor_edit_title">تعديل السؤال المحفوظ</string>
+    <string name="ask_question_editor_title_hint">العنوان</string>
+    <string name="ask_question_editor_question_hint">السؤال المراد طرحه عن النص الملتقَط</string>
+    <string name="ask_question_editor_delete">حذف</string>
+    <string name="ask_question_delete_title">حذف «<xliff:g id="title" example="Grammar breakdown">%1$s</xliff:g>»؟</string>
+    <string name="ask_question_delete_message">يؤدي هذا إلى إزالة السؤال المحفوظ من قسم «اسأل».</string>
+    <string name="ask_question_delete_confirm">حذف</string>
+    <string name="ask_settings_header_saved">الأسئلة المحفوظة</string>
+    <string name="ask_settings_add_title">إضافة سؤال محفوظ</string>
+    <string name="ask_settings_header_advanced">خيارات متقدمة</string>
+    <string name="ask_prompt_system_row_title">موجّه النظام لكل الأسئلة</string>
+    <string name="ask_prompt_system_row_subtitle">التعليمات المُرسَلة مع كل سؤال: الأسئلة المحفوظة، والأسئلة التي تكتبها، وزر شرح الكلمة.</string>
+    <string name="ask_prompt_word_row_title">سؤال الكلمة</string>
+    <string name="ask_prompt_word_row_subtitle">السؤال الذي يُطرَح عند الضغط على زر شرح الكلمة. يُرسَل معه موجّه النظام أعلاه، كما هو الحال مع كل سؤال.</string>
+    <string name="ask_prompt_word_editor_title">سؤال الكلمة في «اسأل»</string>
+    <string name="ask_prompt_system_editor_title">موجّه النظام في «اسأل»</string>
     <string name="cd_word_explain">شرح الكلمة في هذه الجملة</string>
     <string name="word_explain_title">في هذه الجملة</string>
     <string name="word_explain_ask">شرح استخدام هذه الكلمة</string>
@@ -419,6 +442,8 @@
 
     <string name="audio_recording_row_active">جارٍ تسجيل الصوت</string>
     <string name="audio_recording_row_failed">فشل تسجيل الصوت</string>
+    <string name="fast_path_alert_title">خطأ في تسجيل الصوت</string>
+    <string name="fast_path_alert_message">لإصلاح تسجيل الصوت، أغلق لعبتك تمامًا، ثم افتحها مجددًا بينما يعمل <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> بالفعل.\n\nتشغّل بعض الألعاب الصوت بطريقة لا يمكن تسجيلها إلا إذا كان التسجيل مفعّلًا قبل فتح اللعبة.</string>
 
     <!-- ═══ MEDIAPROJECTION OVERLAY-PERMISSION DIALOG ═══ -->
 
@@ -503,21 +528,19 @@
 
     <string name="anki_card_type_picker_loading">جارٍ تحميل أنواع البطاقات…</string>
 
-    <string name="anki_not_installed_title">إنشاء بطاقة للمراجعة</string>
+    <string name="anki_page_description">يُعد <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> تطبيقًا مجانيًا وشائعًا للبطاقات التعليمية، يساعدك على تذكّر أشياء مثل المفردات. يعتمد على التكرار المتباعد، إذ يعرض عليك كل بطاقة حين توشك على نسيانها، فتراجع المادة الصعبة كثيرًا والسهلة نادرًا.</string>
 
-    <string name="anki_not_installed_message">احفظ الكلمات التي تكتشفها أثناء اللعب وراجعها لاحقًا.\n\nيمكن لـ <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> حفظ الجمل المترجمة والمفردات ولقطات الشاشة مباشرةً في <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>، وهو تطبيق مجاني لبطاقات التكرار المتباعد.</string>
+    <string name="anki_app_row_label">تطبيق <xliff:g id="brand_anki" example="Anki">Anki</xliff:g></string>
 
-    <string name="anki_not_installed_get">الحصول على <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_app_picker_message">اختر التطبيق الذي يحفظ فيه <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> البطاقات.</string>
 
-    <string name="anki_permission_rationale_title">إذن <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> مطلوب</string>
+    <string name="anki_download_button">تنزيل <xliff:g id="anki_app_name" example="AnkiDroid">%1$s</xliff:g></string>
 
-    <string name="anki_permission_rationale_message">لإضافة بطاقات إلى <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>، يحتاج <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> إلى إذن للوصول إلى <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>.\n\nاضغط على متابعة لمنح هذا الإذن.</string>
+    <string name="anki_allow_access_button">السماح بالوصول</string>
 
-    <string name="btn_continue">متابعة</string>
+    <string name="anki_permission_denied">لم يُسمح بالوصول. يمكنك السماح به في أذونات تطبيق <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g>.</string>
 
-    <string name="anki_permission_denied">تم رفض الإذن — امنحه في إعدادات <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
-
-    <string name="anki_no_deck_selected">لم يتم العثور على أي مجموعات في <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_no_deck_selected">لم يتم العثور على أي مجموعات في تطبيق <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> لديك</string>
 
     <string name="anki_added_no_audio">تمت الإضافة إلى <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> (الصوت غير متاح)</string>
     <string name="anki_added_voice_fell_back">تمت الإضافة إلى <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> (خدمة الصوت غير متاحة، فاستُخدم صوت الجهاز)</string>
@@ -534,15 +557,15 @@
 
     <string name="anki_send_failed_title">تعذّرت إضافة البطاقة</string>
 
-    <string name="anki_send_failed_message">لم يقبل <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> البطاقة. تأكد من أن <xliff:g id="brand_ankidroid2" example="AnkiDroid">AnkiDroid</xliff:g> قيد التشغيل، ثم حاول مرة أخرى.</string>
+    <string name="anki_send_failed_message">لم يقبل تطبيق <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> لديك البطاقة. تأكد من أنه قيد التشغيل، ثم حاول مرة أخرى.</string>
 
     <string name="anki_card_too_large_title">البطاقة كبيرة جدًا</string>
 
-    <string name="anki_card_too_large_prompt">تعريفات القاموس في هذه البطاقة أكبر من أن تُرسَل إلى <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>. حفظ بطاقة مبسّطة تعريفاتها بالنص العادي؟</string>
+    <string name="anki_card_too_large_prompt">تعريفات القاموس في هذه البطاقة أكبر من أن تُرسَل إلى <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>. حفظ بطاقة مبسّطة تعريفاتها بالنص العادي؟</string>
 
     <string name="anki_card_too_large_simplify">حفظ بطاقة مبسّطة</string>
 
-    <string name="anki_card_too_large_failed">هذه البطاقة أكبر من أن يقبلها <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>، حتى بتعريفات مبسّطة. جرّب إزالة بعض الكلمات أو اختصار الجملة.</string>
+    <string name="anki_card_too_large_failed">هذه البطاقة أكبر من أن يقبلها <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>، حتى بتعريفات مبسّطة. جرّب إزالة بعض الكلمات أو اختصار الجملة.</string>
     <string name="anki_notes_no_field_title">لا يوجد حقل لملاحظتك</string>
     <string name="anki_notes_no_field_message">لا يحتوي نوع البطاقة هذا على حقل مُعيَّن لمحتوى «الملاحظات»، لذا لا يمكن حفظ ملاحظتك في البطاقة. حفظ البطاقة بدونها؟</string>
     <string name="anki_notes_no_field_save_anyway">الحفظ على أي حال</string>
@@ -605,6 +628,10 @@
 
     <string name="anki_game_audio_permission_denied">تم رفض الإذن — يبقى تسجيل صوت اللعبة معطّلًا</string>
 
+    <string name="anki_audio_offer_title">تسجيل صوت اللعبة؟</string>
+
+    <string name="anki_audio_offer_message">يمكن لـ PlayTranslate الاحتفاظ بآخر بضع دقائق من الصوت، لتتضمن بطاقات الجمل الجديدة مقطعًا من الصوت الأصلي للجملة. يمكنك تغيير ذلك من الإعدادات في أي وقت.</string>
+
     <string name="audio_source_game_name">صوت اللعبة</string>
 
     <string name="audio_source_game_ready">من جلسة اللعب الأخيرة</string>
@@ -625,7 +652,7 @@
 
     <string name="anki_card_type_pick_title">اختيار نوع البطاقة</string>
 
-    <string name="anki_card_type_no_models">لم يتم العثور على أنواع بطاقات في <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_card_type_no_models">لم يتم العثور على أنواع بطاقات في تطبيق <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> لديك</string>
 
     <string name="anki_card_type_stale_fallback">نوع البطاقة لم يعد موجودًا؛ يتم استخدام الافتراضي</string>
 
@@ -645,7 +672,7 @@
 
     <string name="anki_first_field_empty">الحقل «<xliff:g id="field_name" example="Key">%1$s</xliff:g>» فارغ في هذه البطاقة. يستخدم <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> الحقل الأول للتعرّف على الملحوظة، لذا يجب أن يحتوي على قيمة في كل بطاقة.</string>
 
-    <string name="anki_models_unavailable">تعذّر الوصول إلى <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> لجلب أنواع البطاقات. حاول مرة أخرى بعد قليل.</string>
+    <string name="anki_models_unavailable">تعذّر الوصول إلى تطبيق <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> لديك لجلب أنواع البطاقات. حاول مرة أخرى بعد قليل.</string>
 
     <string name="anki_card_type_basic_no_mapping">أنواع البطاقات الأساسية لا تحتاج إلى تعيين حقول — تتم تعبئة الوجه الأمامي والخلفي تلقائيًا بناءً على ما إذا كنت تحفظ كلمة أو جملة.</string>
 
@@ -716,7 +743,7 @@
     <string name="anki_content_glossary">التعريفات (بتنسيق <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>)</string>
     <string name="anki_content_glossary_desc">تعريفات كل القواميس للكلمة المميَّزة، مكتوبةً بالطريقة التي يكتبها بها <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>. لحقول أنواع البطاقات المصمَّمة لـ <xliff:g id="brand_yomitan2" example="Yomitan">Yomitan</xliff:g>، مثل حقل «Glossary» في <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
     <string name="anki_content_glossary_primary">القاموس الرئيسي (بتنسيق <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>)</string>
-    <string name="anki_content_glossary_primary_desc">تعريفات قاموس واحد فقط، هو أول قاموس في ترتيبك يحتوي على الكلمة المميَّزة، مكتوبةً بالطريقة التي يكتبها بها <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>. يأتي القاموس المدمج في آخر الترتيب. لحقل «MainDefinition» في <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
+    <string name="anki_content_glossary_primary_desc">تعريفات قاموس واحد فقط، هو أول قاموس في ترتيبك يحتوي على الكلمة المميَّزة، مكتوبةً بالطريقة التي يكتبها بها <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>. لحقل «MainDefinition» في <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
     <string name="anki_content_notes">الملاحظات</string>
     <string name="anki_content_notes_desc">الملاحظة التي تكتبها على البطاقة قبل حفظها. يبقى الحقل فارغًا إذا لم تكتب أي ملاحظة.</string>
 
@@ -779,7 +806,7 @@
     <!-- ═══ GENERIC LLM BACKEND SETTINGS ═══ -->
 
     <string name="llm_backend_api_key_label">مفتاح API</string>
-    <string name="llm_backend_index_translate_note">الخدمة مجانية ولا تتطلب مفتاح API. تديرها Bilibili، ولا تنشر أي حدود لاستخدامها. يُرسَل النص الملتقَط إلى Bilibili لترجمته.</string>
+    <string name="llm_backend_index_translate_note">الخدمة مجانية ولا تتطلب مفتاح API. تديرها Bilibili، ولا تنشر أي حدود لاستخدامها. يُرسَل النص الملتقَط إلى Bilibili لترجمته. وقد تُرسَل إليها أيضًا الأسئلة التي تطرحها عنه.</string>
 
     <string name="llm_backend_model_label">النموذج</string>
 
@@ -820,7 +847,7 @@
     <string name="settings_header_advanced_llm">التكوين المتقدم للذكاء الاصطناعي</string>
 
     <string name="settings_llm_context_title">استخدام الأسطر الأخيرة كسياق</string>
-    <string name="settings_llm_context_subtitle">عبر الإنترنت فقط. امنح مترجِمات الذكاء الاصطناعي عبر الإنترنت آخر بضعة أسطر من النص المسجَّل للحصول على ضمائر وأسماء أكثر اتساقًا.</string>
+    <string name="settings_llm_context_subtitle">عبر الإنترنت فقط. امنح مترجِمات الذكاء الاصطناعي عبر الإنترنت وخدمة DeepL آخر بضعة أسطر من النص المسجَّل للحصول على ضمائر وأسماء أكثر اتساقًا.</string>
 
     <string name="llm_prompt_row_system_title">موجّه النظام</string>
     <string name="llm_prompt_row_system_subtitle">الشخصية والتعليمات المُرسَلة إلى مترجِمات الذكاء الاصطناعي، السحابية والعاملة على الجهاز.</string>
@@ -830,6 +857,8 @@
     <string name="llm_prompt_row_batch_subtitle">الطلب الذي تستخدمه الخدمات السحابية لترجمة شاشة كاملة دفعةً واحدة.</string>
 
     <string name="llm_prompt_reset">إعادة تعيين</string>
+    <string name="llm_prompt_reset_confirm_title">إعادة تعيين هذا الموجّه؟</string>
+    <string name="llm_prompt_reset_confirm_message">سيحلّ الموجّه المدمج محلّ تعديلاتك.</string>
     <string name="llm_prompt_keywords_header">الكلمات المفتاحية</string>
     <string name="llm_prompt_save_anyway">الحفظ على أي حال</string>
 
@@ -839,13 +868,17 @@
     <string name="llm_prompt_kw_target_code_desc">رمز اللغة الهدف، مثل en</string>
     <string name="llm_prompt_kw_text_desc">النص المراد ترجمته</string>
     <string name="llm_prompt_kw_context_desc">الأسطر الأخيرة، عند تفعيل السياق</string>
+    <string name="llm_prompt_kw_context_translation_desc">الأسطر الأخيرة عند تفعيل السياق، ونص الشاشة المحيط بالجملة التي تبحث عنها</string>
     <string name="llm_prompt_kw_count_desc">عدد العبارات في الدفعة</string>
     <string name="llm_prompt_kw_strings_desc">العبارات المراد ترجمتها، على شكل مصفوفة JSON</string>
+    <string name="llm_prompt_kw_answer_language_desc">لغة الإجابات: اسمها الإنجليزي واسمها بلغتها ورمزها</string>
+    <string name="llm_prompt_kw_word_desc">الكلمة التي تسأل عنها، مع قراءتها وصيغها الواردة في الجملة</string>
 
     <string name="llm_prompt_invalid_title">تعذّر حفظ هذا الموجّه</string>
     <string name="llm_prompt_fatal_blank">لا يمكن أن يكون الموجّه فارغًا.</string>
     <string name="llm_prompt_fatal_missing_text">يجب أن يتضمن الموجّه {text} — فبدون ذلك، لن تُرسَل العبارة المراد ترجمتها إلى النموذج أبدًا.</string>
     <string name="llm_prompt_fatal_missing_strings">يجب أن يتضمن الموجّه {strings} — فبدون ذلك، لن تُرسَل العبارات المراد ترجمتها إلى النموذج أبدًا.</string>
+    <string name="llm_prompt_fatal_missing_word">يجب أن يتضمن الموجّه {word} — فبدون ذلك، لن يُبلَّغ النموذج أبدًا بالكلمة التي سألت عنها.</string>
 
     <string name="llm_prompt_warning_title">راجِع هذا الموجّه</string>
     <string name="llm_prompt_advisory_missing_source">لا يوجد {source} أو {source_code}: لن يُبلَّغ النموذج باللغة التي يترجم منها.</string>
@@ -1379,6 +1412,8 @@
 
     <string name="cd_close">إغلاق</string>
 
+    <string name="cd_open_in_app">فتح في التطبيق</string>
+
     <!-- ═══ REGION-PICKER ROW — per-row icon contentDescriptions ═══ -->
 
     <string name="cd_drag_to_reorder">اسحب لإعادة الترتيب</string>
@@ -1549,11 +1584,21 @@
     <string name="settings_header_support">الدعم</string>
 
     <string name="settings_header_configure">التكوين</string>
+    <string name="settings_header_learning">تعلّم اللغة</string>
     <string name="settings_cell_appearance">المظهر</string>
     <string name="settings_cell_hotkeys">الاختصارات</string>
     <string name="settings_cell_capture_overlay">الالتقاط والتراكب</string>
     <string name="settings_cell_anki">بطاقات Anki</string>
     <string name="settings_cell_translation_services">خدمات الترجمة</string>
+    <string name="settings_cell_ask">اسأل</string>
+    <plurals name="settings_ask_summary">
+        <item quantity="zero"><xliff:g id="count" example="0">%d</xliff:g> سؤال محفوظ</item>
+        <item quantity="one">سؤال محفوظ واحد</item>
+        <item quantity="two">سؤالان محفوظان</item>
+        <item quantity="few"><xliff:g id="count" example="3">%d</xliff:g> أسئلة محفوظة</item>
+        <item quantity="many"><xliff:g id="count" example="11">%d</xliff:g> سؤالًا محفوظًا</item>
+        <item quantity="other"><xliff:g id="count" example="100">%d</xliff:g> سؤال محفوظ</item>
+    </plurals>
     <string name="settings_cell_tts">تحويل النص إلى كلام</string>
 
     <string name="settings_yomitan_empty_summary">استورد قواميس لتحسين البحث عن الكلمات</string>
@@ -1777,7 +1822,11 @@
 
     <string name="yomitan_single_dict_title">عرض التعريفات من قاموس واحد فقط</string>
 
-    <string name="yomitan_single_dict_subtitle">تأتي التعريفات من القاموس ذي الأولوية الأعلى الذي يحتوي على نتائج؛ والقاموس المدمج هو الحل البديل الأخير</string>
+    <string name="yomitan_single_dict_subtitle">تأتي التعريفات من القاموس ذي الأولوية الأعلى الذي يحتوي على نتائج</string>
+
+    <string name="yomitan_builtin_title">القاموس المدمج</string>
+
+    <string name="yomitan_builtin_subtitle">عند إيقافه، لا يُستخدم إلا للكلمات غير الموجودة في أي قاموس آخر</string>
 
     <string name="yomitan_styling_title">تنسيق القاموس</string>
 
@@ -2017,8 +2066,7 @@
 
     <string name="settings_anki_digest">المجموعة <xliff:g id="deck_name" example="Vocabulary">%1$s</xliff:g> · نوع البطاقة <xliff:g id="card_type_name" example="Lapis sentence">%2$s</xliff:g></string>
     <string name="settings_anki_default">افتراضي</string>
-    <string name="settings_anki_get_app_summary">نزّل AnkiDroid مجانًا من Google Play</string>
-    <string name="settings_anki_grant_summary">امنح الأذونات لاستخدام AnkiDroid</string>
+    <string name="settings_anki_setup_summary">احفظ الكلمات والجمل كبطاقات تعليمية</string>
 
     <!-- ═══ SETTINGS — Text-to-Speech section ═══ -->
 
@@ -2283,6 +2331,7 @@
     <string name="voice_service_connect_subtitle">استخدم صوت ذكاء اصطناعي عبر الإنترنت بمفتاح API الخاص بك</string>
     <string name="voice_service_settings_row">إعدادات الخدمة</string>
     <string name="voice_service_no_voices">لا توجد أصوات</string>
+    <string name="voice_service_no_voices_subtitle">لم تُدرج الخدمة أي أصوات لهذا الحساب. أضف أصواتًا إلى حسابك على موقع الخدمة، أو اكتب معرّفات الأصوات في «إعدادات الخدمة».</string>
     <string name="tts_no_engine_row_title">لا يوجد محرك تحويل نص إلى كلام</string>
     <string name="voice_service_failed_title">لم تستجب خدمة الصوت</string>
     <string name="voice_service_failure_auth">رفضت الخدمة مفتاح API.</string>

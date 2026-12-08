@@ -1342,3 +1342,172 @@ None.
 ### Verdict
 
 **PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Nothing for the coordinator to decide.
+
+## Delta review 2026-12-08 (Ask answer picker, saved questions and the Ask settings page, the Anki page for any Anki app, the audio recording alert, the built-in dictionary row: 46 new keys, 11 changed, 8 orphans removed)
+
+Mechanical layer: `mech.py values-zh-rCN` -> `values-zh-rCN: 0 problems, 0 notes` (57 keys); `widths.py values-zh-rCN` -> `HARD rows over budget: 0`, and no SOFT row is marked `wide`. `git diff` on the file: the 46 new keys inserted, the 11 changed keys reworked in place, and the 8 orphans gone (`anki_not_installed_title` / `_message` / `_get`, `anki_permission_rationale_title` / `_message`, `btn_continue`, `settings_anki_get_app_summary`, `settings_anki_grant_summary`: 0 occurrences in English, in this file and in the code). Nothing else in the file changed. **No 🛑 issues.**
+
+### Findings
+
+| name | severity | current | suggested | note |
+|---|---|---|---|---|
+| ask_prompt_system_row_subtitle | ⚠️ | 随每个问题一起发送的指令，无论是常用问题、你输入的问题，还是单词的解释按钮。 | 随每个问题一起发送的指令，无论是常用问题、你输入的问题，还是通过单词的解释按钮提出的问题。 | Under 无论是 X、Y，还是 Z, all three items must be kinds of 问题. The third item is a button (单词的解释按钮), so the sentence says a question can be a button. The English list has the same shortcut, but Chinese grammar shows it. The fix names the question asked through that button, in the words of the row right under it (`ask_prompt_word_row_subtitle` 点按单词的解释按钮时提出的问题). The subtitle wraps (`settings_row_nav` `tvRowSubtitle` has no maxLines; `AskSettingsActivity.wireNavRow` sets none), so the extra length costs nothing. **Carry to zh-rHK:** 隨每個問題一起傳送的指令，無論是常用問題、你輸入的問題，還是透過詞語的解釋按鈕提出的問題。 |
+| fast_path_alert_message | 💬 | 要修复音频录制，请彻底关闭游戏，然后在 PlayTranslate 已经运行的情况下重新打开它。\n\n有些游戏播放音频的方式，只有在游戏打开前就已开启录制，才能被录下来。 | 要修复音频录制，请彻底关闭游戏，然后在 PlayTranslate 已经运行的情况下重新打开游戏。\n\n有些游戏播放的音频，只有在游戏打开前就已开启录制，才能被录下来。 | Two fixes, nothing added. (1) 它 comes right after PlayTranslate, so a quick reader can take it as "reopen PlayTranslate". Naming the game removes that reading, and Chinese repeats a noun more readily than English. zh-rHK already says 重新開啟遊戲. (2) In 播放音频的方式…才能被录下来, what gets recorded is the 方式 ("the way"), but a way cannot be recorded; the audio is what is recorded. 有些游戏播放的音频 keeps "play" and "some games" and stays one plain sentence. The PlayTranslate span is unchanged, as is the one `\n\n`. **Carry to zh-rHK:** 重新開啟遊戲 is already there; the second paragraph becomes 有些遊戲播放的音訊，只有在遊戲啟動前已開啟錄製，才能被錄下來。 |
+
+Counts: 0 🛑, 0 ❌, 1 ⚠️, 1 💬.
+
+### Clean areas (checked, no findings)
+
+All 57 values were read by screen, each beside its existing neighbours, with real values in every placeholder. Nothing was seen on a device.
+
+**1. The Ask answer picker, as one alert.** It reads: title 选择由谁回答, message 你选择的 AI 会重新回答这个问题。你的设置保持不变。, headers 在线 AI 服务 / 设备端模型 over the lists, then 取消.
+- The message mirrors `translation_picker_message` (你选择的服务会重新翻译这段文字。你的设置保持不变。) sentence for sentence. Its second sentence is the twin's byte for byte.
+- 你选择的 AI fits an online service and an on-device model alike: "AI" is the file's one word for both (`service_llm_badge`, `ask_no_llm_message`). 你选择的服务 would have fit only the first list.
+- The headers are the exact wording of `ask_no_llm_message` (在线 AI 服务, 设备端模型), not the Translation services headers 在线翻译 / 离线翻译. They measure 70 and 62 dp of 232.
+- 选择由谁回答 is a natural verb-plus-clause title. As the gear's spoken name (`cd_choose_ask_service`, the same text), TalkBack reads 由 Gemini 回答, then 选择由谁回答.
+
+**2. Saved questions.** The translator's 常用问题 holds, tested three ways:
+- *The list it names holds the app's own questions too.* `AskPresets.all` puts the built-in questions (语法解析) first, then the user's. So the settings summary on a fresh install reads 1 个常用问题, and the list opens with a question the user never saved. 常用问题 is right for that; 已保存的问题 would not be.
+- *The FAQ worry.* The file has no 常见问题 anywhere. 常用问题 is only ever a header over 添加常用问题 or a noun inside a sentence, never where an FAQ link could be. The near-homograph does not mislead.
+- *The alternative.* 快捷问题 ("quick questions") was weighed and gives no clear gain.
+
+The term is the same in all eight keys that have it (`cd_ask_add_question` = `ask_settings_add_title` 添加常用问题, 新建 / 编辑常用问题, 此常用问题, the header, the summary, the system row's subtitle).
+
+The editor page:
+- Titles 新建常用问题 / 编辑常用问题: 132 dp, against 296 / 232 dp, and 228 dp while typing. Short enough for the 16 sp header over a game.
+- Hint 标题 for the button's short name.
+- Hint 关于截取到的文字要问的问题 uses the file's capture phrase 截取到的文字 (`history_hide_translations_toggle_subtitle`, `llm_backend_index_translate_note`) and does not say 句子.
+- Delete is 删除 on the icon and the red button (`history_action_delete`, `yomitan_delete_confirm`).
+
+The delete alert, read as one: 删除“语法解析”？ / 这会将此常用问题从“提问”部分移除。 / 删除.
+- The quotes around the user's title follow the file's “%1$s” for user-named things (`anki_first_field_empty`). They also avoid both bad seams: 删除 语法解析 would put a space between Han runs, and 删除语法解析 runs the title into the verb. With a Latin title it reads 删除“Grammar breakdown”？.
+- The body's 移除 for "removes … from" and the button's 删除 follow the English split and the file's own 这会将该服务从列表中移除 (`tr_service_remove_message`).
+- “提问” is `section_ask` byte for byte. The file had no earlier way of naming a results section in a sentence; 部分 is the plain word.
+
+**3. The Ask settings page.**
+- 语言学习 sits between 配置 and 工具 as a short noun header.
+- `settings_cell_ask` 提问 = `section_ask`. As the toolbar title it is 44 dp.
+- The summary is `other` only (the CLDR set for zh), with the measure word 个. It reads 0 个常用问题, 1 个常用问题, 3 个常用问题, 21 个常用问题. The 12-question form is 83 dp of 216.
+- 高级 is `voice_service_advanced_header`.
+- 适用于所有问题的系统提示词 (195 of 264 dp) uses `llm_prompt_row_system_title` 系统提示词, with "for all questions" bound to the prompt.
+- 单词问题 under 高级, with its subtitle 点按单词的解释按钮时提出的问题。…, reads as the question asked about a word. Read as a settings row under a system prompt, it cannot read as "a vocabulary problem", "a question's word" or "a spoken question". The subtitle's 上方的系统提示词 points at the row right above it, and its 解释 is `cd_word_explain`'s verb.
+
+**The four editor titles** (the brief's main judgement):
+- 提问功能的系统提示词 is 220 dp and 提问功能的单词问题 is 198 dp, against the 244 dp the RESET action (重置, short) leaves on a 360 dp phone. Both are whole titles and both fit, so nothing was cut.
+- 提问功能 is how the file already names the section in running text (`ask_no_llm_title` 提问功能需要 AI 模型, `ask_no_llm_message`). It cannot be read as an order to ask, which a bare 提问 in front of 系统提示词 could be.
+- The system-prompt title tells the page apart from the Translation services 系统提示词. The word title names the question asked about a word.
+- The sibling 翻译提示词 is 110 dp in the same bar.
+
+**4. The prompt editor.**
+- 重置此提示词？ takes `llm_prompt_reset` 重置. 你的修改将被替换为内置提示词。 uses 修改 (`llm_prompt_discard_message`) and 内置 (`dictionary_title_builtin`).
+- The context legend line extends its sibling word for word: 启用上下文时的最近几行文本，以及所查句子周围的屏幕文字.
+- The answer-language line follows the 目标语言的英文名称 pattern: 回答所用的语言：英文名称、该语言自身的名称和代码.
+- 所问的单词，及其读音和在句中的词形 uses 读音, the pronunciation reading (`anki_content_reading` 单词读音), not the act of reading. Its 词形 is `word_detail_group_forms`.
+- The fatal line is built like `llm_prompt_fatal_missing_strings` (——否则…), with a literal {word}.
+
+**5. The Anki page.**
+- The explainer uses the retired string's 间隔重复 and says what Anki is and why its reviews work, plainly.
+- The row and alert title are Anki 应用, and the line under it is 选择 PlayTranslate 保存卡片的应用。 (a locative relative clause, like 我存钱的银行), over buttons AnkiDroid / kuma3 Anki / 取消 (`AnkiAppPicker.populate`).
+- The download button reads 下载 AnkiDroid / 下载 kuma3 Anki (120 of 284 dp).
+- **Android wording, now checked:** I fetched AOSP PermissionController `res/values-zh-rCN/strings.xml` (main). The prompt's buttons are `grant_dialog_button_allow` 允许 / `grant_dialog_button_deny` 不允许, so the button 允许访问 uses the system's verb (and matches the file's 允许访问相机). The per-app permissions page is `app_permissions` 应用权限, so the toast's “应用权限” is Android's name for it. That this string is that page's title is from memory, not seen on a device.
+- 访问未获允许 echoes 允许 / 不允许. The toast is 2 lines of 2 at 296 dp.
+- 你的 Anki 应用 is one phrase in all four keys. The three 2-line toasts fit: 1, 2 and 2 lines.
+- In `anki_send_failed_message`, 请确保它正在运行 replaces the second brand naturally.
+- The two too-large keys changed only the span, and 无法发送到 Anki。 / Anki 无法接受 still read right.
+- The audio offer, as one alert: 录制游戏音频？ (the switch title `anki_game_audio_row_title` as a question) / PlayTranslate 能保留最近几分钟的音频，让新的句子卡片附带语音台词的片段。你随时可以在设置中更改。 / 录制音频 / 取消. It reuses the switch subtitle's 最近几分钟 and 语音台词, and the file's 你随时可以在设置中… (`slow_ocr_prompt_message`).
+- 将单词和句子保存为抽认卡 is 156 of 216 dp, so it is whole where English is cut.
+
+**6. The audio recording alert.** 音频录制出错 sits beside `audio_recording_row_failed` 音频录制失败: game-audio recording, not screen recording. The body is fix first, then one plain why, with no audio terms. 彻底关闭 says "close for good", and 已经运行的情况下 gives a state the reader is already in, not a step. Only 它 and 方式 are findings.
+
+**7. Yomitan.**
+- 内置词典 = `dictionary_title_builtin` (60 of 182 dp).
+- 关闭后，仅用于其他词典均未收录的单词 says what turning the switch off does, in 2 lines of 2.
+- The two reworded keys lost exactly their clause: 内置词典排在最后。 in one, ；内置词典作为最后的后备 in the other, which keeps its final 。. Nothing else moved.
+
+**8. Translation services.** Only 和 DeepL was added, after 在线 AI 翻译器. The added last sentence, 你针对这些文字提出的问题也可能会发送给 Bilibili。, keeps Bilibili in Latin, and the rest is unchanged.
+
+**9. Text-to-speech.** “服务设置” byte-matches `voice_service_settings_row`, and 语音 ID is `voice_service_manual_voices_label`. 账号 is the file's word for an account at an online service (`service_account_required` 需要账号 on the Translation services page). 账户 stays with the billing notices (翻译服务账户).
+
+**10.** 在应用中打开 is the standard spoken label, beside `cd_close` 关闭.
+
+### Source-side notes
+
+- `ask_prompt_system_row_subtitle`: the English lists "a word's explain button" among kinds of question. English tolerates it; languages that require the list items to agree do not, which is how the zh slip in Findings came about. The English could say "questions from a word's explain button".
+
+### Simplified Chinese appendix
+
+**Script, register and spacing**, checked by a script over the 57 values, with each `<xliff:g>` span counted as one unit:
+- Every Han character is in GB2312.
+- No 您, no straight quotes, every value NFC.
+- Every Han/Latin and Han/digit seam has one space: 在线 AI 服务, 下载 kuma3 Anki, X 个, {word}——.
+- No space between two Han runs or beside full-width punctuation, and no half-width punctuation next to Han.
+- 0 issues. Both suggested values pass the same checks.
+
+**Placeholder contact points**, read with real values:
+- 删除“语法解析”？ / 删除“Grammar breakdown”？
+- 下载 AnkiDroid / 下载 kuma3 Anki
+- 你的 Anki 应用
+- 选择 PlayTranslate 保存卡片的应用。
+- 在 PlayTranslate 的“应用权限”中
+- 0 / 1 / 3 / 21 个常用问题
+
+**For zh-rHK** (written from this file): both rows carry, in the Traditional forms given in the table.
+
+### Verdict (round 1)
+
+**PASS with two fixes**: 0 🛑 / 0 ❌ / 1 ⚠️ / 1 💬.
+- The ⚠️ is the system row's subtitle listing a button as a question.
+- The 💬 is the audio alert's 它 and 方式.
+
+Every term matches the file (提问, 常用问题, 你的 Anki 应用, 截取到的文字, 删除, 下载, 系统提示词, 内置词典, 设备端模型, AI). Every cross-reference byte-matches (“提问”, “服务设置”, 重置, 录制音频). All 11 reworded keys changed only where the English did. No width row is over or wide.
+
+Not checked: anything on a device, including where Android zh-CN shows the Anki permission inside 应用权限 (it may be under `additional_permissions` 其他权限).
+
+### Disposition (round 1, 2026-12-08)
+
+Applied by the coordinator. Both findings applied byte-exact (⚠️ `ask_prompt_system_row_subtitle`, 💬 `fast_path_alert_message`). One more change was carried here from the zh-rHK review of the same sentence, so the two Chinese files keep one wording: `anki_page_description` 容易的内容 → 易记的内容. Afterwards the analyzer reads missing=0 orphan=0 for the locale, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+### Round 2 (2026-12-08), final review after applying round 1
+
+Mechanical layer: `mech.py values-zh-rCN` -> `values-zh-rCN: 0 problems, 0 notes` (57 keys); `widths.py values-zh-rCN` -> `HARD rows over budget: 0`, and no SOFT row is marked `wide`. `git diff` on the file: the 46 new keys at English's anchors, the 11 reworded keys in place, the 8 orphans gone. Nothing else moved. **No 🛑 issues.**
+
+Round-1 changes checked:
+- `ask_prompt_system_row_subtitle` …还是通过单词的解释按钮提出的问题。 landed byte-exact. All three items under 无论是…还是 are now kinds of 问题. The third uses the words of the row right under it (`ask_prompt_word_row_subtitle` 点按单词的解释按钮时提出的问题), so the two subtitles name the button and the question the same way. The longer line costs nothing: `settings_row_nav`'s `tvRowSubtitle` uses `Text.PT.RowSubtitle` (13 sp, no maxLines), and `AskSettingsActivity` sets maxLines 1 only on the saved-question rows (`bindSavedQuestions`), not on the two prompt rows.
+- `fast_path_alert_message` 重新打开游戏 and 有些游戏播放的音频，… landed byte-exact. The PlayTranslate span is unchanged and `\n\n` occurs once. It still reads fix first, then one plain why.
+- `anki_page_description` 易记的内容 landed. 难记 / 易记 now pair, and the value matches zh-rHK's word for word apart from script and 应用 → 應用程式.
+
+#### Findings
+
+| name | severity | current | suggested | note |
+|---|---|---|---|---|
+| fast_path_alert_message | 💬 | 要修复音频录制，请彻底关闭游戏，然后在 PlayTranslate 已经运行的情况下重新打开游戏。\n\n有些游戏播放的音频，只有在游戏打开前就已开启录制，才能被录下来。 | 要解决音频录制问题，请彻底关闭游戏，然后在 PlayTranslate 已经运行的情况下重新打开游戏。\n\n有些游戏播放的音频，只有在游戏打开前就已开启录制，才能被录下来。 | Only the opener changes; the span, the `\n\n` and the second paragraph stay byte for byte. 修复 means "repair" and takes a broken thing or a fault as its object (修复漏洞, 修复文件). With an activity as its object, 修复音频录制 is the English "fix" carried over word for word. This file's reviewed rendering of "To fix it" is 要解决此问题 (`a11y_stuck_message`), its titles say 解决图标消失问题 (`keep_running_title`), and 修复 appears nowhere else in the file. zh-rHK already opens with 要解決音訊錄製問題, and its round 1 named this exact difference, so the change also gives the two Chinese files one opener, the aim round 1's disposition gave for carrying 易记 over. Repeating 音频录制 after the title 音频录制出错 is right: the English body names "audio recording" too. Optional: the current text is understood. |
+
+Counts: 0 🛑, 0 ❌, 0 ⚠️, 1 💬.
+
+#### Checked
+
+A fresh read of all 57 values by screen, each with its English comment and its on-screen neighbours, with real values in every placeholder. Nothing was seen on a device.
+
+- **1. Ask answer picker.** 选择由谁回答 / 你选择的 AI 会重新回答这个问题。你的设置保持不变。 / 在线 AI 服务 and 设备端模型 over the lists / 取消. The second sentence is `translation_picker_message`'s byte for byte. 你选择的 AI fits a service and a model alike. The headers take `ask_no_llm_message`'s words, not 在线翻译 / 离线翻译 (70 and 62 of 232 dp). The gear's label equals the title, so TalkBack reads 由 Gemini 回答, then 选择由谁回答.
+- **2. Saved questions.** 常用问题 is the one phrase in all 8 keys that carry the term (8 hits in the file, all delta keys). Round 1's test of it (the built-in 语法解析 in the same list, no 常见问题 anywhere) stands. The editor titles 新建 / 编辑常用问题 are 132 dp of 296 / 232 (228 while typing). The hints are 标题 and 关于截取到的文字要问的问题 (the file's capture phrase, no 句子). The delete alert, as `AskPresetEditorView.confirmDelete` builds it, reads 删除“语法解析”？ (or 删除“Grammar breakdown”？) / 这会将此常用问题从“提问”部分移除。 / 删除 (danger) and 取消. “提问” is `section_ask`, and 删除 is the file's Delete word.
+- **3. Ask settings page.** 语言学习 sits between 配置 and 工具. 提问 = `section_ask` (44 dp as the toolbar title). The summary reads 0 / 1 / 3 / 21 个常用问题 (`other` only, measure word 个; 12 个常用问题 is 83 of 216 dp). 高级 = `voice_service_advanced_header`. 适用于所有问题的系统提示词 is 195 of 264 dp. 单词问题 reads as the question asked about a word, with 上方的系统提示词 pointing at the row above. The editor titles 提问功能的系统提示词 (220 dp) and 提问功能的单词问题 (198 dp) are whole in the 244 dp the 重置 action leaves on a 360 dp phone. Neither reads as an order to ask (提问功能 is the file's form, `ask_no_llm_title`), and the system one is told apart from the Translation services page's 系统提示词. Nothing was dropped to fit.
+- **4. Prompt editor.** 重置此提示词？ takes `llm_prompt_reset`'s verb, and 你的修改将被替换为内置提示词。 uses 修改 as `llm_prompt_discard_message` does. The context legend starts with its sibling byte for byte. 回答所用的语言：英文名称、该语言自身的名称和代码 follows the 目标语言的英文名称 pattern. 所问的单词，及其读音和在句中的词形 uses 读音, the pronunciation reading (`anki_content_reading`). The fatal line has the ——否则 frame of `llm_prompt_fatal_missing_strings`, with a literal {word}.
+- **5. Anki page.** The explainer is plain for a newcomer, with the retired string's 间隔重复. Anki 应用 works as the row title (value AnkiDroid / kuma3 Anki) and as the alert's title over 选择 PlayTranslate 保存卡片的应用。 (`AnkiAppPicker`). 下载 AnkiDroid / 下载 kuma3 Anki is 120 of 284 dp. 允许访问 and the toast's 允许 / “应用权限” rest on round 1's AOSP fetch (not repeated). 你的 Anki 应用 is the phrase in all four keys. The four toasts take 2 / 1 / 2 / 2 lines of 2. The two too-large keys changed only the span. The audio offer reads 录制游戏音频？ / a body reusing the switch subtitle's 最近几分钟 and 语音台词 / 录制音频 and 取消.
+- **6. Audio alert.** 音频录制出错 sits beside `audio_recording_row_failed` 音频录制失败, so it is the game-audio recording. The body is short and plain, with no audio terms; only its opener is raised.
+- **7. Yomitan.** 内置词典 = `dictionary_title_builtin` (60 of 182 dp). 关闭后，仅用于其他词典均未收录的单词 says the off state right, in 2 lines of 2. The two reworded keys lost exactly their clause and kept the rest, including the final 。.
+- **8. Translation services.** Only 和 DeepL was added in one, and only the last sentence in the other (这些文字 points back to 截取到的文字, Bilibili stays Latin).
+- **9. Text-to-speech.** “服务设置” byte-matches `voice_service_settings_row`, 语音 ID is `voice_service_manual_voices_label`'s word, and 账号 is round 1's settled choice.
+- **10.** 在应用中打开 is the plain spoken label beside `cd_close` 关闭.
+- **Script and spacing**, read by eye over the 57 values in `git diff` (a script that opened the locale file was refused by the repo's locale-file guard, so none was run this round; round 1's scripted check found the same). Each Han/Latin and Han/digit seam has one space (在线 AI 服务, 下载 kuma3 Anki, X 个, {word}——). No space sits between Han runs or beside full-width punctuation. No 您, no straight quotes, Simplified only.
+
+#### Source-side notes
+
+- `values/strings.xml:1333`: the fast-path block's comment still ends "Pending l10n batch." (zh-rHK's round 1 noted it too). It is stale once this sync lands.
+
+#### Verdict
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 1 💬. Round 1's three changes landed byte-exact and broke nothing near them. Every term matches the file (提问, 常用问题, 你的 Anki 应用, 截取到的文字, 删除, 下载, 系统提示词, 内置词典, 设备端模型, AI). Every cross-reference byte-matches (“提问”, “服务设置”, 重置, 录制音频). No width row is over or wide. The one 💬 (`fast_path_alert_message`'s opener 要修复音频录制 → 要解决音频录制问题) is optional; applying it also aligns the opener with zh-rHK. Not checked: anything on a device, including whether AnkiDroid's permission shows on the 应用权限 page itself or under its 其他权限 group. The widths are `widths.py`'s font measurements on a 360 dp phone at font scale 1, not a running layout.
+
+### Disposition (round 2, 2026-12-08)
+
+The one optional finding of round 2 applied byte-exact: `fast_path_alert_message` now opens 要解决音频录制问题, the opener zh-rHK already had. Applied by the coordinator after the final review, at the developer's request, without a further review round. Afterwards the analyzer reads missing=0 orphan=0, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.

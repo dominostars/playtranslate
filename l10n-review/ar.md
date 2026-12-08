@@ -1534,3 +1534,219 @@ None.
 ### Verdict
 
 **PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Nothing for the coordinator to decide.
+
+## Delta review 2026-12-08 (Ask answer picker, saved questions and the Ask settings page, the Anki page for any Anki app, the audio recording alert, the built-in dictionary row: 46 new keys, 11 changed, 8 orphans removed)
+
+Mechanical layer: `mech.py values-ar` -> `values-ar: 0 problems, 1 notes`. The note is the em dash in `llm_prompt_fatal_missing_word`, which copies its reviewed siblings `llm_prompt_fatal_missing_text` and `_strings` («… {text} — فبدون ذلك، …»); the em-dash rule binds the English file only. `widths.py values-ar` -> `HARD rows over budget: 0`. `git diff` of the locale file holds the 46 new values at their English positions, the 11 changed lines, and the 8 orphans removed (`anki_not_installed_title`, `_message`, `_get`, `anki_permission_rationale_title`, `_message`, `btn_continue`, `settings_anki_get_app_summary`, `settings_anki_grant_summary`; none is left in the file). Nothing else moved. `settings_ask_summary` has the six categories, with `one` and `two` digit-less and per-category `example` values (0, 3, 11, 100), as all of the file's other plurals have them. **No 🛑 issues.**
+
+### Findings
+
+| name | severity | current | suggested | note |
+|---|---|---|---|---|
+| llm_prompt_kw_word_desc | ⚠️ | الكلمة المسؤول عنها، مع قراءتها وصيغها الواردة في الجملة | الكلمة التي تسأل عنها، مع قراءتها وصيغها الواردة في الجملة | «المسؤول عنها» is "asked about" only in classical grammar. Today's reader takes «المسؤول عن» as "responsible for", so the legend line reads "the word responsible for it". «التي تسأل عنها» can't be misread, and it is the wording of the key's own save-check line, `llm_prompt_fatal_missing_word` («بالكلمة التي سألت عنها»). Measured at 12 sp, it is 248 dp against 242 dp today: still one line, and the legend wraps anyway (`populateLegend`: no maxLines). |
+
+### Clean areas (checked, no findings)
+
+**The Ask answer picker** (`AskPicker.populate`, the twin of the translation picker).
+- The title «اختيار مَن يجيب» is built like `translation_picker_title` «اختيار خدمة ترجمة»: a verbal noun, then its object. It says "who", not "service", so it covers both lists. The fatha on «مَن» rules out the misreading «مِن» ("from"). That is the file's light vocalization, used only to disambiguate («المُرسَلة», «الملتقَط», «مترجِمات»). `cd_choose_ask_service` is the same text, and TalkBack reads it after «تمت الإجابة بواسطة Gemini».
+- The message «يُعاد طرح هذا السؤال على ما تختاره. تبقى إعداداتك كما هي.» follows the twin sentence for sentence:
+  - the twin's first sentence is «تُعاد ترجمة هذا النص بالخدمة التي تختارها.»;
+  - the second sentence matches the twin byte for byte;
+  - «يُعاد» agrees with the masculine «طرح», and «طرح السؤال على» is the phrasing of `ask_status_asking`;
+  - «ما تختاره» fits a service and a model alike, as the comment asks.
+  - The title personifies the AI with «مَن», as English does with "who", and the body uses the neutral «ما». Each is idiomatic where it stands.
+- The headers «خدمات الذكاء الاصطناعي عبر الإنترنت» (194 of 232 dp) and «النماذج العاملة على الجهاز» (133 dp) are the wording of `ask_no_llm_message` («خدمة ذكاء اصطناعي عبر الإنترنت», «نموذجًا يعمل على الجهاز») and of `llm_prompt_advisory_too_long` («النماذج العاملة على الجهاز»). AI is the running-text «الذكاء الاصطناعي» of the 2026-11-16 ruling. They differ from the Translation services headers «الترجمات عبر الإنترنت» / «الترجمات دون اتصال».
+
+**Saved questions: the row's plus button and the editor page.**
+- One term: «سؤال محفوظ», plural «الأسئلة المحفوظة». It appears in `cd_ask_add_question`, `ask_settings_add_title` (the same text, «إضافة سؤال محفوظ»), both editor titles, the delete message, the header, `settings_ask_summary` and `ask_prompt_system_row_subtitle`. «سؤال» is the file's word in `ask_*`. «محفوظ» is the participle of the file's Save («حفظ»), which is what a kept question is.
+- Edit is «تعديل» (`floating_menu_edit_region` «تعديل المنطقة»).
+- The title hint «العنوان» (39 of 300 dp) sits above «السؤال المراد طرحه عن النص الملتقَط». «النص الملتقَط» is the capture word of `history_hide_translations_toggle_subtitle`, and the text is not called a sentence. «المراد طرحه» follows the file's «المراد ترجمته».
+- The delete alert has the shape of the reviewed Yomitan one:
+  - title «حذف «تحليل نحوي»؟», with the same guillemets as `yomitan_delete_title`;
+  - message «يؤدي هذا إلى إزالة السؤال المحفوظ من قسم «اسأل».», the pattern of `yomitan_delete_message` / `tr_service_remove_message`, with «قسم «اسأل»» exactly as `cd_toggle_ask_visibility` names the section;
+  - button «حذف».
+  
+  Delete is «حذف» on the icon, the title and the button, never «إزالة». A user-typed title gets no case ending in Arabic, and a Latin one is its own LTR run (appendix).
+
+**The Ask settings page and its editors.**
+- The header «تعلّم اللغة» sits between «التكوين» and «الأدوات», over «اسأل», «بطاقات Anki», Yomitan and «تحويل النص إلى كلام». As a header among nouns, «تعلّم» reads as the verbal noun.
+- The cell and the toolbar title are «اسأل», which is `section_ask`.
+- On the page:
+  - The header «الأسئلة المحفوظة» sits over «إضافة سؤال محفوظ».
+  - «خيارات متقدمة» is `voice_service_advanced_header`, byte for byte.
+  - «موجّه النظام لكل الأسئلة» takes «موجّه النظام» from `llm_prompt_row_system_title`, and «لكل الأسئلة» belongs to the prompt.
+  - The subtitle «التعليمات المُرسَلة مع كل سؤال: الأسئلة المحفوظة، والأسئلة التي تكتبها، وزر شرح الكلمة.» is a noun phrase. That is how the file writes this kind of subtitle: compare `llm_prompt_row_system_subtitle` «الشخصية والتعليمات المُرسَلة إلى …». It is not a calque, and «شرح» is the verb of `cd_word_explain`.
+  - «سؤال الكلمة» parallels «شرح الكلمة»: the question concerning the word. It cannot read as "a question's word" (that would be «كلمة السؤال») or as a spoken question. Its subtitle «السؤال الذي يُطرَح عند الضغط على زر شرح الكلمة. يُرسَل معه موجّه النظام أعلاه، كما هو الحال مع كل سؤال.» points «أعلاه» at the row above it.
+- `settings_ask_summary` read with real counts, against 216 dp (the widest is 90 dp):
+  - 0: «0 سؤال محفوظ», the file's zero convention («0 معنى», «0 نتيجة», «0 سطر»).
+  - 1: «سؤال محفوظ واحد».
+  - 2: «سؤالان محفوظان», nominative dual, which is correct for a standalone line.
+  - 3 and 10: «3 أسئلة محفوظة», a broken plural of a non-human noun with a feminine singular adjective.
+  - 11 and 99: «11 سؤالًا محفوظًا», accusative singular tamyīz, with the adjective agreeing.
+  - 100 and 102: «100 سؤال محفوظ», genitive singular. 102 falls in CLDR's `other` (n mod 100 = 2), and the digit form follows the file's `other` items.
+
+**The four editor titles** (the brief's judgment point; widths from `widths.py`, 360 dp phone, font scale 1).
+- `ask_prompt_system_editor_title` «موجّه النظام في «اسأل»», 189 of 215 dp beside «إعادة تعيين» drawn as the Reset action (57 dp). It keeps "system", so it tells this prompt from the Translation services page's «موجّه النظام». It names the section by its exact word, in quotes after a preposition, so it cannot read as an order to ask.
+- `ask_prompt_word_editor_title` «سؤال الكلمة في «اسأل»», 186 of 215 dp. It names both the question about a word and the section. The file's own «موجّه الترجمة» in the same toolbar is 109 dp.
+- Both are whole on a 360 dp phone at scale 1 with 26 to 29 dp to spare. At 1.15 they would be cut there, as almost any two-part title would.
+- I measured «… لميزة «اسأل»», which would match `ask_no_llm_*`'s «ميزة «اسأل»»: 204 and 201 dp. It also fits, but it spends most of the margin to add a head noun that the quotes and the page path (Settings › «اسأل» › …) already make unneeded. So it is not better on the brief's terms, and I am not proposing it.
+- `ask_question_editor_new_title` «سؤال محفوظ جديد» is 156 dp, against 296 dp and 231 dp while typing. `ask_question_editor_edit_title` «تعديل السؤال المحفوظ» is 178 dp, against 232 dp beside Delete and 231 dp while typing. Both keep "saved" and are whole in every state, and the floating page's 16 sp bold header is narrower still.
+
+**The prompt editor.**
+- The reset dialog: «إعادة تعيين هذا الموجّه؟» uses the verb of the `llm_prompt_reset` button, in the question shape of «تجاهل التغييرات؟».
+- «سيحلّ الموجّه المدمج محلّ تعديلاتك.» is active, with «المدمج» the file's built-in word and «تعديلاتك» from `llm_prompt_discard_message`. «يحلّ محلّ» avoids the classical uncertainty of «استبدل X بـY» over which side is given up, so it is the safer choice.
+- `llm_prompt_kw_answer_language_desc` «لغة الإجابات: اسمها الإنجليزي واسمها بلغتها ورمزها»: «إجابة» is the file's Ask answer, and the three-item list joins each item with و.
+- `llm_prompt_kw_context_translation_desc` «… ونص الشاشة المحيط بالجملة التي تبحث عنها»:
+  - It follows the reviewed `llm_prompt_row_translation_subtitle` «الطلب الذي يُحيط بكل عبارة تبحث عنها.» ("each phrase you look up"), for the same prompt. The app's English uses "look up" for the sentence a lookup works on (`WordLookupsRenderer`: "every surface that shows a looked-up sentence").
+  - Narrowing it to «… التي تبحث فيها عن كلمة» would drop the other cases the screen text goes with. Those are a card's sentence and, per `DragLookupController.CutSentence`, a Sentence page. So it stays as loose as the English, and the looseness is a source-side note.
+- `llm_prompt_fatal_missing_word` «يجب أن يتضمن الموجّه {word} — فبدون ذلك، لن يُبلَّغ النموذج أبدًا بالكلمة التي سألت عنها.» is the siblings' frame, with the advisory's «لن يُبلَّغ النموذج ب…». `{word}` is literal.
+
+**The Anki page and its errors.**
+- `anki_page_description`:
+  - It opens with «يُعد», which gives the paragraph an Arabic first strong character where «Anki …» would have turned it LTR.
+  - «البطاقات التعليمية» is the standard Arabic for flashcards, for a reader who has never heard of Anki, and `settings_anki_setup_summary` uses it too.
+  - «التكرار المتباعد» is the reviewed term from the retired `anki_not_installed_message`.
+  - «تذكّر» for memorizing keeps «حفظ», the app's Save, out of a page about saving cards.
+  - «إذ يعرض عليك كل بطاقة حين توشك على نسيانها، فتراجع المادة الصعبة كثيرًا والسهلة نادرًا» carries the whole "why it works".
+- The rows read as a set: «تطبيق Anki» / «المجموعة» / «نوع البطاقة». The alert under «تطبيق Anki» says «اختر التطبيق الذي يحفظ فيه PlayTranslate البطاقات.».
+- The buttons:
+  - «تنزيل kuma3 Anki» (118 of 284 dp) uses the file's Download, «تنزيل».
+  - «السماح بالوصول» (91 dp) uses Android's Allow, «السماح», the root of its «عدم السماح» (from memory, not checked on a device), as `camera_permission_grant` «السماح بالوصول إلى الكاميرا» does.
+- `anki_permission_denied` «لم يُسمح بالوصول. يمكنك السماح به في أذونات تطبيق PlayTranslate.» is a full rewrite to the new English. «به» refers to «الوصول». «أذونات» is Android's Permissions word (from memory). It fits in 2 toast lines.
+- "Your Anki app" is one phrase, «تطبيق Anki لديك», in all four keys. «لديك» for "your" is the file's own (`local_audio_load_subtitle` «… الأخرى لديك»).
+  - In `anki_send_failed_message` «لم يقبل تطبيق Anki لديك البطاقة.» I weighed the momentary «لديك البطاقة» ("you have the card"). The verb's need for an object resolves it at once. «الخاص بك» would break the one-phrase rule, and the line has no width to spare (294.5 of 296 dp), so it stays.
+  - «تأكد من أنه قيد التشغيل» is the "it" of the new English.
+- In each changed key only the English's change moved:
+  - `anki_no_deck_selected`, `anki_card_type_no_models` and `anki_models_unavailable` keep their reviewed frames.
+  - `anki_card_too_large_prompt` / `_failed` swapped only the span. «إلى Anki» and «يقبلها Anki» (a masculine verb for the app) read right with the shorter name.
+- The audio offer: «تسجيل صوت اللعبة؟» is the question form of `anki_game_audio_row_title`, and its buttons are «تسجيل الصوت» and «إلغاء». The message reuses the switch subtitle's «آخر بضع دقائق» and «الصوت الأصلي للجملة», and «يمكن لـ PlayTranslate» follows the file's glue before a Latin brand.
+- «احفظ الكلمات والجمل كبطاقات تعليمية» is 178 of 216 dp, against 236 dp for the English. It is imperative like `settings_yomitan_empty_summary`.
+
+**The audio recording alert.**
+- The title «خطأ في تسجيل الصوت» is distinct from `audio_recording_row_failed` «فشل تسجيل الصوت», and «تسجيل الصوت» is the game-audio recording of `audio_recording_row_active`.
+- The body keeps the English's order and plainness:
+  - the fix first: «أغلق لعبتك تمامًا، ثم افتحها مجددًا»;
+  - PlayTranslate's state as a state, not a step: «بينما يعمل PlayTranslate بالفعل»;
+  - one `\n\n`, then one plain sentence of why. It uses no audio terms and adds nothing.
+
+**Yomitan.**
+- «القاموس المدمج» is `dictionary_title_builtin` byte for byte (86 of 182 dp).
+- The subtitle «عند إيقافه، لا يُستخدم إلا للكلمات غير الموجودة في أي قاموس آخر» says what turning the switch off does, and fits 2 of 2 lines at 182 dp.
+- `yomitan_single_dict_subtitle` and `anki_content_glossary_primary_desc` each lost exactly the clause («؛ والقاموس المدمج هو الحل البديل الأخير», «يأتي القاموس المدمج في آخر الترتيب.»). The rest is byte-identical to the reviewed text.
+
+**Translation services, the voice page, one label.**
+- «… مترجِمات الذكاء الاصطناعي عبر الإنترنت وخدمة DeepL …»: «خدمة» spares a «و» glued to a Latin word, and it is the file's «خدمة %1$s» frame.
+- The Bilibili note adds «وقد تُرسَل إليها أيضًا الأسئلة التي تطرحها عنه.». «إليها» keeps the note's feminine Bilibili («تديرها … ولا تنشر»), «عنه» refers to «النص الملتقَط», and «طرح» is the file's verb for asking.
+- `voice_service_no_voices_subtitle` reuses `voice_service_model_not_listed_title`'s «تُدرج», `voice_service_manual_voices_label`'s «معرّفات الأصوات» and `voice_service_no_model_list_type_model`'s «اكتب». It names «إعدادات الخدمة» in guillemets, byte for byte, as `voice_service_failure_rejected_asked` does.
+- `cd_open_in_app` «فتح في التطبيق» is the common Arabic UI phrase, beside `cd_close` «إغلاق».
+
+### Source-side notes
+
+- `llm_prompt_kw_context_translation_desc` (English): "a looked-up sentence" reads as a sentence that was itself looked up. It also leaves out the card's sentence that its own comment names, which is why a translation can only be as loose as the English (see the prompt editor above). Something like "and the screen text around a sentence translated on its own: a looked-up word's, or a card's" would say when the screen text is there.
+- The comment on `ask_question_editor_new_title` says a saved question is asked "about any sentence", while the comment on `ask_question_editor_question_hint` says the captured text "is not called a sentence here". The Arabic is unaffected, but the two comments pull a translator in opposite directions.
+
+### Arabic appendix
+
+**RTL, first strong character.** All 57 values open with an Arabic letter (computed with each `<xliff:g>` replaced by its example). The four `settings_ask_summary` items with a digit start with a weak character, and their first strong character is Arabic. Runs computed with `java.text.Bidi`, default direction:
+- `RTL para: [R:لم يقبل تطبيق ] [L:Anki] [R: لديك البطاقة. تأكد من أنه قيد التشغيل، ثم حاول مرة أخرى.]`
+- `RTL para: [R:… في أذونات تطبيق ] [L:PlayTranslate] [R:.]`. The final stop stays on the Arabic side.
+- `RTL para: [R:… عبر الإنترنت وخدمة ] [L:DeepL] [R: آخر بضعة أسطر …]`
+- `RTL para: [R:تنزيل ] [L:kuma3 Anki]`. The digit stays inside the Latin run.
+- `RTL para: [R:حذف «] [L:Grammar breakdown] [R:»؟]`. A Latin user title stays one run inside the guillemets.
+- `RTL para: [R:يجب أن يتضمن الموجّه {] [L:word] [R:} — …]`. The brace pair resolves R and mirrors, so it shows `{word}`, as in the siblings.
+- «يمكن لـ PlayTranslate …», «اختر التطبيق الذي يحفظ فيه PlayTranslate البطاقات.» and «يُعد Anki …» each put one LTR run between Arabic text.
+
+None of the values holds a bidi control, NBSP or zero-width character. The only tatweel is the «لـ» glue before PlayTranslate in `anki_audio_offer_message`, the file's convention (`anki_content_glossary_desc` «لـ Yomitan»).
+
+**The translator's notes, tested.** «سؤال محفوظ» / «الأسئلة المحفوظة»: one term, in every key that has it. «تطبيق Anki لديك»: one phrase, with a file precedent. «البطاقات التعليمية»: right for the reader. «سؤال الكلمة» and «X في «اسأل»»: judged above. «مَن» with fatha: right. «تذكّر» and «يحلّ محلّ»: right. «وخدمة DeepL»: right. إزالة in the message and حذف in the title and button: the Yomitan alert's exact shape. The em dash: the siblings' shape. The zero form: the file's convention. The toast line at 294.5 of 296 dp: confirmed by measurement, and no change is proposed there.
+
+**Still owed (device):** the earlier sections' device pass. New here: the two Ask editor titles beside Reset on a 360 dp phone, and the Anki toasts' two-line wrap.
+
+### Verdict (round 1)
+
+**PASS.** 0 🛑, 0 ❌, 1 ⚠️ (`llm_prompt_kw_word_desc`), 0 💬. All 57 values were read by screen against the code and their neighbours. They read as a native's, in the file's register and terms. Every cross-reference matches byte for byte, and every one-line widget fits at the default scale on a 360 dp phone. Not checked: rendering on a device (the widths come from the tool's font measurement), and Android's Arabic "Allow" and "Permissions" wording, which is from memory.
+
+### Disposition (round 1, 2026-12-08)
+
+Applied by the coordinator. The one finding applied byte-exact (⚠️ `llm_prompt_kw_word_desc` «الكلمة التي تسأل عنها…»). Afterwards the analyzer reads missing=0 orphan=0 for the locale, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+### Round 2 (2026-12-08), final review after applying round 1
+
+Mechanical layer: `mech.py values-ar` -> `values-ar: 0 problems, 1 notes`. The note is the em dash in `llm_prompt_fatal_missing_word`, copied from its reviewed siblings `llm_prompt_fatal_missing_text` / `_strings`; the em-dash rule binds the English file only. `widths.py values-ar` -> `HARD rows over budget: 0`. `git diff` of the locale file (read only) holds the 46 new values at their English positions, the 11 changed lines and the 8 orphans removed. The only `AnkiDroid` left in the file is the `example` attribute of `anki_download_button`'s span. A script read all 57 values (62 items, counting the plural's six), with each `<xliff:g>` replaced by its example. Every first strong character is Arabic, and no value holds a bidi control, NBSP or zero-width character. The one tatweel is the «لـ PlayTranslate» glue in `anki_audio_offer_message`, the file's convention before a Latin brand. **No 🛑 issues.**
+
+Round-1 fix checked. `llm_prompt_kw_word_desc` now reads «الكلمة التي تسأل عنها، مع قراءتها وصيغها الواردة في الجملة», byte-identical to round 1's suggested value.
+- «قراءتها» is still the pronunciation reading of `anki_content_reading` «قراءة الكلمة (كانا)», and «صيغها الواردة في الجملة» still means the inflected forms.
+- The legend uses the present «تسأل» and the save check `llm_prompt_fatal_missing_word` the past «سألت»; each follows its English tense.
+- `LlmPromptEditorActivity.populateLegend` adds plain TextViews with no maxLines, so the line wraps and the few dp the fix added cannot cut it.
+- Its neighbours `llm_prompt_kw_answer_language_desc` and `_context_translation_desc` are unchanged.
+
+#### Findings
+
+None.
+
+#### Checked
+
+Read by screen, with the English comments, the code named below and each value's on-screen neighbours.
+
+- **Ask answer picker.**
+  - The title «اختيار مَن يجيب» is built like «اختيار خدمة ترجمة» and «اختيار نوع البطاقة». `cd_choose_ask_service` has the same text, and TalkBack reads it after «تمت الإجابة بواسطة Gemini».
+  - In the message, the second sentence byte-matches `translation_picker_message`'s, the first uses `ask_status_asking`'s «طرح السؤال على», and «ما تختاره» fits a service and a model alike.
+  - The headers write AI as «الذكاء الاصطناعي», the running-text form. «النماذج العاملة على الجهاز» is `llm_prompt_advisory_too_long`'s phrase. They measure 194 and 133 of 232 dp.
+- **Saved questions.**
+  - All 8 keys that name a saved question use «سؤال محفوظ» / «الأسئلة المحفوظة», with no second phrase anywhere.
+  - Delete is «حذف» on the icon, the title and the button.
+  - The alert has the exact shape of the Yomitan one (`yomitan_delete_title`, and `yomitan_delete_message`'s «يؤدي هذا إلى إزالة…»). «قسم «اسأل»» names the section as `cd_toggle_ask_visibility` does.
+  - The question hint uses the capture word «النص الملتقَط» and the file's «المراد …» form.
+  - The delete title is one RTL run with an Arabic title («حذف «تحليل نحوي»؟»). For a Latin title, see the source-side note.
+- **Ask settings page.**
+  - Exact reuses: «اسأل» = `section_ask`, «خيارات متقدمة» = `voice_service_advanced_header`, «موجّه النظام» = `llm_prompt_row_system_title`, and «شرح» is `cd_word_explain`'s verb.
+  - The header «تعلّم اللغة» sits between «التكوين» and «الأدوات».
+  - I re-read round 1's kept calls («X في «اسأل»», «سؤال الكلمة», «سؤال محفوظ») and found no reason round 1 did not weigh.
+  - The prompt-editor titles measure 189 and 186 of 215 dp, whole on a 360 dp phone. The saved-question editor titles measure 156 and 178 dp, whole in every state.
+- **`settings_ask_summary`**, read at each count:
+  - 0: «0 سؤال محفوظ», the file's zero form.
+  - 1: «سؤال محفوظ واحد».
+  - 2: «سؤالان محفوظان», the nominative dual of a standalone line.
+  - 3 and 10: «3 أسئلة محفوظة», a broken plural of a non-human noun with a feminine singular adjective.
+  - 11 and 99: «11 سؤالًا محفوظًا», accusative tamyīz with the adjective agreeing and the tanwīn alif written.
+  - 100 and 102: «100 سؤال محفوظ», CLDR `other`, genitive singular.
+
+  The count includes the built-in questions (`RootSettingsViewModel.askDigest`), so 0 shows only after the user deletes them all. The widest form is 90 of 216 dp. The digit forms resolve as `[L2:12] [R1: سؤال محفوظ]`, so the number comes first in reading order.
+- **Prompt editor.**
+  - The reset title uses the button's verb, «إعادة تعيين».
+  - «سيحلّ الموجّه المدمج محلّ تعديلاتك.» uses the file's built-in word «المدمج» and `llm_prompt_discard_message`'s «تعديلاتك».
+  - The two legend lines follow their siblings' shapes.
+  - The save check follows `_missing_text` / `_strings`, with `{word}` literal.
+- **Anki page.**
+  - The description opens with «يُعد», so the paragraph is RTL. «التكرار المتباعد» is the retired string's reviewed term.
+  - «تطبيق Anki» is both the row title and the alert title (`AnkiAppPicker`). The line under it is «اختر التطبيق الذي يحفظ فيه PlayTranslate البطاقات.».
+  - The download button with both real names from `AnkiApp.label`: «تنزيل AnkiDroid» and «تنزيل kuma3 Anki». The digit stays inside the Latin run.
+  - Android's wording, checked against the SDK's framework strings (`platforms/android-34/data/res/values-ar`): `allow` is «السماح», and the permission-group descriptions call an app's permissions «أذونات التطبيق». So «السماح بالوصول» and «أذونات تطبيق PlayTranslate» are Android's own words. The runtime prompt itself lives in PermissionController, which the SDK does not include, so its exact buttons were not seen.
+  - «تطبيق Anki لديك» appears in all four keys.
+  - Compared with the precedent file's part C, each reworded key changed only where English did. «Anki» after «إلى» and «يقبلها» needs no new grammar.
+  - The toasts take 1 or 2 of their 2 lines.
+  - The audio offer: its title is the switch title as a question; its message reuses the switch subtitle's «آخر بضع دقائق» and «الصوت الأصلي للجملة»; its buttons are «تسجيل الصوت» and «إلغاء».
+  - The setup summary measures 178 of 216 dp.
+- **Audio recording alert.**
+  - The short title is distinct from `audio_recording_row_failed`.
+  - The body puts the fix first and gives PlayTranslate's state as a state, not a step («بينما يعمل PlayTranslate بالفعل»). Then one `\n\n` and one plain sentence of why, with no audio terms.
+- **Yomitan, Translation services, voice page, one label.**
+  - «القاموس المدمج» = `dictionary_title_builtin`. Its subtitle fills 2 of 2 lines.
+  - The two keys that lost a clause lost exactly that clause and nothing else.
+  - «وخدمة DeepL» reads right. In the Bilibili note's added sentence, «إليها» refers to Bilibili and «عنه» to «النص الملتقَط».
+  - «إعدادات الخدمة» is quoted byte for byte.
+  - `cd_open_in_app` is «فتح في التطبيق».
+
+#### Source-side notes
+
+- **A Latin saved-question title that ends in punctuation shows that punctuation on the wrong side of the delete alert's title.** Found in the code and by computation, not seen on a device.
+  - `AskPresetEditorView.kt:137` passes `preset.title` raw into `ask_question_delete_title`.
+  - `java.text.Bidi` on «حذف «What does it mean?»؟» gives `RTL para: [R1:حذف «] [L2:What does it mean] [R1:?»؟]`. The "?" is laid out with the Arabic, to the left of the Latin words, so it reads "?What does it mean".
+  - A title ending in a bracket is safe (`[L2:Explain (short)]`: the bracket pair stays in the Latin run), and an Arabic title is one RTL run.
+  - No translation can fix it. `BidiFormatter.getInstance().unicodeWrap(preset.title)` would.
+  - The existing `yomitan_delete_title` has the same problem.
+- Round 1's two notes still stand: the English "a looked-up sentence" in `llm_prompt_kw_context_translation_desc`, and the two comments that pull apart on "any sentence" versus "not called a sentence".
+
+#### Verdict
+
+**PASS.** 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Round 1's fix landed byte-exact and broke nothing near it. I read all 57 values by screen, and I would ship them as they are. Not checked: rendering on a device (the widths come from the tool's font measurement), and the exact Arabic buttons of Android's runtime permission prompt.

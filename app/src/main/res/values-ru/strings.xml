@@ -370,6 +370,11 @@
     <string name="ask_status_asking"><xliff:g id="service_name" example="Gemini">%1$s</xliff:g>: ожидание ответа…</string>
     <string name="ask_status_asking_unnamed">Ожидание ответа…</string>
     <string name="ask_answered_by">Ответ: <xliff:g id="service_name" example="Gemini">%1$s</xliff:g></string>
+    <string name="ask_picker_title">Выбор ИИ для ответа</string>
+    <string name="ask_picker_message">Выбранный ИИ ответит на этот вопрос ещё раз. Настройки не изменятся.</string>
+    <string name="ask_picker_header_online">Онлайн-сервисы ИИ</string>
+    <string name="ask_picker_header_offline">Локальные модели</string>
+    <string name="cd_choose_ask_service">Выбрать ИИ для ответа</string>
     <string name="ask_answer_cut">Ответ достиг ограничения по длине и был обрезан.</string>
     <string name="ask_spoiler_warning">⚠ Ответы могут раскрыть скрытый перевод.</string>
     <string name="ask_out_of_scope"><xliff:g id="service_name" example="PlayTranslate Cloud">%1$s</xliff:g> отвечает только на вопросы об этом предложении: о его смысле, грамматике или лексике.</string>
@@ -379,6 +384,24 @@
     <string name="ask_no_llm_message">Ваш вопрос об этом предложении отправляется модели ИИ. Добавьте онлайн-сервис ИИ или включите локальную модель в разделе «Сервисы перевода».</string>
     <string name="ask_no_llm_open_services">Сервисы перевода</string>
     <string name="ask_preset_grammar_breakdown">Разбор грамматики</string>
+    <string name="cd_ask_add_question">Добавить сохранённый вопрос</string>
+    <string name="ask_question_editor_new_title">Новый вопрос</string>
+    <string name="ask_question_editor_edit_title">Изменить вопрос</string>
+    <string name="ask_question_editor_title_hint">Название</string>
+    <string name="ask_question_editor_question_hint">Вопрос о захваченном тексте</string>
+    <string name="ask_question_editor_delete">Удалить</string>
+    <string name="ask_question_delete_title">Удалить вопрос «<xliff:g id="title" example="Grammar breakdown">%1$s</xliff:g>»?</string>
+    <string name="ask_question_delete_message">Сохранённый вопрос будет удалён из раздела «Вопросы».</string>
+    <string name="ask_question_delete_confirm">Удалить</string>
+    <string name="ask_settings_header_saved">Сохранённые вопросы</string>
+    <string name="ask_settings_add_title">Добавить сохранённый вопрос</string>
+    <string name="ask_settings_header_advanced">Дополнительно</string>
+    <string name="ask_prompt_system_row_title">Системный промпт для всех вопросов</string>
+    <string name="ask_prompt_system_row_subtitle">Инструкции, отправляемые с каждым вопросом: сохранённым, введённым вами или заданным кнопкой, объясняющей употребление слова.</string>
+    <string name="ask_prompt_word_row_title">Вопрос о слове</string>
+    <string name="ask_prompt_word_row_subtitle">Вопрос, который задаётся при нажатии кнопки, объясняющей употребление слова. Системный промпт выше отправляется вместе с ним, как и с любым вопросом.</string>
+    <string name="ask_prompt_word_editor_title">Вопрос о слове</string>
+    <string name="ask_prompt_system_editor_title">Промпт вопросов</string>
     <string name="cd_word_explain">Объяснить употребление в этом предложении</string>
     <string name="word_explain_title">В этом предложении</string>
     <string name="word_explain_ask">Объяснить, как употреблено это слово</string>
@@ -443,6 +466,8 @@
 
     <string name="audio_recording_row_active">Идёт запись звука</string>
     <string name="audio_recording_row_failed">Ошибка записи звука</string>
+    <string name="fast_path_alert_title">Ошибка записи звука</string>
+    <string name="fast_path_alert_message">Чтобы исправить запись звука, полностью закройте игру, а затем снова откройте её, когда <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> уже запущен.\n\nНекоторые игры воспроизводят звук так, что записать его можно, только если запись включена до запуска игры.</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          MEDIAPROJECTION OVERLAY-PERMISSION DIALOG
@@ -537,21 +562,19 @@
 
     <string name="anki_card_type_picker_loading">Загрузка типов карточек…</string>
 
-    <string name="anki_not_installed_title">Создать карточку для повторения</string>
+    <string name="anki_page_description"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> — популярное бесплатное приложение для карточек, которое помогает запоминать слова и многое другое. В нём используется интервальное повторение: каждая карточка появляется как раз тогда, когда вы вот-вот её забудете, поэтому трудный материал вы повторяете часто, а лёгкий — редко.</string>
 
-    <string name="anki_not_installed_message">Сохраняйте слова, которые вы находите во время игры, и повторяйте их позже.\n\n<xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> может сохранять переведённые предложения, лексику и снимки экрана прямо в <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> — бесплатное приложение для карточек с интервальным повторением.</string>
+    <string name="anki_app_row_label">Приложение <xliff:g id="brand_anki" example="Anki">Anki</xliff:g></string>
 
-    <string name="anki_not_installed_get">Установить <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_app_picker_message">Выберите приложение, в которое <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> будет сохранять карточки.</string>
 
-    <string name="anki_permission_rationale_title">Требуется разрешение <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_download_button">Скачать <xliff:g id="anki_app_name" example="AnkiDroid">%1$s</xliff:g></string>
 
-    <string name="anki_permission_rationale_message">Чтобы добавлять карточки в <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>, приложению <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> нужно разрешение на доступ к <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>.\n\nНажмите «Продолжить», чтобы предоставить это разрешение.</string>
+    <string name="anki_allow_access_button">Разрешить доступ</string>
 
-    <string name="btn_continue">Продолжить</string>
+    <string name="anki_permission_denied">Доступ запрещён. Разрешить его можно в разрешениях приложения <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g>.</string>
 
-    <string name="anki_permission_denied">В разрешении отказано — предоставьте его в настройках <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
-
-    <string name="anki_no_deck_selected">В <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> не найдено колод</string>
+    <string name="anki_no_deck_selected">В приложении <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> не найдено колод</string>
 
     <string name="anki_added_no_audio">Добавлено в <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> (аудио недоступно)</string>
     <string name="anki_added_voice_fell_back">Добавлено в <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> (голосовой сервис недоступен, использован голос устройства)</string>
@@ -568,15 +591,15 @@
 
     <string name="anki_send_failed_title">Не удалось добавить карточку</string>
 
-    <string name="anki_send_failed_message"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> не принял карточку. Убедитесь, что <xliff:g id="brand_ankidroid2" example="AnkiDroid">AnkiDroid</xliff:g> запущен, и повторите попытку.</string>
+    <string name="anki_send_failed_message">Приложение <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> не приняло карточку. Убедитесь, что оно запущено, и повторите.</string>
 
     <string name="anki_card_too_large_title">Карточка слишком большая</string>
 
-    <string name="anki_card_too_large_prompt">Словарные определения этой карточки слишком велики для отправки в <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>. Сохранить упрощённую карточку с определениями в виде простого текста?</string>
+    <string name="anki_card_too_large_prompt">Словарные определения этой карточки слишком велики для отправки в <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>. Сохранить упрощённую карточку с определениями в виде простого текста?</string>
 
     <string name="anki_card_too_large_simplify">Сохранить в упрощённом виде</string>
 
-    <string name="anki_card_too_large_failed">Эта карточка слишком велика для <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> даже с упрощёнными определениями. Попробуйте убрать несколько слов или сократить предложение.</string>
+    <string name="anki_card_too_large_failed">Эта карточка слишком велика для <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> даже с упрощёнными определениями. Попробуйте убрать несколько слов или сократить предложение.</string>
     <string name="anki_notes_no_field_title">Нет поля для примечания</string>
     <string name="anki_notes_no_field_message">В этом типе карточки нет поля с содержимым «Примечания», поэтому ваше примечание не удастся сохранить на карточке. Сохранить карточку без него?</string>
     <string name="anki_notes_no_field_save_anyway">Всё равно сохранить</string>
@@ -643,6 +666,10 @@
 
     <string name="anki_game_audio_permission_denied">В разрешении отказано — запись звука игры остаётся выключенной</string>
 
+    <string name="anki_audio_offer_title">Записывать звук игры?</string>
+
+    <string name="anki_audio_offer_message">PlayTranslate может сохранять последние несколько минут звука игры, чтобы новые карточки предложений могли включать фрагмент озвучки. Изменить это можно в любой момент в настройках.</string>
+
     <string name="audio_source_game_name">Звук игры</string>
 
     <string name="audio_source_game_ready">Из недавней игры</string>
@@ -665,7 +692,7 @@
 
     <string name="anki_card_type_pick_title">Выбор типа карточки</string>
 
-    <string name="anki_card_type_no_models">В <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> не найдено типов карточек</string>
+    <string name="anki_card_type_no_models">В приложении <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> не найдено типов карточек</string>
 
     <string name="anki_card_type_stale_fallback">Тип карточки больше не существует; используется тип по умолчанию</string>
 
@@ -685,7 +712,7 @@
 
     <string name="anki_first_field_empty">Поле «<xliff:g id="field_name" example="Key">%1$s</xliff:g>» пусто на этой карточке. <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> определяет заметку по первому полю, поэтому оно должно быть заполнено на каждой карточке.</string>
 
-    <string name="anki_models_unavailable">Не удалось связаться с <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> для получения типов карточек. Повторите попытку через минуту.</string>
+    <string name="anki_models_unavailable">Не удалось загрузить типы карточек из приложения <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>. Повторите чуть позже.</string>
 
     <string name="anki_card_type_basic_no_mapping">Базовым типам карточек не нужно сопоставление полей — «Лицевая» и «Оборотная» заполняются автоматически в зависимости от того, сохраняете вы слово или предложение.</string>
 
@@ -756,7 +783,7 @@
     <string name="anki_content_glossary">Определения (формат <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>)</string>
     <string name="anki_content_glossary_desc">Определения выделенного слова из всех словарей в том виде, в каком их записывает <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>. Для типов карточек, рассчитанных на <xliff:g id="brand_yomitan2" example="Yomitan">Yomitan</xliff:g>, например для поля «Glossary» в <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
     <string name="anki_content_glossary_primary">Основной словарь (формат <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>)</string>
-    <string name="anki_content_glossary_primary_desc">Только первый в заданном вами порядке словарь, где есть выделенное слово, в том виде, в каком его записывает <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>. Встроенный словарь идёт последним. Для поля «MainDefinition» в <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
+    <string name="anki_content_glossary_primary_desc">Только первый в заданном вами порядке словарь, где есть выделенное слово, в том виде, в каком его записывает <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>. Для поля «MainDefinition» в <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
     <string name="anki_content_notes">Примечания</string>
     <string name="anki_content_notes_desc">Примечание, которое вы пишете на карточке перед сохранением. Пусто, если вы ничего не написали.</string>
 
@@ -829,7 +856,7 @@
          ═══════════════════════════════════════════════════════════════ -->
 
     <string name="llm_backend_api_key_label">API-ключ</string>
-    <string name="llm_backend_index_translate_note">Бесплатно, API-ключ не нужен. Сервисом управляет Bilibili, лимиты использования не опубликованы. Захваченный текст отправляется в Bilibili для перевода.</string>
+    <string name="llm_backend_index_translate_note">Бесплатно, API-ключ не нужен. Сервисом управляет Bilibili, лимиты использования не опубликованы. Захваченный текст отправляется в Bilibili для перевода. Ваши вопросы об этом тексте тоже могут отправляться туда.</string>
 
     <string name="llm_backend_model_label">Модель</string>
 
@@ -876,7 +903,7 @@
 
     <string name="settings_llm_context_title">Использовать недавние строки как контекст</string>
 
-    <string name="settings_llm_context_subtitle">Только онлайн. Передавать онлайн-переводчикам на базе ИИ последние несколько строк записанного текста для более согласованных местоимений и имён.</string>
+    <string name="settings_llm_context_subtitle">Только онлайн. Передавать DeepL и онлайн-переводчикам на базе ИИ последние несколько строк записанного текста для более согласованных местоимений и имён.</string>
 
     <string name="llm_prompt_row_system_title">Системный промпт</string>
 
@@ -891,6 +918,10 @@
     <string name="llm_prompt_row_batch_subtitle">Запрос, который облачные сервисы используют для перевода всего экрана сразу.</string>
 
     <string name="llm_prompt_reset">Сбросить</string>
+
+    <string name="llm_prompt_reset_confirm_title">Сбросить этот промпт?</string>
+
+    <string name="llm_prompt_reset_confirm_message">Ваши изменения будут заменены встроенным промптом.</string>
 
     <string name="llm_prompt_keywords_header">Ключевые слова</string>
 
@@ -908,9 +939,15 @@
 
     <string name="llm_prompt_kw_context_desc">Недавние строки, если контекст включён</string>
 
+    <string name="llm_prompt_kw_context_translation_desc">Недавние строки, если контекст включён, и текст на экране вокруг переводимого предложения</string>
+
     <string name="llm_prompt_kw_count_desc">Количество фраз в пакете</string>
 
     <string name="llm_prompt_kw_strings_desc">Фразы для перевода в виде массива JSON</string>
+
+    <string name="llm_prompt_kw_answer_language_desc">Язык ответов: его английское название, самоназвание и код</string>
+
+    <string name="llm_prompt_kw_word_desc">Слово, о котором задан вопрос, с его чтением и формами в предложении</string>
 
     <string name="llm_prompt_invalid_title">Этот промпт нельзя сохранить</string>
 
@@ -919,6 +956,8 @@
     <string name="llm_prompt_fatal_missing_text">Промпт должен содержать {text} — без него фраза для перевода не будет отправлена модели.</string>
 
     <string name="llm_prompt_fatal_missing_strings">Промпт должен содержать {strings} — без него фразы для перевода не будут отправлены модели.</string>
+
+    <string name="llm_prompt_fatal_missing_word">Промпт должен содержать {word} — без него модель не узнает, о каком слове вы спросили.</string>
 
     <string name="llm_prompt_warning_title">Проверьте этот промпт</string>
 
@@ -1506,6 +1545,8 @@
 
     <string name="cd_close">Закрыть</string>
 
+    <string name="cd_open_in_app">Открыть в приложении</string>
+
     <!-- ═══════════════════════════════════════════════════════════════
          REGION-PICKER ROW — per-row icon contentDescriptions
          ═══════════════════════════════════════════════════════════════ -->
@@ -1690,11 +1731,19 @@
     <string name="settings_header_support">Поддержка</string>
 
     <string name="settings_header_configure">Настройка</string>
+    <string name="settings_header_learning">Изучение языка</string>
     <string name="settings_cell_appearance">Оформление</string>
     <string name="settings_cell_hotkeys">Горячие клавиши</string>
     <string name="settings_cell_capture_overlay">Захват и наложение</string>
     <string name="settings_cell_anki">Карточки Anki</string>
     <string name="settings_cell_translation_services">Сервисы перевода</string>
+    <string name="settings_cell_ask">Вопросы</string>
+    <plurals name="settings_ask_summary">
+        <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> сохранённый вопрос</item>
+        <item quantity="few"><xliff:g id="count" example="2">%d</xliff:g> сохранённых вопроса</item>
+        <item quantity="many"><xliff:g id="count" example="5">%d</xliff:g> сохранённых вопросов</item>
+        <item quantity="other"><xliff:g id="count" example="1.5">%d</xliff:g> сохранённого вопроса</item>
+    </plurals>
     <string name="settings_cell_tts">Синтез речи</string>
 
     <string name="settings_yomitan_empty_summary">Импортируйте словари, чтобы улучшить поиск слов</string>
@@ -1904,7 +1953,11 @@
 
     <string name="yomitan_single_dict_title">Показывать определения только из одного словаря</string>
 
-    <string name="yomitan_single_dict_subtitle">Определения берутся из словаря с наивысшим приоритетом, в котором есть результаты; встроенный словарь — последний запасной вариант</string>
+    <string name="yomitan_single_dict_subtitle">Определения берутся из словаря с наивысшим приоритетом, в котором есть результаты</string>
+
+    <string name="yomitan_builtin_title">Встроенный словарь</string>
+
+    <string name="yomitan_builtin_subtitle">Если выключен, только для слов, которых нет в других</string>
 
     <string name="yomitan_styling_title">Оформление словаря</string>
 
@@ -2144,8 +2197,7 @@
 
     <string name="settings_anki_digest">Колода <xliff:g id="deck_name" example="Vocabulary">%1$s</xliff:g> · Тип карточки <xliff:g id="card_type_name" example="Lapis sentence">%2$s</xliff:g></string>
     <string name="settings_anki_default">По умолчанию</string>
-    <string name="settings_anki_get_app_summary">Скачайте AnkiDroid бесплатно в Google Play</string>
-    <string name="settings_anki_grant_summary">Предоставьте разрешения для использования AnkiDroid</string>
+    <string name="settings_anki_setup_summary">Карточки из слов и предложений</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          SETTINGS — Text-to-Speech section
@@ -2428,6 +2480,7 @@
     <string name="voice_service_connect_subtitle">Онлайн-голос ИИ с вашим API-ключом</string>
     <string name="voice_service_settings_row">Настройки сервиса</string>
     <string name="voice_service_no_voices">Нет голосов</string>
+    <string name="voice_service_no_voices_subtitle">Сервис не вернул ни одного голоса для этого аккаунта. Добавьте голоса в аккаунт на сайте сервиса или введите ID голосов в разделе «Настройки сервиса».</string>
     <string name="tts_no_engine_row_title">Нет движка синтеза речи</string>
     <string name="voice_service_failed_title">Голосовой сервис не ответил</string>
     <string name="voice_service_failure_auth">Сервис отклонил API-ключ.</string>

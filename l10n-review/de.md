@@ -1403,3 +1403,181 @@ None.
 ### Verdict
 
 **PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Not checked: nothing was seen on a device or heard through TalkBack.
+
+## Delta review 2026-12-08 (Ask answer picker, saved questions and the Ask settings page, the Anki page for any Anki app, the audio recording alert, the built-in dictionary row: 46 new keys, 11 changed, 8 orphans removed)
+
+Mechanical layer: `mech.py values-de` -> `values-de: 0 problems, 1 notes` (the note: `ask_prompt_word_editor_title` „Frage zum Wort“ does not contain the section name „Fragen“; judged correct below). `widths.py values-de` -> `HARD rows over budget: 0`, with two SOFT rows marked `wide`, both judged below: `ask_prompt_system_editor_title` (179 of 167 dp) and `ask_question_editor_new_title` while typing (244 of 196 dp). `git diff` on the locale file (read-only) shows the 46 inserted keys, the 11 changed values and the 8 removed orphans, and nothing else. A script over the 57 values found:
+- every `<xliff:g>` span byte-identical to today's English (the Anki keys carry `brand_anki`; `anki_send_failed_message` has one span);
+- `{word}` literal, and one `\n\n` in `fast_path_alert_message`;
+- „ “ as U+201E/U+201C, and no straight quote;
+- two dashes, both the file's spaced en-dash Gedankenstrich (as in `llm_prompt_row_system_subtitle` and `llm_prompt_fatal_missing_strings`);
+- no Sie, Ihr or Ihnen. The one capital „Sie“ is sentence-initial in `anki_page_description` („Sie nutzt …“, for „die App“, singular verb).
+
+**No 🛑 issues.**
+
+### Findings
+
+| name | severity | current | suggested | note |
+|---|---|---|---|---|
+| ask_prompt_system_editor_title | 💬 | Prompt für Fragen | Fragen-Prompt | This title sits beside ZURÜCKSETZEN, which leaves 167 dp on a 360 dp phone (`widths.py`). Dropping „System-“ did not make the title whole there: „Prompt für Fragen“ is 178.6 dp and shows as „Prompt für Fr…“. „Fragen-Prompt“ is 146.6 dp and fits. It is the file's own form for the titles of this same toolbar: `llm_prompt_row_system_title` „System-Prompt“, `llm_prompt_row_translation_title` „Übersetzungs-Prompt“, `llm_prompt_row_batch_title` „Batch-Prompt“ (`LlmPromptEditorActivity.titleRes`). It keeps the section name „Fragen“ (= `section_ask`) whole, and it tells this editor from the Translation services page's „System-Prompt“, which is the title's job. Neither form says "system". The full „System-Prompt für Fragen“ is 257.7 dp, which is cut even on a 411 dp phone (about 218 dp of room), so it is not the better title. |
+| fast_path_alert_message | 💬 | Damit die Audioaufnahme funktioniert, schließe dein Spiel vollständig und öffne es dann wieder, während <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> bereits läuft.\n\nManche Spiele spielen Audio so ab, dass es sich nur aufnehmen lässt, wenn die Aufnahme schon vor dem Öffnen des Spiels eingeschaltet ist. | Damit die Audioaufnahme funktioniert, schließe dein Spiel vollständig und öffne es dann wieder, während <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> bereits läuft.\n\nManche Spiele geben Audio so wieder, dass es sich nur aufnehmen lässt, wenn die Aufnahme schon vor dem Öffnen des Spiels eingeschaltet ist. | Only the second paragraph's verb changes. „Spiele spielen … ab“ is an echo in the alert's one sentence of why, the sentence the brief wants plain. „Audio wiedergeben“ is the everyday German for playing sound and removes the echo. „es“ still refers to „Audio“, and nothing else changes. |
+
+### Clean areas (checked, no findings)
+
+**1. Ask answer picker.**
+- `ask_picker_title` / `cd_choose_ask_service` „Auswählen, wer antwortet“: an infinitive title like its twin „Übersetzungsdienst auswählen“. It names no service, as the brief requires, and the „Auswählen, wer/was …“ form is standard in German Android. As the gear's label it is read after „Beantwortet von Gemini“, and it makes sense there.
+- `ask_picker_message`: built sentence for sentence on `translation_picker_message`. The second sentence is byte-equal to the twin's („Deine Einstellungen bleiben unverändert.“).
+- The translator's „die KI“ is right: it covers both Gemini and an on-device model, which neither „der Dienst“ nor „das Modell“ does. It is the `service_llm_badge` word, and „die KI“ for one AI is everyday German.
+- Headers: „Online-KI-Dienste“ is the plural of `ask_no_llm_message`'s „Online-KI-Dienst“, and „Modelle auf dem Gerät“ is its „ein Modell auf dem Gerät“. Neither reuses „Online-/Offline-Übersetzungen“. Uppercased they are 122 and 163 dp of 232 dp, with no ß.
+
+**2. Saved questions: the button row and the editor.**
+- One phrase, „gespeicherte Frage“, in `cd_ask_add_question`, `ask_question_editor_new_title`, `ask_question_delete_message`, `ask_settings_header_saved`, `ask_settings_add_title`, `settings_ask_summary` and `ask_prompt_system_row_subtitle`. `cd_ask_add_question` is byte-equal to `ask_settings_add_title`.
+- The translator's titles are confirmed.
+  - „Gespeicherte Frage bearbeiten“ is 299.3 dp against 232 dp. „Frage bearbeiten“ (165 dp) still says what the page is, since only a saved question can be edited and the page shows its title and question.
+  - „Neue gespeicherte Frage“ (244 of 296 dp) is whole when the page opens. `AskPresetEditorView.init` focuses no field, and nothing in the layout or the manifest asks for the keyboard, so the keyboard comes up only when a field is tapped. The cut while Save sits in the bar comes after the title has been read. „Neue Frage“ (112 dp) would drop "saved" where there is room for it, so it is not better.
+  - The floating header over a game (16 sp bold, `OverlayWorkspace`, 56 dp title clearance a side) holds the two titles at 180 and 122 dp.
+- Hints: „Titel“ (31 dp), and „Frage zum aufgenommenen Text“, which uses the file's capture word (`history_hide_translations_toggle_subtitle`, `tr_service_order_footer`) and does not say "Satz".
+- Delete: „Löschen“ on the icon and on the button (`history_action_delete`, `yomitan_delete_confirm`). „%1$s löschen?“ mirrors `yomitan_delete_title`.
+- The delete message reads as a set with its title and buttons. The translator's „Abschnitt „Fragen““ is right: „Bereich“ is the file's region word (16 strings: „Bereich auswählen“, „Benutzerdefinierten Bereich hinzufügen“ …), while „Abschnitt“ is its word for a section (`yomitan_delete_message_multi` „in mehreren Abschnitten“). The quoted name byte-matches `section_ask`. „löschen“ in the title and „entfernt“ in the body follow the English Delete/removes.
+
+**3. Ask settings page.**
+- „Sprachenlernen“ is the usual German noun for the activity, and it stands well beside „Konfigurieren / Tools / Support“ (SPRACHENLERNEN, 116 dp, no ß). „Lernen“ alone would also work; this is not a finding.
+- `settings_cell_ask` „Fragen“ is `section_ask` exactly.
+- The plural: one „1 gespeicherte Frage“, other „0 / 2 / 3 / 5 / 11 / 21 gespeicherte Fragen“. Each form is right, and „12 gespeicherte Fragen“ is 136 of 216 dp.
+- „Erweitert“ is byte-equal to `voice_service_advanced_header`.
+- „System-Prompt für alle Fragen“ uses `llm_prompt_row_system_title`'s term, with „für alle Fragen“ on the prompt.
+- The system prompt's subtitle is not a calque. It is a native relative clause plus a dash list: saved questions, „eigene Fragen“ (= `ask_question_hint` „Eigene Frage stellen…“) and „wenn du dir ein Wort erklären lässt“, which uses `cd_word_explain`'s verb „erklären“.
+- „Frage zum Wort“ cannot read as "a question's word" or "a spoken question". The translator was right to avoid „Wortfrage“, a grammar term for a wh-question.
+- The word row's subtitle: „Der System-Prompt darüber“ is locative („die Zeile darüber“) and points at the row above.
+- The editor title „Frage zum Wort“ (156 of 167 dp) needs no section name, since there is only one word question in the app. The mech note is therefore not an issue. The system editor's title is the 💬 above.
+
+**4. Prompt editor.**
+- The reset alert: „Diesen Prompt zurücksetzen?“ takes the verb of `llm_prompt_reset` „Zurücksetzen“. „durch den integrierten Prompt ersetzt“ uses the built-in word („Integriert“). It reads as a set with Zurücksetzen / Abbrechen.
+- The three legend lines follow their siblings.
+  - The context line starts byte-equal to `llm_prompt_kw_context_desc`, and „bei einem nachgeschlagenen Satz der übrige Text auf dem Bildschirm“ is the rest of the screen's text.
+  - The answer-language line has „Sprachcode“, as in the `_code_desc` lines. The translator's „Eigenbezeichnung“ is the established German term for a language's own name, and it suits the prompt editor's readers.
+  - „Lesung“ is the pronunciation reading (`anki_content_reading` „Wortlesung (Kana)“), not the act of reading, and „seinen Formen im Satz“ are its inflected forms.
+- `llm_prompt_fatal_missing_word` copies the `{strings}` sibling's shape („Der Prompt muss … enthalten – sonst …“), with `{word}` literal.
+
+**5. Anki page and its errors.**
+- `anki_page_description` is plain German for a newcomer. It reuses the reviewed „verteilte Wiederholung“ from the retired `anki_not_installed_message`, and „kurz bevor du sie vergessen würdest“ / „Schwieriges oft und Leichtes selten“ are faithful and natural.
+- „Anki-App“ works as both the row title and the alert title. „Wähle die App, in der PlayTranslate Karten speichert.“ sits over the app buttons.
+- „%1$s herunterladen“ reads „AnkiDroid herunterladen“ / „kuma3 Anki herunterladen“ (186 of 284 dp). It is the retired `anki_not_installed_get` form.
+- „Zugriff zulassen“ uses the verb of German Android's permission prompt („Zulassen“ / „Nicht zulassen“), as the file's „Benachrichtigungen zulassen“ does.
+- The audio offer: „Spiel-Audio aufnehmen?“ is the question form of `anki_game_audio_row_title`. Its message reuses the subtitle's „die letzten Minuten des Spiel-Audios“ and „Originalstimme aus dem Spiel“, and it reads well over „Audio aufnehmen“ / „Abbrechen“.
+- `settings_anki_setup_summary` „Wörter und Sätze als Karten anlegen“: 210 of 216 dp, whole, and natural under „Anki-Karteikarten“.
+- „deine Anki-App“ is the one phrase in all four keys, declined right: „in deiner Anki-App“ (dative), „Deine Anki-App hat / war“ (nominative). The span is joined with „-App“, as in the file's „Yomitan-Format“.
+- The translator's three toast rewordings, measured:
+  - The reviewed „Stelle sicher, dass sie läuft“ makes `anki_send_failed_message` three lines (280 dp lines), so „Prüfe, ob sie läuft“ is needed.
+  - The reviewed structure of `anki_models_unavailable` with „Deine Anki-App konnte nicht erreicht werden, um …“ is three lines. The two sentences fit in two lines (290 of 296 dp) and keep both facts.
+  - In `anki_permission_denied`, the more natural „Du kannst ihn in den App-Berechtigungen von PlayTranslate zulassen.“ is three lines, so the imperative „Lass ihn … zu“ (two lines) is the fit. It is grammatical („ihn“ = der Zugriff), keeps Android's verb and names PlayTranslate, as the comment requires.
+- `anki_card_too_large_prompt` / `_failed`: only the span changed. „an Anki zu senden“ and „zu groß für Anki“ take the shorter name with no change to the grammar.
+
+**6. Audio recording alert.**
+- „Fehler bei der Audioaufnahme“ is short and uses the file's „Audioaufnahme“ (`audio_recording_row_failed`), not a screen recording.
+- The body puts the fix first: close the game „vollständig“, then „öffne es dann wieder, während PlayTranslate bereits läuft“, which is a state, not a step. Then one sentence of why, with no audio terms. The one wording point is the 💬 above.
+
+**7. Yomitan page.**
+- „Integriertes Wörterbuch“ (159 of 182 dp) uses `dictionary_title_builtin`'s „Integriert“.
+- The subtitle fits two lines at 182 dp. The translator's „Aus: …“ is the fit: „Wenn deaktiviert, nur für Wörter, die kein anderes Wörterbuch hat“ is three lines, and „Ausgeschaltet nur für …“ would misread as switched off for those words.
+- In both reworded keys only the clause went: „; das integrierte Wörterbuch ist die letzte Ausweichlösung“ and „Das integrierte Wörterbuch kommt zuletzt.“. Every other byte is the reviewed text.
+
+**8. Translation services.**
+- „… Online-KI-Übersetzern und DeepL …“: the only change is the added name, in the dative, with DeepL uninflected.
+- The Bilibili note adds one sentence and keeps the rest: „Auch deine Fragen dazu können dorthin gesendet werden.“ Here „dazu“ is the captured text, and „können“ carries "may".
+
+**9. Voice page.** The new subtitle names the row as „unter „Diensteinstellungen““, byte-equal to `voice_service_settings_row` and the way `voice_service_failure_rejected_asked` names it. It also uses „Stimmen-IDs“ (= `voice_service_manual_voices_label`).
+
+**10. One label.** „In der App öffnen“ is a screen-reader label for the header button beside „Schließen“.
+
+**Register:** du throughout: Wähle, Lass, Prüfe, Füge, gib, schließe, öffne, du auswählst, du dir … erklären lässt, du gefragt hast.
+
+### Source-side notes
+
+- Prompt editor toolbar: `menu` `action_reset` is a text action (`app:showAsAction="always"`, no icon). The brief has Android draw it in capitals, so ZURÜCKSETZEN (about 105 dp plus 24 dp of padding) leaves German titles 167 dp on a 360 dp phone. The shipped „Übersetzungs-Prompt“ (214 dp) is already cut there. An icon for Reset would give every locale's titles their room back, and no string can do that. This comes from the code and the width tool; nothing was seen on a device.
+- English comments: `ask_question_editor_new_title` says a saved question is asked "about any sentence", while `ask_question_editor_question_hint` says the captured text "is not called a sentence here". This affects comments only; the German follows the hint's rule („aufgenommenen Text“).
+
+### German appendix
+
+- Placeholders with real values:
+  - „Grammatikanalyse löschen?“ / „Grammar breakdown löschen?“: the typed title is an uninflected object, as in `yomitan_delete_title`.
+  - „AnkiDroid herunterladen“ / „kuma3 Anki herunterladen“.
+  - „Wähle die App, in der PlayTranslate Karten speichert.“
+  - „… während PlayTranslate bereits läuft.“
+  - „Keine Stapel in deiner Anki-App gefunden“, „Deine Anki-App hat die Karte nicht akzeptiert.“
+  - „1 gespeicherte Frage“ / „0 gespeicherte Fragen“ / „21 gespeicherte Fragen“.
+- Compounds: „Anki-App“ hyphenates the brand span, „Online-KI-Dienste“ follows „Online-KI-Dienst“, and „Fragen-Prompt“ (suggested) follows „Übersetzungs-Prompt“ / „Batch-Prompt“.
+
+### Verdict (round 1)
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 2 (`ask_prompt_system_editor_title`, `fast_path_alert_message`). Nothing outside the delta changed. Not checked:
+- Nothing was seen on a device or heard through TalkBack.
+- Widths are the tool's (Android's Roboto, 360 dp, font scale 1), plus my own runs of its `Measure` for the alternatives quoted.
+- The German Android wording („Zulassen“, „App-Berechtigungen“) is from AOSP's German strings as I know them, not read on a device.
+
+### Disposition (round 1, 2026-12-08)
+
+Applied by the coordinator. Both findings applied byte-exact (💬 `ask_prompt_system_editor_title` „Fragen-Prompt“, 💬 `fast_path_alert_message` „geben Audio so wieder“). Afterwards the analyzer reads missing=0 orphan=0 for the locale, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+### Round 2 (2026-12-08), final review after applying round 1
+
+Mechanical layer: `mech.py values-de` -> `values-de: 0 problems, 1 notes`. The note is `ask_prompt_word_editor_title` „Frage zum Wort“ lacking the section name „Fragen“; round 1 kept it with reasons and I agree (screen 3 below). `widths.py values-de` -> `HARD rows over budget: 0`, with one SOFT row `wide`: `ask_question_editor_new_title` while typing (244 of 196 dp), weighed under screen 2. `git diff` on the locale file (read-only) shows the 46 inserted keys, the 11 changed values and the 8 removed orphans, and nothing else. A script over the 67 added lines found:
+- „ “ as U+201E/U+201C (`ask_question_delete_message`, `anki_content_glossary_primary_desc`, `voice_service_no_voices_subtitle`);
+- two dashes, both the file's spaced en dash (`ask_prompt_system_row_subtitle`, `llm_prompt_fatal_missing_word`);
+- no raw apostrophe, no double or edge space;
+- no Sie, Ihr or Ihnen. The one „Sie“ opens a sentence in `anki_page_description` and is the app (singular „nutzt“).
+
+**No 🛑 issues.**
+
+Round-1 changes, both landed byte-equal to round 1's `suggested`:
+- `ask_prompt_system_editor_title` „Fragen-Prompt“: 147 of 167 dp beside ZURÜCKSETZEN, so whole on a 360 dp phone. It is opened from the row „System-Prompt für alle Fragen“, carries `section_ask` „Fragen“ whole, and stands apart from the Translation services editors' „System-Prompt“ / „Übersetzungs-Prompt“ / „Batch-Prompt“ in their own form (`LlmPromptEditorActivity.titleRes`). The editor's alerts still fit it: „Diesen Prompt zurücksetzen?“, „… durch den integrierten Prompt ersetzt“, „Deine Änderungen an diesem Prompt …“ (der Prompt). No wording I measured does better: „System-Prompt (Fragen)“ 240.2, „Fragen: System-Prompt“ 230.3 and „System-Prompt für Fragen“ 257.7 dp are cut even on a 411 dp phone (about 218 dp of room).
+- `fast_path_alert_message`: the second paragraph reads „Manche Spiele geben Audio so wieder, dass …“. The span and the one `\n\n` are intact (mech). „es“ still refers to „Audio“, and the „wieder“ of paragraph 1 („öffne es dann wieder“) is a paragraph away and another verb, so it makes no new echo. The title „Fehler bei der Audioaufnahme“ and OK are unchanged.
+
+#### Findings
+
+None.
+
+#### Checked
+
+All 57 values, by screen, each beside its neighbours and with real values in its placeholders.
+
+1. **Ask answer picker.** „Auswählen, wer antwortet“ is the title and the gear's label (read after „Beantwortet von Gemini“). The message mirrors `translation_picker_message`, and its second sentence is byte-equal („Deine Einstellungen bleiben unverändert.“). „Die KI, die du hier auswählst“ fits a service and a model alike. The headers „Online-KI-Dienste“ / „Modelle auf dem Gerät“ come from `ask_no_llm_message`, not from the translation picker's headers, at 122 / 163 of 232 dp.
+2. **Saved questions.**
+   - „gespeicherte Frage(n)“ is the one phrase in all seven keys, and `cd_ask_add_question` is byte-equal to `ask_settings_add_title`.
+   - Round 1's two title keeps stand. „Neue gespeicherte Frage“ is whole when the page opens (244 of 296 dp): `AskPresetEditorView` focuses a field only on a tap (lines 105-106), so the 196 dp state with Save in the bar comes after the title has been read. „Frage bearbeiten“ is 165 of 232 dp, where the full „Gespeicherte Frage bearbeiten“ is 299.3 dp. The floating header over a game holds „Neue gespeicherte Frage“ at 180.3 dp (16 sp bold).
+   - The hints: „Titel“, and „Frage zum aufgenommenen Text“, which uses the capture word and does not say „Satz“.
+   - Delete is „Löschen“ on the icon and the button. „Grammatikanalyse löschen?“ / „Grammar breakdown löschen?“ follows `yomitan_delete_title`, and „aus dem Abschnitt „Fragen““ quotes `section_ask` exactly.
+3. **Settings, Language learning, and the Ask page.**
+   - The main screen reads SPRACHENLERNEN over „Fragen“ / „3 gespeicherte Fragen“, „Anki-Karteikarten“, Yomitan and „Sprachausgabe“. The plural: one for 1; other for 0, 2, 3, 5, 11 and 21 (136 of 216 dp).
+   - The page: GESPEICHERTE FRAGEN with „Gespeicherte Frage hinzufügen“, then ERWEITERT (= `voice_service_advanced_header`).
+   - „System-Prompt für alle Fragen“: its subtitle names the three kinds, gespeicherte, eigene (= `ask_question_hint`) and „wenn du dir ein Wort erklären lässt“ (`cd_word_explain`'s verb).
+   - „Frage zum Wort“ is a question about a word, not „Wortfrage“. Its subtitle's „Der System-Prompt darüber“ is locative. Read as "about it", it still says something true, so the ambiguity costs nothing.
+   - The word editor's title is 156 of 167 dp.
+4. **Prompt editor.**
+   - The reset alert uses the button's verb and „integrierten“.
+   - The Ask editors' legend as it renders (`ASK_LANGUAGE_KEYWORDS` plus {word}) matches the code. The answer-language line matches `AskPrompts.answerLanguage` ("Spanish (español, es)"). The word line matches `wordValue` (reading, then the forms in the sentence), and „Lesung“ is `anki_content_reading`'s term.
+   - The Translation editor's {context} line opens byte-equal to `llm_prompt_kw_context_desc`.
+   - The fatal line copies the {strings} sibling, with {word} literal.
+5. **Anki page and errors.**
+   - The description reuses the reviewed „verteilte Wiederholung“; „Sie“ is the app and „sie“ the card.
+   - „Anki-App“ titles the row and the `AnkiAppPicker` alert, over „Wähle die App, in der PlayTranslate Karten speichert.“
+   - The buttons: „kuma3 Anki herunterladen“ (186 of 284 dp) and „Zugriff zulassen“.
+   - „deine Anki-App“ is declined right in all four keys.
+   - I re-measured round 1's three toast keeps. Each minimal edit of the reviewed text is three lines: „Stelle sicher, dass sie läuft“, „Deine Anki-App konnte nicht erreicht werden, um …“ (289.0 dp) and „Du kannst ihn … zulassen.“ (283.1 dp). The shipped forms are two lines each, so the keeps stand.
+   - The two too-large keys changed only the span.
+   - The audio offer: its title is the question form of the switch's title, its message reuses the subtitle's phrases, and it sits over „Audio aufnehmen“ / „Abbrechen“.
+   - „Wörter und Sätze als Karten anlegen“ is 209.7 of 216 dp. „… als Karten speichern“ would be 220.5 dp and cut, so „anlegen“ (natural for cards) is the fit.
+6. **Audio recording alert.** The fix comes first („Damit die Audioaufnahme funktioniert, schließe dein Spiel vollständig …“). „vollständig schließen“ is the usual German support wording, and „während PlayTranslate bereits läuft“ is a state, not a step. Then comes one plain sentence of why.
+7. **Yomitan.** „Integriertes Wörterbuch“ is 159 of 182 dp, and round 1's keep of „Aus: …“ (2 of 2 lines) stands. I compared both reworded keys byte for byte with the precedent file's part C: each lost only its clause.
+8. **Translation services.** Only „und DeepL“ was added (dative, uninflected). The Bilibili note gains one sentence and nothing else changed.
+9. **Voice page.** „unter „Diensteinstellungen““ is byte-equal to `voice_service_settings_row`. „Stimmen-IDs“ and „aufgelistet“ follow `voice_service_manual_voices_label` / `_hint`.
+10. **One label.** „In der App öffnen“.
+
+Register: du throughout.
+
+#### Verdict
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Both round-1 changes are correct and broke nothing, and nothing outside the delta changed. There are no new source-side notes; round 1's two still stand (Reset as a capitalized text action that squeezes the editor titles, and the "any sentence" comment). Not checked:
+- Nothing was seen on a device or heard through TalkBack.
+- Widths are the tool's and my own `Measure` runs (Roboto, 360 dp, font scale 1).
+- The German Android wording („Zulassen“, „App-Berechtigungen“) is from memory of AOSP, not read on a device.

@@ -1318,3 +1318,196 @@ None.
 ### Verdict
 
 **PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Not checked: nothing was seen on a device or heard through TalkBack.
+
+## Delta review 2026-12-08 (Ask answer picker, saved questions and the Ask settings page, the Anki page for any Anki app, the audio recording alert, the built-in dictionary row: 46 new keys, 11 changed, 8 orphans removed)
+
+Mechanical layer: `mech.py values-pt-rBR` -> `values-pt-rBR: 0 problems, 2 notes`. Both notes are intended:
+- `llm_prompt_fatal_missing_word: contains an em dash`. The key is built like its siblings `llm_prompt_fatal_missing_text` and `_strings`, which have the same «… — sem ele, …», and the em-dash rule binds the English file only.
+- `ask_prompt_word_editor_title: does not contain the section name 'Perguntas'`. The brief allows this; see the editor titles below.
+
+`l10n_diff.py --locale …values-pt-rBR/strings.xml` -> `missing=0 orphan=0 modified=0`, and the file parses as XML.
+
+Scope: `git diff -- app/src/main/res/values-pt-rBR/strings.xml` adds exactly the 46 new keys, each after the key English names, and reworks the 11 changed keys. It removes exactly the 8 orphans: `anki_not_installed_title`, `_message`, `_get`, `anki_permission_rationale_title`, `_message`, `btn_continue`, `settings_anki_get_app_summary` and `settings_anki_grant_summary`. `audio_source_voice_service_name` is untouched. The Anki spans are today's `brand_anki` ones, and `anki_send_failed_message` has one span. There are no straight quotes or raw apostrophes, and the one quoted placeholder uses curly “ ”. **No 🛑 issues.**
+
+Widths: `widths.py values-pt-rBR` -> `HARD rows over budget: 0`. Two SOFT rows are `wide`: `ask_prompt_system_editor_title` (208 of 204 dp) and `ask_prompt_system_row_title` (294 of 264 dp), both discussed below. I measured the alternatives with the same `Measure` class and fonts (Roboto, 1.0×, 360 dp phone unless named). Nothing was seen on a device.
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+- **Ask answer picker, read as one alert.**
+  - Title «Escolher quem responde»: an infinitive with no article, built like `translation_picker_title` «Escolher serviço de tradução». «quem» covers a service and a model, as English "who" does. `cd_choose_ask_service` is byte-identical, so TalkBack reads «Respondido por Gemini», then «Escolher quem responde».
+  - Message «Quem você escolher responde a esta pergunta novamente. Isso não altera suas configurações.» mirrors its twin, «O serviço que você escolher traduz este texto novamente. …», sentence for sentence. The second sentence is byte-identical to the twin's. «Quem você escolher» fits a service and a model alike, with no «serviço».
+  - Headers «SERVIÇOS DE IA ONLINE» (150 dp) and «MODELOS NO DISPOSITIVO» (167 dp), in a 232 dp column. They use the wording of `ask_no_llm_message` («um serviço de IA online», «um modelo no dispositivo»), not the Translation services headers «Traduções online / offline».
+- **Saved questions: the row's plus button, the editor and its delete alert.**
+  - One noun phrase, «pergunta salva», in every key that has it: `cd_ask_add_question`, both editor titles, `ask_question_delete_message`, `ask_settings_header_saved`, `ask_settings_add_title`, both forms of `settings_ask_summary`, and `ask_prompt_system_row_subtitle` («as perguntas salvas»). The question word is the file's «pergunta» (`ask_question_hint`, `ask_out_of_scope`).
+  - `cd_ask_add_question` = `ask_settings_add_title` = «Adicionar pergunta salva», byte for byte. This is the file's article-less «Adicionar X» row form («Adicionar região personalizada», «Adicionar serviço de tradução»).
+  - Editor titles: «Nova pergunta salva» is 200 dp (room: 296, or 218 while typing). «Editar pergunta salva» is 206 dp (room: 232 beside Delete, or 218 while typing). Both are whole in every state and keep "saved". As the floating page's 16 sp bold header, the longer one is about 152 dp.
+  - Hints «Título» (41 of 300 dp) and «O que perguntar sobre o texto capturado». «texto capturado» is the file's capture phrase (`history_hide_translations_toggle_subtitle`, `tr_service_order_footer`), and the hint does not call the text a sentence.
+  - Delete: «Excluir» on the icon and the danger button, as in `history_action_delete` and `yomitan_delete_confirm`. The body's «remove … da seção» follows English "removes … from".
+  - The delete alert, read with real titles: «Excluir “Análise gramatical”?», «Excluir “Vocab”?», «Excluir “文法”?».
+    - Quotes with no article mean no gender is guessed for a title the user typed in any language. The file's «Excluir o %1$s?» (Yomitan) can use an article because it knows its noun.
+    - Curly quotes are the file's quotes around a user's value (`anki_first_field_empty` «O campo “%1$s”»).
+    - The body «Isso remove a pergunta salva da seção Perguntas.» names the section with `section_ask`, unquoted, the way the file names a screen part in a sentence («em Serviços de tradução»).
+- **Settings and the Ask settings page.**
+  - Main Settings:
+    - The header «APRENDIZADO DE IDIOMAS» (167 of 324 dp) sits between «Configurar» and «Ferramentas», over «Perguntas», «Flashcards do Anki», «Yomitan» and «Conversão de texto em voz». It is the everyday pt-BR name of the category.
+    - The cell «Perguntas» = `section_ask`, byte for byte. As the page's toolbar title it is 100 of 296 dp.
+  - The summary has one and other forms: «1 pergunta salva»; «2 / 3 / 5 / 11 / 21 perguntas salvas». The widest, «12 perguntas salvas», is 116 of 216 dp. A count of 0 falls under pt's `one` (CLDR i = 0..1); see Source-side notes.
+  - Headers and rows: «PERGUNTAS SALVAS», then «Adicionar pergunta salva» (167 of 256 dp), then «AVANÇADO», byte-identical to `voice_service_advanced_header`.
+  - First Advanced row:
+    - «Prompt do sistema para todas as perguntas» uses the term of `llm_prompt_row_system_title`, and «para todas as perguntas» belongs to the prompt.
+    - It is 294 of 264 dp, so it wraps to two lines. The nav row's title has no line limit (`settings_row_nav.xml`, `Text.PT.RowTitle`, read).
+    - No shorter natural wording keeps "all": «Prompt do sistema de todas as perguntas» is 281 dp and wraps as well.
+    - Its subtitle «As instruções enviadas com todas as perguntas: as perguntas salvas, as que você digita e as do botão de explicar uma palavra.» is a noun phrase, like its Translation services sibling «A persona e as instruções enviadas aos tradutores de IA…». It names the three kinds and uses the verb of `cd_word_explain` («explicar»). «botão de explicar» is the everyday pt-BR way to name an icon button by what it does.
+  - Second Advanced row:
+    - «Pergunta sobre a palavra» reads as the question asked about a word, never as "the question's word" or a spoken question.
+    - Its subtitle «O que é perguntado quando você toca no botão de explicar uma palavra. O prompt do sistema acima é enviado junto, como em todas as perguntas.» points at the row above and repeats «botão de explicar uma palavra» word for word.
+- **The two prompt-editor titles, the four editor titles' hardest pair.** The toolbar is 22 sp, one line, cut with an ellipsis. Beside «REDEFINIR» (68 dp + 24 dp padding) the title has 204 dp on a 360 dp phone and about 255 dp on a 411 dp phone. The file's «Prompt de tradução» is 195 dp in the same toolbar (`LlmPromptEditorActivity.titleRes`, read: the translation editors reuse their row titles).
+  - `ask_prompt_system_editor_title` «Prompt de Perguntas», 208 dp:
+    - It is whole on a 411 dp phone. On a 360 dp phone it is about 4 dp too wide, so the last letters of «Perguntas» go under the ellipsis.
+    - It does the title's job. The capital P names the section, as «seção Perguntas» does, and the title cannot be confused with the Translation services editor's «Prompt do sistema».
+    - Every wording that keeps «do sistema» is too wide even for a 411 dp phone: «Perguntas: prompt do sistema» 296 dp, «Prompt do sistema (Perguntas)» 308 dp, «Prompt do sistema de Perguntas» 322 dp.
+    - «Prompt das Perguntas» is wider (220 dp). The only title that fits, «Prompt do sistema» (187 dp), no longer tells the two editors apart.
+    - So no shorter natural wording exists, and this title is the natural one that is whole on wider phones. The translator's note holds, though at today's room it still loses about 4 dp on the narrowest phone.
+  - `ask_prompt_word_editor_title` «Pergunta da palavra», 196 of 204 dp, is whole on a 360 dp phone.
+    - It names the question asked about a word, which the brief accepts without the section's name, and it is not an order.
+    - The row's own «Pergunta sobre a palavra» would be the fuller title, but it is 244 dp and is cut on a 360 dp phone («Pergunta sobre a pa…»). The shorter title that stays whole is better on the brief's terms.
+    - «da palavra» is the ordinary genitive of a short title («Pergunta do dia»). Opened from «Pergunta sobre a palavra», it reads as the same question.
+  - Neither title can be read as the verb "ask": «Perguntas» stays the section's name.
+- **Prompt editor.**
+  - The Reset alert reads «Redefinir este prompt?» / «Suas edições serão substituídas pelo prompt integrado.» / [Redefinir] [Cancelar].
+    - The title uses the button's verb.
+    - «Suas edições» is the phrase of `llm_prompt_discard_message`.
+    - «integrado» is the file's built-in word (`dictionary_title_builtin`, `settings_ocr_note_builtin`, «Dicionário integrado»).
+  - Three legend lines in their siblings' shape:
+    - «As linhas recentes, quando o contexto está ativado, e o texto da tela ao redor de uma frase consultada» opens with `llm_prompt_kw_context_desc` word for word. «consultar» is the file's look-up verb.
+    - «O idioma das respostas: o nome em inglês, o nome no próprio idioma e o código» follows «O nome em inglês do idioma de destino».
+    - «A palavra em questão, com a leitura e as formas que ela assume na frase»: «leitura» is the pronunciation term of `anki_content_reading` («Leitura da palavra (kana)»). «as formas que ela assume» are the word's inflected forms.
+  - «O prompt precisa incluir {word} — sem ele, o modelo nunca fica sabendo sobre qual palavra você perguntou.» has the frame of `llm_prompt_fatal_missing_text` and `_strings`, em dash included. `{word}` is the literal Latin token, and «nunca fica sabendo» is the natural pt-BR for "is never told".
+- **Anki page.**
+  - The description «O Anki é um app gratuito e popular de flashcards para memorizar coisas como vocabulário. Ele usa repetição espaçada: mostra cada cartão pouco antes de você esquecê-lo. Assim, você revisa o conteúdo difícil com frequência e o fácil, raramente.» works for someone who has never heard of Anki.
+    - «repetição espaçada» is the reviewed term of the retired `anki_not_installed_message`.
+    - The comma before «raramente» correctly marks the dropped verb.
+  - Row and alert: «App do Anki», with the value «AnkiDroid» or «kuma3 Anki». The alert's message «Escolha o app em que o PlayTranslate salva os cartões.» uses «salvar em», as the retired text's «salvar … no AnkiDroid» did.
+  - Buttons:
+    - «Baixar o AnkiDroid» and «Baixar o kuma3 Anki» (146 of 284 dp): «baixar», and the masculine article the file gives apps (the retired «Obter o AnkiDroid»).
+    - «Permitir acesso» (112 dp): «Permitir» is the positive button of Android's pt-BR permission prompt (AOSP PermissionController `values-pt-rBR`, android13-release, read: `grant_dialog_button_allow` «Permitir», `grant_dialog_button_deny` «Não permitir»).
+  - The toast «Acesso não permitido. Você pode permitir o acesso nas permissões do app PlayTranslate.» is 2 lines of 296 dp.
+    - It uses the button's verb, and the page Android calls `app_permissions` «Permissões do app» (same AOSP copy).
+    - «permiti-lo» would avoid the second «acesso», but it is not clearer, so it is no reason to change.
+  - "Your Anki app" is one phrase, «seu app do Anki», in all four keys. Each of these toasts is 2 lines of 296 dp:
+    - «Nenhum baralho encontrado no seu app do Anki»
+    - «Seu app do Anki não aceitou o cartão. Verifique se ele está em execução e tente novamente.» («ele» is the second mention, like English "it"; it also reads as the body under «Não foi possível adicionar o cartão»)
+    - «Nenhum tipo de cartão encontrado no seu app do Anki»
+    - «Não foi possível ler os tipos de cartão do seu app do Anki. Tente novamente em instantes.»
+  - `anki_models_unavailable` changed more than the English did ("reach" became «ler»), and the change is justified.
+    - The minimal edit, «Não foi possível conectar ao seu app do Anki para consultar os tipos de cartão. Tente novamente em instantes.», measures 3 lines at 296 dp. So do «acessar … para consultar» and «conectar … para ler».
+    - The new line keeps the failure (the card types could not be read from the app) and the advice.
+  - `anki_card_too_large_prompt` and `_failed`: only the span changed. «enviar ao Anki» and «para o Anki aceitar» read right with the shorter name.
+  - The audio offer:
+    - Title «Gravar áudio do jogo?» is `anki_game_audio_row_title` plus «?». Its buttons are [Gravar áudio] (= `record_audio_action`) and [Cancelar].
+    - The message «O PlayTranslate pode manter os últimos minutos de áudio para que novos cartões de frase incluam um trecho com a fala. Você pode mudar isso quando quiser nas configurações.» reuses the switch subtitle's «manter», «últimos minutos», «cartões de frase» and «fala».
+    - «Você pode mudar … quando quiser nas configurações» is the file's own sentence (`slow_ocr_prompt_message`).
+    - «trecho com a fala» (a clip that holds the line) is more exact than «trecho da fala» (a part of the line).
+  - The hub summary «Crie flashcards de palavras e frases» is 206 of 216 dp and whole. The closer «Salve palavras e frases como flashcards» is 234 dp and would be cut. The imperative matches the hub's «Importe dicionários para melhorar as consultas de palavras».
+- **Audio recording alert.**
+  - The title «Erro na gravação de áudio» is short and names PlayTranslate's audio recording («gravação de áudio», as in `audio_recording_row_*`), not a screen recording.
+  - The body puts the fix first: «feche o jogo completamente e abra-o de novo com o PlayTranslate já em execução». «já em execução» is a state, not a step.
+  - Then comes the one `\n\n`, and one plain sentence of why with no audio terms: «Alguns jogos reproduzem áudio de um jeito que só pode ser gravado se a gravação já estiver ativada quando o jogo abre.» Nothing is added, and it is as short as the English.
+- **Yomitan page.**
+  - «Dicionário integrado» (136 of 182 dp) uses the file's built-in word.
+  - «Desativado, só é usado se nenhum outro tiver a palavra» is 2 of 2 lines at 182 dp.
+    - «nenhum outro» takes «dicionário» from the title right above it. «nenhum outro dicionário» runs to 3 lines (measured).
+    - «Quando desativado, …» would be the fuller switch-subtitle form, but its first line measures 181.8 of 182 dp, too tight to propose.
+    - The bare participle is correct Portuguese and reads as a condition.
+  - Each of the two keys that lost a clause lost only that clause; the rest is byte-identical to the reviewed text.
+    - `yomitan_single_dict_subtitle` drops «; o dicionário integrado é a alternativa final».
+    - `anki_content_glossary_primary_desc` drops «O dicionário integrado vem por último. ».
+- **Translation services.**
+  - `settings_llm_context_subtitle` adds only «e ao DeepL». The masculine article is the file's rule for services («O %1$s não conseguiu traduzir…», «Remover o %1$s?»).
+  - `llm_backend_index_translate_note` adds only «As perguntas que você fizer sobre esse texto também podem ser enviadas para lá.». «esse texto» points back to the captured text, and «para lá» to Bilibili.
+- **Text-to-speech page.** «O serviço não listou nenhuma voz para esta conta. Adicione vozes à sua conta no site do serviço ou digite IDs de voz em Configurações do serviço.»
+  - «Configurações do serviço» byte-matches `voice_service_settings_row`, unquoted, the file's form for a row named in a sentence.
+  - «IDs de voz» is the word of `voice_service_manual_voices_label`.
+- **Screen-reader label.** «Abrir no app» says both what the button does and where the page goes.
+- **The translator's notes, tested.**
+  - The terms hold: «pergunta salva», «seu app do Anki» and «App do Anki».
+  - The width claims hold. The minimal `anki_models_unavailable` is 3 lines, «nenhum outro dicionário» is 3 lines, and «Salve … como flashcards» is 234 dp.
+  - The quotes with no article hold, and so do the four new terms.
+  - The one correction is the system-prompt editor title's width: 208 dp against today's 204 dp room, not a fit. As shown above, it is still the right title.
+
+### Source-side notes
+
+- `settings_ask_summary` at a count of 0 (confirmed from the code). Built-in questions can be deleted: `AskPreset.kt` lines 145 to 149 mark them `deleted`. So the count can reach 0, and `RootSettingsViewModel.askDigest` (lines 292 to 296) has no zero branch. The Yomitan digest beside it has one (line 490, `settings_yomitan_empty_summary`). pt's CLDR rule puts 0 under `one`, so the cell would read «0 pergunta salva», where a Brazilian writer says «Nenhuma pergunta salva». No plural form can fix this. A zero string read by the code, as the Yomitan cell does, would. French has the same 0 = one rule.
+- `llm_prompt_kw_context_translation_desc`: "a looked-up sentence" makes the sentence the thing looked up, but the comment says a word in it was looked up (or it is a card's sentence). pt mirrors it («uma frase consultada») and reads as loosely as the English. Something like "the sentence a word was looked up in" would be exact in every locale.
+
+### Brazilian Portuguese appendix
+
+- **BR vs EU over the 57 keys.**
+  - Brazilian forms only: baixar, tela, app, excluir, salvar, configurações, «em execução», «Toque»/«toca no».
+  - None of ecrã, aplicação, transferir, eliminar, registar or utilizador.
+  - «online» is the file's spelling.
+- **Agreement where English drops the noun.**
+  - Masculine: «Desativado» and «nenhum outro» (dicionário), «Avançado», «Respondido por».
+  - Feminine plural: «as que você digita» and «as do botão» (perguntas).
+  - «Quem você escolher responde» takes the default masculine singular.
+- **Placeholders, read with real values.**
+  - «Excluir “Grammar breakdown”?» and «Excluir “文法”?»: no article, no agreement to break.
+  - «Baixar o AnkiDroid / o kuma3 Anki», «o PlayTranslate já em execução», «do app PlayTranslate», «O Anki é…», «App do Anki».
+  - «1 pergunta salva», and «2 / 3 / 5 / 11 / 21 perguntas salvas».
+  - `{word}` is byte-identical.
+- **Register.** «você» throughout, with você imperatives (Escolha, Adicione, Verifique, Tente, Crie, feche, abra-o). There are no straight quotes.
+
+### Verdict (round 1)
+
+**PASS** (0 🛑, 0 ❌, 0 ⚠️, 0 💬). No change proposed (the data file is an empty array).
+- Every term is one phrase across its keys: «pergunta salva», «seu app do Anki», «Perguntas» as the section, «Excluir», «Baixar», «Prompt do sistema», «integrado», «texto capturado», «no dispositivo» and «IA».
+- Every cross-reference byte-matches.
+- The reworded keys changed only where the English did. The one exception, `anki_models_unavailable`, is forced by the two-line toast.
+- No HARD width is over. The system-prompt editor's title loses about 4 dp on a 360 dp phone, and no natural wording fits there.
+
+Not checked: nothing was seen on a device or heard through TalkBack. Widths come from `Measure` on Roboto at font scale 1.0 only. The Android pt-BR wording was checked against AOSP PermissionController android13-release, not against a vendor build.
+
+### Disposition (round 1, 2026-12-08)
+
+Applied by the coordinator. Round 1 found nothing, so nothing was applied. Afterwards the analyzer reads missing=0 orphan=0 for the locale, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+### Round 2 (2026-12-08), final review after applying round 1
+
+Mechanical layer: `mech.py values-pt-rBR` -> `values-pt-rBR: 0 problems, 2 notes`. Both notes are intended: the em dash in `llm_prompt_fatal_missing_word` is the frame of its siblings `llm_prompt_fatal_missing_text` and `_strings` (the em-dash rule binds the English file only), and `ask_prompt_word_editor_title` without «Perguntas» is the cut the brief allows. `widths.py values-pt-rBR` -> `HARD rows over budget: 0`. Two SOFT rows are `wide`: `ask_prompt_system_editor_title` (208 of 204 dp) and `ask_prompt_system_row_title` (294 of 264 dp, a row title with no line limit, so it wraps). Scope: `git diff` of the locale file shows the 46 new keys at English's places, the 11 reworded keys and the 8 orphans removed. `audio_source_voice_service_name` is untouched, the Anki spans are today's `brand_anki` ones (one span in `anki_send_failed_message`), and there are no straight quotes or raw apostrophes. **No 🛑 issues.**
+
+Round-1 changes: round 1 proposed none (`values-pt-rBR-r1.json` is `[]`), so none were applied. The 57 values in the file are the ones round 1 quoted, value for value.
+
+#### Findings
+
+| name | severity | current | suggested | note |
+|---|---|---|---|---|
+| fast_path_alert_message | 💬 | «Para corrigir a gravação de áudio, feche o jogo completamente e abra-o de novo com o PlayTranslate já em execução.\n\nAlguns jogos reproduzem áudio de um jeito que só pode ser gravado se a gravação já estiver ativada quando o jogo abre.» | «Para corrigir a gravação de áudio, feche o jogo completamente e abra-o de novo com o PlayTranslate já em execução.\n\nAlguns jogos reproduzem áudio de um jeito que só pode ser gravado se a gravação já estiver ativada quando o jogo abrir.» | Only the last word changes («abre» -> «abrir»); the span and the `\n\n` stay. The time clause «quando o jogo abre» sits inside the condition «se a gravação já estiver ativada», which is in the future subjunctive. Careful pt-BR keeps that mood in the time clause («quando o jogo abrir»); the present indicative there is a spoken-register mix. Round 1 read this sentence for plainness and length, not for its tense. Optional. |
+
+#### Checked
+
+All 57 values, by screen, each with its neighbours in the file:
+- **Ask answer picker.** «Escolher quem responde» = `cd_choose_ask_service`, built like «Escolher serviço de tradução»; «quem» covers a service and a model. The message's second sentence is byte-identical to the twin's «Isso não altera suas configurações.» The headers «Serviços de IA online» (150 dp) and «Modelos no dispositivo» (167 dp), in a 232 dp column, take the words of `ask_no_llm_message`.
+- **Saved questions.** «pergunta salva» is the one phrase in every key that has the term, `ask_prompt_system_row_subtitle` included, and `cd_ask_add_question` = `ask_settings_add_title`. Delete is «Excluir» on the icon, the title and the button. The body «Isso remove a pergunta salva da seção Perguntas.» is the file's «Isso remove …» frame (`tr_service_remove_message`, `yomitan_delete_message`, `settings_ocr_delete_msg`) and names the section by `section_ask`. Read with real titles: «Excluir “Análise gramatical”?», «Excluir “文法”?»; the quotes with no article guess no gender.
+- **Ask settings page.** «Aprendizado de idiomas» sits between «Configurar» and «Ferramentas». «Perguntas» = `section_ask`. «1 pergunta salva»; «2 / 3 / 5 / 11 / 21 perguntas salvas». «Avançado» = `voice_service_advanced_header`. The two row subtitles name the three kinds of question and the row above. I re-weighed round 1's two kept editor titles and agree with both. «Prompt de Perguntas» (208 of 204 dp, whole on a 411 dp phone) is the one natural title that still tells this editor from the Translation services «Prompt do sistema». «Pergunta da palavra» (196 dp) is the question about a word: "the question's word" would be «Palavra da pergunta», and neither title reads as an order.
+- **Prompt editor.** «Redefinir este prompt?» uses the verb of [Redefinir]. «Suas edições» is the phrase of `llm_prompt_discard_message`, and «integrado» is the file's built-in word. The legend lines open with their siblings' words. «leitura» is the term of `anki_content_reading`, and «A palavra em questão» is the idiom for "the word asked about". `{word}` is byte-identical, in its siblings' frame.
+- **Anki page.** «repetição espaçada» is the retired reviewed term. «App do Anki» is the row and the alert title. The buttons read «Baixar o AnkiDroid» / «Baixar o kuma3 Anki» (146 of 284 dp) and «Permitir acesso» (Android's «Permitir»). The four "your Anki app" keys all say «seu app do Anki», and the four toasts are each 2 of 2 lines. «enviar ao Anki» and «para o Anki aceitar» read right after the brand change. The audio offer reuses the switch's title and subtitle words, over [Gravar áudio] [Cancelar]. «Crie flashcards de palavras e frases» is 206 of 216 dp.
+- **Audio recording alert.** The title «Erro na gravação de áudio» names PlayTranslate's recording. The body puts the fix first, keeps one `\n\n`, and adds nothing; the 💬 above is its only point.
+- **Yomitan page.** «Dicionário integrado» is 136 of 182 dp. «Desativado, só é usado se nenhum outro tiver a palavra» is 2 of 2 lines.
+  - One point round 1 did not weigh: «Desativado» is also this file's status word for Off (`settings_pt_cloud_summary_off`; `settings_cell_history_summary_off` «Desativado · …»), so for a moment the first word can be taken for the row's state. The comma and the clause settle it.
+  - No wording without that opening fits. «Quando desativado, …» has a line of 181.8 of 182 dp. «Se desativado, só é usado quando nenhum outro tem a palavra», «Se desativado, só aparece quando nenhum outro tem a palavra» and «Se desativado, só é usado para palavras que nenhum outro tem» each run to 3 lines (measured with the width tool's `Measure`). Not a finding.
+  - Each of the two keys that lost a clause lost exactly that clause.
+- **Translation services, text-to-speech, the label.** «e ao DeepL» takes the file's article («O DeepL é…»). The Bilibili note's new last sentence points back with «esse texto» and «para lá». «em Configurações do serviço» = `voice_service_settings_row`, and «IDs de voz» is the word of `voice_service_manual_voices_label`. «Abrir no app».
+- **Register and vocabulary.** você imperatives throughout. Brazilian vocabulary only (baixar, tela, app, excluir, salvar, configurações, «em execução»), with no pt-PT forms.
+- **Source-side.** I confirm round 1's `settings_ask_summary` note from the code. `RootSettingsViewModel.askDigest` (lines 292 to 296) passes the count straight to `getQuantityString` with no zero branch, so a count of 0 reads «0 pergunta salva» under pt's `one`. Round 1's `llm_prompt_kw_context_translation_desc` note stands.
+
+#### Verdict
+
+**PASS** (0 🛑, 0 ❌, 0 ⚠️, 1 💬). I would ship these 57 strings as they are. The one 💬, a single word of tense in `fast_path_alert_message`, is optional. Data file: `fixes/values-pt-rBR-r2.json`, one entry. Not checked: nothing was seen on a device or heard through TalkBack, and widths are the tool's Roboto measurements at font scale 1.0.
+
+### Disposition (round 2, 2026-12-08)
+
+The one optional finding of round 2 applied byte-exact: `fast_path_alert_message`, «quando o jogo abrir». Applied by the coordinator after the final review, at the developer's request, without a further review round. Afterwards the analyzer reads missing=0 orphan=0, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.

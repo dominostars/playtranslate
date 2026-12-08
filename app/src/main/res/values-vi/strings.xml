@@ -345,6 +345,11 @@
     <string name="ask_status_asking">Đang hỏi <xliff:g id="service_name" example="Gemini">%1$s</xliff:g>…</string>
     <string name="ask_status_asking_unnamed">Đang hỏi…</string>
     <string name="ask_answered_by">Trả lời bởi <xliff:g id="service_name" example="Gemini">%1$s</xliff:g></string>
+    <string name="ask_picker_title">Chọn AI trả lời</string>
+    <string name="ask_picker_message">AI bạn chọn sẽ trả lời lại câu hỏi này. Cài đặt của bạn vẫn giữ nguyên.</string>
+    <string name="ask_picker_header_online">Dịch vụ AI trực tuyến</string>
+    <string name="ask_picker_header_offline">Mô hình trên thiết bị</string>
+    <string name="cd_choose_ask_service">Chọn AI trả lời</string>
     <string name="ask_answer_cut">Câu trả lời này đã chạm giới hạn độ dài và bị cắt ngắn.</string>
     <string name="ask_spoiler_warning">⚠ Câu trả lời có thể làm lộ bản dịch đang ẩn.</string>
     <string name="ask_out_of_scope"><xliff:g id="service_name" example="PlayTranslate Cloud">%1$s</xliff:g> chỉ trả lời các câu hỏi về câu này, chẳng hạn như ý nghĩa, ngữ pháp hay từ vựng của câu.</string>
@@ -354,6 +359,24 @@
     <string name="ask_no_llm_message">Hỏi đáp gửi câu hỏi của bạn về câu này tới một mô hình AI. Hãy thêm một dịch vụ AI trực tuyến, hoặc bật một mô hình trên thiết bị, trong Dịch vụ dịch thuật.</string>
     <string name="ask_no_llm_open_services">Dịch vụ dịch thuật</string>
     <string name="ask_preset_grammar_breakdown">Phân tích ngữ pháp</string>
+    <string name="cd_ask_add_question">Thêm câu hỏi lưu sẵn</string>
+    <string name="ask_question_editor_new_title">Câu hỏi lưu sẵn mới</string>
+    <string name="ask_question_editor_edit_title">Sửa câu hỏi lưu sẵn</string>
+    <string name="ask_question_editor_title_hint">Tiêu đề</string>
+    <string name="ask_question_editor_question_hint">Câu hỏi về văn bản đã chụp</string>
+    <string name="ask_question_editor_delete">Xóa</string>
+    <string name="ask_question_delete_title">Xóa <xliff:g id="title" example="Grammar breakdown">%1$s</xliff:g>?</string>
+    <string name="ask_question_delete_message">Việc này sẽ xóa câu hỏi lưu sẵn khỏi mục Hỏi đáp.</string>
+    <string name="ask_question_delete_confirm">Xóa</string>
+    <string name="ask_settings_header_saved">Câu hỏi lưu sẵn</string>
+    <string name="ask_settings_add_title">Thêm câu hỏi lưu sẵn</string>
+    <string name="ask_settings_header_advanced">Nâng cao</string>
+    <string name="ask_prompt_system_row_title">Câu lệnh hệ thống cho mọi câu hỏi</string>
+    <string name="ask_prompt_system_row_subtitle">Các chỉ dẫn được gửi kèm mọi câu hỏi: câu hỏi lưu sẵn, câu hỏi bạn tự nhập và nút giải thích cách dùng ở mỗi từ.</string>
+    <string name="ask_prompt_word_row_title">Câu hỏi về từ</string>
+    <string name="ask_prompt_word_row_subtitle">Câu hỏi được gửi khi bạn nhấn nút giải thích cách dùng ở một từ. Câu lệnh hệ thống ở trên cũng được gửi kèm, như với mọi câu hỏi khác.</string>
+    <string name="ask_prompt_word_editor_title">Câu hỏi về từ</string>
+    <string name="ask_prompt_system_editor_title">Câu lệnh Hỏi đáp</string>
     <string name="cd_word_explain">Giải thích cách dùng trong câu này</string>
     <string name="word_explain_title">Trong câu này</string>
     <string name="word_explain_ask">Giải thích cách dùng từ này</string>
@@ -418,6 +441,8 @@
 
     <string name="audio_recording_row_active">Đang ghi âm</string>
     <string name="audio_recording_row_failed">Ghi âm không thành công</string>
+    <string name="fast_path_alert_title">Lỗi ghi âm</string>
+    <string name="fast_path_alert_message">Để sửa lỗi ghi âm, hãy đóng hẳn trò chơi của bạn, rồi mở lại trong lúc <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> vẫn đang chạy.\n\nMột số trò chơi phát âm thanh theo cách chỉ ghi lại được nếu tính năng ghi âm đã bật trước khi trò chơi mở.</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          MEDIAPROJECTION OVERLAY-PERMISSION DIALOG
@@ -512,21 +537,19 @@
 
     <string name="anki_card_type_picker_loading">Đang tải loại thẻ…</string>
 
-    <string name="anki_not_installed_title">Tạo thẻ ghi nhớ để ôn tập</string>
+    <string name="anki_page_description"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> là một ứng dụng thẻ ghi nhớ miễn phí và phổ biến, giúp bạn học thuộc những thứ như từ vựng. Ứng dụng dùng phương pháp lặp lại ngắt quãng: hiện mỗi thẻ đúng lúc bạn sắp quên, nhờ đó bạn ôn phần khó thường xuyên, còn phần dễ thì hiếm khi phải ôn.</string>
 
-    <string name="anki_not_installed_message">Lưu lại những từ bạn khám phá khi chơi và ôn tập sau.\n\n<xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> có thể lưu câu đã dịch, từ vựng và ảnh chụp màn hình trực tiếp vào <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>, một ứng dụng thẻ ghi nhớ lặp lại ngắt quãng miễn phí.</string>
+    <string name="anki_app_row_label">Ứng dụng <xliff:g id="brand_anki" example="Anki">Anki</xliff:g></string>
 
-    <string name="anki_not_installed_get">Tải <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_app_picker_message">Chọn ứng dụng mà <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> sẽ lưu thẻ vào.</string>
 
-    <string name="anki_permission_rationale_title">Cần quyền <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_download_button">Tải xuống <xliff:g id="anki_app_name" example="AnkiDroid">%1$s</xliff:g></string>
 
-    <string name="anki_permission_rationale_message">Để thêm thẻ ghi nhớ vào <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>, <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> cần quyền truy cập <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>.\n\nNhấn Tiếp tục để cấp quyền này.</string>
+    <string name="anki_allow_access_button">Cho phép truy cập</string>
 
-    <string name="btn_continue">Tiếp tục</string>
+    <string name="anki_permission_denied">Chưa cho phép truy cập. Bạn có thể cho phép trong phần quyền ứng dụng của <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g>.</string>
 
-    <string name="anki_permission_denied">Quyền bị từ chối — hãy cấp quyền trong cài đặt <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
-
-    <string name="anki_no_deck_selected">Không tìm thấy bộ thẻ nào trong <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_no_deck_selected">Không tìm thấy bộ thẻ nào trong ứng dụng <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> của bạn</string>
 
     <string name="anki_added_no_audio">Đã thêm vào <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> (không có âm thanh)</string>
     <string name="anki_added_voice_fell_back">Đã thêm vào <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> (dịch vụ giọng nói không khả dụng, đã dùng giọng nói của thiết bị)</string>
@@ -543,15 +566,15 @@
 
     <string name="anki_send_failed_title">Không thể thêm thẻ</string>
 
-    <string name="anki_send_failed_message"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> không chấp nhận thẻ. Hãy đảm bảo <xliff:g id="brand_ankidroid2" example="AnkiDroid">AnkiDroid</xliff:g> đang chạy, rồi thử lại.</string>
+    <string name="anki_send_failed_message">Ứng dụng <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> của bạn không chấp nhận thẻ. Hãy đảm bảo ứng dụng đang chạy, rồi thử lại.</string>
 
     <string name="anki_card_too_large_title">Thẻ quá lớn</string>
 
-    <string name="anki_card_too_large_prompt">Định nghĩa từ điển của thẻ này quá lớn để gửi tới <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g>. Lưu thẻ rút gọn với định nghĩa ở dạng văn bản thuần túy?</string>
+    <string name="anki_card_too_large_prompt">Định nghĩa từ điển của thẻ này quá lớn để gửi tới <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>. Lưu thẻ rút gọn với định nghĩa ở dạng văn bản thuần túy?</string>
 
     <string name="anki_card_too_large_simplify">Lưu bản rút gọn</string>
 
-    <string name="anki_card_too_large_failed">Thẻ này quá lớn để <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> chấp nhận, ngay cả với định nghĩa rút gọn. Hãy thử bớt vài từ hoặc rút ngắn câu.</string>
+    <string name="anki_card_too_large_failed">Thẻ này quá lớn để <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> chấp nhận, ngay cả với định nghĩa rút gọn. Hãy thử bớt vài từ hoặc rút ngắn câu.</string>
     <string name="anki_notes_no_field_title">Không có trường cho chú thích của bạn</string>
     <string name="anki_notes_no_field_message">Loại thẻ này không có trường nào được ánh xạ tới Chú thích, nên không thể lưu chú thích của bạn lên thẻ. Lưu thẻ mà không kèm chú thích?</string>
     <string name="anki_notes_no_field_save_anyway">Vẫn lưu</string>
@@ -618,6 +641,10 @@
 
     <string name="anki_game_audio_permission_denied">Quyền bị từ chối — tính năng ghi lại âm thanh trò chơi vẫn tắt</string>
 
+    <string name="anki_audio_offer_title">Ghi lại âm thanh trò chơi?</string>
+
+    <string name="anki_audio_offer_message">PlayTranslate có thể giữ lại vài phút âm thanh gần nhất để các thẻ câu mới kèm theo đoạn ghi âm lời thoại. Bạn có thể đổi lựa chọn này bất cứ lúc nào trong cài đặt.</string>
+
     <string name="audio_source_game_name">Âm thanh trò chơi</string>
 
     <string name="audio_source_game_ready">Từ phiên chơi gần đây của bạn</string>
@@ -640,7 +667,7 @@
 
     <string name="anki_card_type_pick_title">Chọn loại thẻ</string>
 
-    <string name="anki_card_type_no_models">Không tìm thấy loại thẻ nào trong <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_card_type_no_models">Không tìm thấy loại thẻ nào trong ứng dụng <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> của bạn</string>
 
     <string name="anki_card_type_stale_fallback">Loại thẻ không còn tồn tại; đang dùng mặc định</string>
 
@@ -660,7 +687,7 @@
 
     <string name="anki_first_field_empty">“<xliff:g id="field_name" example="Key">%1$s</xliff:g>” đang trống trên thẻ này. <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> dùng trường đầu tiên để nhận diện ghi chú, nên trường này cần có giá trị trên mọi thẻ.</string>
 
-    <string name="anki_models_unavailable">Không thể kết nối <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> để tra loại thẻ. Hãy thử lại sau giây lát.</string>
+    <string name="anki_models_unavailable">Không thể kết nối ứng dụng <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> của bạn để tra loại thẻ. Hãy thử lại sau giây lát.</string>
 
     <string name="anki_card_type_basic_no_mapping">Loại thẻ cơ bản không cần ánh xạ trường — Mặt trước và Mặt sau được điền tự động tùy theo việc bạn đang lưu một từ hay một câu.</string>
 
@@ -731,7 +758,7 @@
     <string name="anki_content_glossary">Định nghĩa (định dạng <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>)</string>
     <string name="anki_content_glossary_desc">Định nghĩa của từ được làm nổi bật trong mọi từ điển, được viết đúng theo cách <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> viết. Dùng cho các loại thẻ được tạo cho <xliff:g id="brand_yomitan2" example="Yomitan">Yomitan</xliff:g>, chẳng hạn như “Glossary” của <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
     <string name="anki_content_glossary_primary">Từ điển chính (định dạng <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>)</string>
-    <string name="anki_content_glossary_primary_desc">Chỉ từ điển đầu tiên theo thứ tự của bạn mà có từ được làm nổi bật, được viết đúng theo cách <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> viết. Từ điển tích hợp sẵn luôn đứng cuối. Dùng cho “MainDefinition” của <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
+    <string name="anki_content_glossary_primary_desc">Chỉ từ điển đầu tiên theo thứ tự của bạn mà có từ được làm nổi bật, được viết đúng theo cách <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> viết. Dùng cho “MainDefinition” của <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g>.</string>
     <string name="anki_content_notes">Chú thích</string>
     <string name="anki_content_notes_desc">Chú thích bạn nhập trên thẻ trước khi lưu. Trường sẽ để trống nếu bạn không nhập gì.</string>
 
@@ -804,7 +831,7 @@
          ═══════════════════════════════════════════════════════════════ -->
 
     <string name="llm_backend_api_key_label">Khóa API</string>
-    <string name="llm_backend_index_translate_note">Miễn phí, không cần khóa API. Dịch vụ do Bilibili vận hành và không công bố giới hạn sử dụng. Văn bản đã chụp sẽ được gửi đến Bilibili để dịch.</string>
+    <string name="llm_backend_index_translate_note">Miễn phí, không cần khóa API. Dịch vụ do Bilibili vận hành và không công bố giới hạn sử dụng. Văn bản đã chụp sẽ được gửi đến Bilibili để dịch. Các câu hỏi bạn đặt về văn bản đó cũng có thể được gửi đến Bilibili.</string>
 
     <string name="llm_backend_model_label">Mô hình</string>
 
@@ -848,7 +875,7 @@
     <string name="settings_header_advanced_llm">Cấu hình AI nâng cao</string>
 
     <string name="settings_llm_context_title">Dùng các dòng gần đây làm ngữ cảnh</string>
-    <string name="settings_llm_context_subtitle">Chỉ trực tuyến. Cung cấp cho các trình dịch AI trực tuyến vài dòng văn bản đã ghi gần nhất để đại từ và tên gọi nhất quán hơn.</string>
+    <string name="settings_llm_context_subtitle">Chỉ trực tuyến. Cung cấp cho các trình dịch AI trực tuyến và DeepL vài dòng văn bản đã ghi gần nhất để đại từ và tên gọi nhất quán hơn.</string>
 
     <string name="llm_prompt_row_system_title">Câu lệnh hệ thống</string>
     <string name="llm_prompt_row_system_subtitle">Vai trò và các chỉ dẫn được gửi tới các trình dịch AI, cả trên đám mây lẫn trên thiết bị.</string>
@@ -858,6 +885,8 @@
     <string name="llm_prompt_row_batch_subtitle">Yêu cầu mà các dịch vụ đám mây dùng để dịch cả màn hình cùng một lúc.</string>
 
     <string name="llm_prompt_reset">Đặt lại</string>
+    <string name="llm_prompt_reset_confirm_title">Đặt lại câu lệnh này?</string>
+    <string name="llm_prompt_reset_confirm_message">Các chỉnh sửa của bạn sẽ được thay bằng câu lệnh tích hợp sẵn.</string>
     <string name="llm_prompt_keywords_header">Từ khóa</string>
     <string name="llm_prompt_save_anyway">Vẫn lưu</string>
 
@@ -867,13 +896,17 @@
     <string name="llm_prompt_kw_target_code_desc">Mã ngôn ngữ đích, ví dụ: en</string>
     <string name="llm_prompt_kw_text_desc">Văn bản cần dịch</string>
     <string name="llm_prompt_kw_context_desc">Các dòng gần đây, khi ngữ cảnh được bật</string>
+    <string name="llm_prompt_kw_context_translation_desc">Các dòng gần đây khi ngữ cảnh được bật, và văn bản trên màn hình quanh câu được tra cứu</string>
     <string name="llm_prompt_kw_count_desc">Số cụm từ trong lô dịch</string>
     <string name="llm_prompt_kw_strings_desc">Các cụm từ cần dịch, dưới dạng mảng JSON</string>
+    <string name="llm_prompt_kw_answer_language_desc">Ngôn ngữ của câu trả lời: tên tiếng Anh, tên bản ngữ và mã của ngôn ngữ đó</string>
+    <string name="llm_prompt_kw_word_desc">Từ được hỏi, kèm cách đọc và các dạng biến đổi của từ đó trong câu</string>
 
     <string name="llm_prompt_invalid_title">Không thể lưu câu lệnh này</string>
     <string name="llm_prompt_fatal_blank">Câu lệnh không được để trống.</string>
     <string name="llm_prompt_fatal_missing_text">Câu lệnh phải có {text} — nếu thiếu, cụm từ cần dịch sẽ không bao giờ được gửi tới mô hình.</string>
     <string name="llm_prompt_fatal_missing_strings">Câu lệnh phải có {strings} — nếu thiếu, các cụm từ cần dịch sẽ không bao giờ được gửi tới mô hình.</string>
+    <string name="llm_prompt_fatal_missing_word">Câu lệnh phải có {word} — nếu thiếu, mô hình sẽ không bao giờ biết bạn hỏi về từ nào.</string>
 
     <string name="llm_prompt_warning_title">Kiểm tra lại câu lệnh này</string>
     <string name="llm_prompt_advisory_missing_source">Thiếu {source} hoặc {source_code}: mô hình sẽ không biết đang dịch từ ngôn ngữ nào.</string>
@@ -1444,6 +1477,8 @@
 
     <string name="cd_close">Đóng</string>
 
+    <string name="cd_open_in_app">Mở trong ứng dụng</string>
+
     <!-- ═══════════════════════════════════════════════════════════════
          REGION-PICKER ROW — per-row icon contentDescriptions
          ═══════════════════════════════════════════════════════════════ -->
@@ -1624,11 +1659,16 @@
     <string name="settings_header_support">Hỗ trợ</string>
 
     <string name="settings_header_configure">Cấu hình</string>
+    <string name="settings_header_learning">Học ngôn ngữ</string>
     <string name="settings_cell_appearance">Giao diện</string>
     <string name="settings_cell_hotkeys">Phím tắt</string>
     <string name="settings_cell_capture_overlay">Chụp &amp; lớp phủ</string>
     <string name="settings_cell_anki">Thẻ ghi nhớ Anki</string>
     <string name="settings_cell_translation_services">Dịch vụ dịch thuật</string>
+    <string name="settings_cell_ask">Hỏi đáp</string>
+    <plurals name="settings_ask_summary">
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> câu hỏi lưu sẵn</item>
+    </plurals>
     <string name="settings_cell_tts">Chuyển văn bản thành giọng nói</string>
     <string name="settings_yomitan_empty_summary">Nhập từ điển để tra cứu từ tốt hơn</string>
     <plurals name="settings_yomitan_count_summary">
@@ -1815,7 +1855,11 @@
 
     <string name="yomitan_single_dict_title">Chỉ hiện định nghĩa từ một từ điển</string>
 
-    <string name="yomitan_single_dict_subtitle">Định nghĩa lấy từ từ điển có độ ưu tiên cao nhất mà có kết quả; từ điển tích hợp sẵn là phương án dự phòng cuối cùng</string>
+    <string name="yomitan_single_dict_subtitle">Định nghĩa lấy từ từ điển có độ ưu tiên cao nhất mà có kết quả</string>
+
+    <string name="yomitan_builtin_title">Từ điển tích hợp sẵn</string>
+
+    <string name="yomitan_builtin_subtitle">Khi tắt, chỉ dùng cho từ không có trong từ điển nào khác</string>
 
     <string name="yomitan_styling_title">Kiểu hiển thị từ điển</string>
 
@@ -2051,8 +2095,7 @@
 
     <string name="settings_anki_digest">Bộ thẻ <xliff:g id="deck_name" example="Vocabulary">%1$s</xliff:g> · Loại thẻ <xliff:g id="card_type_name" example="Lapis sentence">%2$s</xliff:g></string>
     <string name="settings_anki_default">Mặc định</string>
-    <string name="settings_anki_get_app_summary">Tải AnkiDroid miễn phí trên Google Play</string>
-    <string name="settings_anki_grant_summary">Cấp quyền để dùng AnkiDroid</string>
+    <string name="settings_anki_setup_summary">Lưu từ và câu thành thẻ ghi nhớ</string>
 
     <!-- ═══════════════════════════════════════════════════════════════
          SETTINGS — Text-to-Speech section
@@ -2332,6 +2375,7 @@
     <string name="voice_service_connect_subtitle">Dùng giọng nói AI trực tuyến với khóa API của riêng bạn</string>
     <string name="voice_service_settings_row">Cài đặt dịch vụ</string>
     <string name="voice_service_no_voices">Không có giọng nói</string>
+    <string name="voice_service_no_voices_subtitle">Dịch vụ không liệt kê giọng nói nào cho tài khoản này. Hãy thêm giọng nói vào tài khoản trên trang web của dịch vụ, hoặc nhập id giọng nói trong Cài đặt dịch vụ.</string>
     <string name="tts_no_engine_row_title">Không có công cụ chuyển văn bản thành giọng nói</string>
     <string name="voice_service_failed_title">Dịch vụ giọng nói không trả về kết quả</string>
     <string name="voice_service_failure_auth">Dịch vụ đã từ chối khóa API.</string>

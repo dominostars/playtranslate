@@ -1413,3 +1413,205 @@ None.
 ### Verdict
 
 **PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Not checked: nothing was seen on a device or heard through TalkBack.
+
+## Delta review 2026-12-08 (Ask answer picker, saved questions and the Ask settings page, the Anki page for any Anki app, the audio recording alert, the built-in dictionary row: 46 new keys, 11 changed, 8 orphans removed)
+
+Mechanical layer: `mech.py values-tr` -> "values-tr: 0 problems, 2 notes". The two notes are both expected. The em dash in `llm_prompt_fatal_missing_word` is the one its siblings `_missing_text` and `_missing_strings` use, and locale files are exempt from the em-dash rule. `cd_choose_ask_service` «seç» against `ask_picker_title` «seçin» copies the translation picker's pair (`cd_choose_translation_service` «Çeviri hizmetini seç» / «Çeviri hizmetini seçin»). `widths.py values-tr` -> "HARD rows over budget: 0", with two SOFT rows wide (the prompt editor titles, judged below). `git diff --stat` on the file: 69 insertions, 20 deletions, which is 46 keys added, 11 changed and the 8 orphans removed. Nothing else changed. Every key sits after the key `delta-en.md` names. The plural has one/other. Every `<xliff:g>` span is byte-identical to today's English (`brand_anki` replaces `brand_ankidroid`, and `anki_send_failed_message` has one span). `{word}` is literal Latin. `fast_path_alert_message` has exactly one `\n\n`. Apostrophes are escaped (`DeepL\'e`, `Yomitan\'ın`, `Lapis\'in`). **No 🛑 issues.**
+
+### Findings
+
+| name | severity | current | suggested | note |
+|---|---|---|---|---|
+| anki_download_button | 💬 | `İndir: <xliff:g id="anki_app_name" example="AnkiDroid">%1$s</xliff:g>` | `<xliff:g id="anki_app_name" example="AnkiDroid">%1$s</xliff:g> uygulamasını indir` | On a full-width button, «İndir: AnkiDroid» reads as a label, not an action. The file names an app as an object with the head noun: «PlayTranslate uygulamasını» appears 12 times, and the file's Download verb takes its object the same way («Sözlüğü indir», «Çevrimdışı modelleri indir»). The colon form came into the file with «Aç: PlayTranslate» for width only: 205.5 dp did not fit lanes of 159 to 208 dp (Disposition, round 2, 2026-11-23). This button has 284 dp, and «kuma3 Anki uygulamasını indir» measures 217 dp, «AnkiDroid uygulamasını indir» 203 dp (16 sp regular), one line each. The placeholder still takes no suffix. |
+| ask_prompt_word_row_subtitle | 💬 | Bir sözcüğün açıklama düğmesine dokunduğunuzda sorulan soru. Yukarıdaki sistem istemi de her soruda olduğu gibi bununla birlikte gönderilir. | Bir sözcüğün açıklama düğmesine dokunduğunuzda sorulan soru. Yukarıdaki sistem istemi, her soruda olduğu gibi bu soruyla da gönderilir. | «bununla birlikte» is the stock connective "however, nevertheless". The reader meets it right before the verb and has to reparse it as "together with this". «sistem istemi de … birlikte» also says "also" twice. «bu soruyla da» says what the English says: the prompt above goes with this question too, as with every question. The subtitle wraps (`settings_row_nav`, no maxLines on these two rows, `AskSettingsActivity.wireNavRow`), and the length is the same. |
+
+### Clean areas (checked, no findings)
+
+**1. The Ask answer picker** (`AskPicker` → `TranslationPicker.populate`, read as one alert).
+- Title «Kimin yanıtlayacağını seçin» has the structure of `translation_picker_title` «Çeviri hizmetini seçin» and does not say "service" alone. «kim» for an AI answerer is the English "who".
+- Message «Seçtiğiniz hizmet veya model bu soruyu yeniden yanıtlar. Ayarlarınız değişmez.» mirrors the twin «Seçtiğiniz hizmet bu metni yeniden çevirir. Ayarlarınız değişmez.» clause for clause. The second sentence is byte-identical. «hizmet veya model» names both kinds, one for each header below, so no word fits only one. «bu soruyu» carries "only this question".
+- Headers «Çevrimiçi AI hizmetleri» / «Cihaz üzerindeki modeller» come from `ask_no_llm_message` («çevrimiçi bir AI hizmeti», «cihaz üzerindeki bir modeli»). They are distinct from the Translation services headers «Çevrimiçi çeviriler» / «Çevrimdışı çeviriler». `OverlayAlert` draws the label at 11 sp with `isAllCaps` (OverlayAlert.kt:640-641), giving «ÇEVRİMİÇİ AI HİZMETLERİ» at 162 dp and «CİHAZ ÜZERİNDEKİ MODELLER» at 187 dp, each one line of 232 dp.
+- TalkBack reads the gear «Kimin yanıtlayacağını seç» after «Gemini tarafından yanıtlandı».
+
+**2. Saved questions and the editor page.**
+- «kayıtlı soru» is the one noun phrase for "saved question" in all eight keys: `cd_ask_add_question`, both editor titles, `ask_question_delete_message`, `ask_settings_header_saved`, `ask_settings_add_title`, `settings_ask_summary` and `ask_prompt_system_row_subtitle`. «Kayıtlı» is Android's own word for kept items (AOSP Settings `values-tr` `wifi_saved_access_points_label` «Kayıtlı ağlar», fetched from main), and the file uses it already (`tr_service_remove_message` «kayıtlı API anahtarını»). Ask has no voice input, so it cannot read as "recorded".
+- «Kayıtlı soru ekle» is the same text in both keys.
+- The question hint «Yakalanan metinle ilgili sorulacak soru» uses the file's capture phrase «yakalanan metin» and does not call the text a sentence.
+- The delete alert reads as one unit: «Dil bilgisi çözümlemesi silinsin mi?» / «Bu işlem kayıtlı soruyu Soru sor bölümünden kaldırır.» / «Sil» / «İptal».
+  - The title has the shape of `yomitan_delete_title` and `settings_ocr_delete_title`, with the user's title as a bare subject. It reads right with «Grammar breakdown», a Japanese title or an emoji.
+  - The body has the frame of `tr_service_remove_message` («Bu işlem … kaldırır»). It names the section «Soru sor bölümü», as `cd_toggle_ask_visibility` does.
+  - Delete is «Sil» for both the icon label and the button, never «Kaldır».
+- Editor titles at 22 sp:
+  - «Yeni kayıtlı soru» is 154 dp (296 dp room; 214 dp while typing).
+  - «Kayıtlı soruyu düzenle» is 213 dp (232 dp room beside Delete). While typing it has 214 dp, so it fits with 1 dp to spare.
+  - Both keep "saved", and both say what the page is. I found no shorter natural wording; «Kayıtlı soru düzenle» drops the accusative a definite object needs.
+- «Başlık» is the name-on-the-button hint.
+
+**3. The Ask settings page.**
+- «Dil öğrenimi» is the standard noun for the field. It sits between «Yapılandır» and «Araçlar» and caps as «DİL ÖĞRENİMİ».
+- «Soru sor» is `section_ask` byte for byte, as the cell and as the toolbar title (82 dp).
+- «%d kayıtlı soru» uses the singular noun after the numeral in one and other, which is correct Turkish. It reads right for 0, 1, 2, 3, 5, 11 and 21.
+- «Gelişmiş» = `voice_service_advanced_header`.
+- «Tüm sorular için sistem istemi» keeps the file's «sistem istemi», and "for all questions" goes with the prompt. It measures 203 dp of the row title's 264 dp.
+- The system row subtitle is not calqued. «Her soruyla birlikte gönderilen talimatlar.» has the shape of the existing `llm_prompt_row_system_subtitle` («… gönderilen kişilik ve talimatlar.»). A second sentence with a verb then lists the three kinds. «açıklama düğmesi» takes the verb of `cd_word_explain` «… açıkla», and before «düğmesi» it cannot read as the negative imperative.
+- «Sözcük sorusu» is a question about a word, as «matematik sorusu» is a question about maths. It cannot read as "a question's word" («sorunun sözcüğü») or "a spoken question" («sözlü soru»).
+- **The two prompt editor titles** (my judgment, as the brief asks). The toolbar room on a 360 dp phone is 222 dp: 296 dp minus «SIFIRLA», which is 49.7 dp at 14 sp caps plus 24 dp of padding. The file's own «Çeviri istemi» is 120 dp. English measures 190 dp ("Ask system prompt") and 182 dp ("Ask word question").
+  - «Soru sor: Sistem istemi» (226 dp) shows as «Soru sor: Sistem iste…» on a 360 dp phone and whole from about 365 dp, so on a 384 dp or 411 dp phone.
+  - «Soru sor: Sözcük sorusu» (236 dp) shows as «Soru sor: Sözcük sor…» and whole from about 375 dp.
+  - The colon makes «Soru sor» read as the name of the page the user came from (its toolbar title is «Soru sor»), not as an order. Neither title is a fragment.
+  - No wording that keeps the section's name fits 222 dp. A lowercase «sistem» after the colon is 225 dp. «Sözcük sorusu» alone (144 dp) would fit and would match the row the user tapped. But the English comment asks for the section's name, and dropping it would break the pair. For the system prompt, the section's name is the whole point of the title, since the Translation services page has its own «Sistem istemi».
+  - I keep both: the natural title that is whole on wider phones, as the brief's rule says, and legible when cut.
+
+**4. The prompt editor.**
+- The reset confirmation reads as one unit: «Bu istem sıfırlansın mı?» uses the verb of the `llm_prompt_reset` button «Sıfırla». «Düzenlemelerinizin yerini yerleşik istem alır.» is idiomatic («X\'in yerini Y alır»), with the file's «yerleşik». The buttons are «Sıfırla» and «İptal».
+- The legend lines:
+  - The context line starts with `llm_prompt_kw_context_desc` «Bağlam etkinken son satırlar» verbatim.
+  - The answer-language line names the three values after a colon. «kendi dilindeki adı» is the autonym.
+  - In the word line, «okunuşu» is the pronunciation reading of `anki_content_reading` «Sözcük okunuşu (kana)», and «cümlede aldığı biçimler» are the inflected forms. The instrumental is shared across «okunuşu ve … biçimlerle», a normal Turkish construction.
+  - «aranan bir cümle» follows the file's lookup verb («sözcük arama», «Bir sözcük aradığınızda»). It is as compressed as the English "looked-up sentence" (see Source-side notes), and no clearer Turkish of comparable length also covers a card's sentence.
+- «İstem {word} içermelidir — aksi takdirde modele hangi sözcüğü sorduğunuz hiç bildirilmez.» is built exactly like its two siblings.
+
+**5. The Anki page and its errors.**
+- `anki_page_description` is plain for a first-time reader. It uses «aralıklı tekrar», the reviewed term of the retired `anki_not_installed_message`. «Anki,» takes no suffix. The -ken clause («tam unutmak üzereyken») takes its subject from context, as Turkish does («Tam uyumak üzereyken telefon çaldı»).
+- «Anki Uygulaması» is in title case like its siblings «Deste» and «Kart Türü», and also works as the alert title.
+- The picker line «PlayTranslate, kartları seçtiğiniz uygulamaya kaydeder.» is a statement, and that is the right call. The file never suffixes the PlayTranslate span: it writes «PlayTranslate uygulaması…» 25 times. So an imperative would need «PlayTranslate uygulamasının … uygulamayı seçin», with "app" twice. The buttons below it make the choice obvious.
+- «Erişime izin ver» and «Erişime izin verilmedi» use Android's verb. AOSP PermissionController `values-tr` (fetched from main, base64-decoded) has `grant_dialog_button_allow` «İzin ver» and `app_permissions` «Uygulama izinleri». «PlayTranslate uygulamasının izinlerinden» therefore carries both of Android's words, and it leads to the App info row «İzinler» (AOSP Settings `permissions_label`).
+- The audio offer reads as one unit:
+  - Title «Oyun sesi kaydedilsin mi?» is the question form of «Oyun sesini kaydet».
+  - The body reuses the switch subtitle's «son birkaç dakikasını» and «seslendirme». «seslendirmeden bir kesit» is idiomatic («filmden bir kesit»). «sesin» without «oyun» follows the English, which drops "game" here.
+  - The buttons are «Sesi kaydet» (= `record_audio_action`) and «İptal».
+- «Sözcük ve cümleleri bilgi kartı yapın» is 205 of 216 dp and keeps the file's «bilgi kartı».
+  - Alternatives measured: «… olarak kaydedin» 234 dp, «… bilgi kartına dönüştürün» 254 dp, «Sözcük ve cümlelerden bilgi kartı yapın» 223 dp, «… oluşturun» 247 dp. All are over.
+  - «Sözcük ve cümlelerle bilgi kartı yapın» (212 dp) fits. I weighed it and did not raise it: the accusative form says that the words themselves become cards, which is what the feature does.
+- "Your Anki app" is one phrase in all four keys. Every ending sits on «uygulamanız» (-da, -ı subject, -da, -a) and never on the brand.
+- `anki_card_too_large_prompt` / `_failed` changed only the span. «Anki uygulamasına» / «uygulamasının» puts the suffix on the head noun.
+- The toasts each fit two lines of 296 dp. In `anki_send_failed_message`, «emin olun ve» replaces the reviewed «emin olun, ardından» because of width: the reviewed form wraps to three lines at 296 dp (measured), and the new one to two. I do not ask for it back.
+
+**6. The audio recording alert.**
+- «Ses kaydı hatası» is the file's «Ses kaydı» (`audio_recording_row_failed`), a game-audio recording.
+- The body puts the fix first: «oyununuzu tamamen kapatın», then «PlayTranslate zaten çalışırken oyunu yeniden açın», a state the reader is in. Then comes one plain sentence of why («… yalnızca oyun açılmadan önce kayıt başlamışsa kaydedilebilir»). It is as short as the English and has no audio terms.
+- The button is «Tamam».
+
+**7. The Yomitan page.**
+- «Yerleşik sözlük» (101 of 182 dp) uses `dictionary_title_builtin` «Yerleşik».
+- The subtitle «Kapalıyken yalnızca sözcük başka sözlükte yoksa kullanılır» states the off rule correctly in two lines of 182 dp. Every more explicit form I measured takes three lines («başka hiçbir sözlükte …», «… olmayan sözcükler için kullanılır»).
+- The two reworded keys each lost only their clause («Yerleşik sözlük en sona gelir.», «; yerleşik sözlük son seçenektir»). Nothing else changed.
+
+**8. Translation services.**
+- «… AI çevirmenlerine ve DeepL\'e …» inserts only "and DeepL". The dative «\'e» fits the name's spoken form (dipel).
+- The Bilibili note appends only «Bu metinle ilgili sorduğunuz sorular da oraya gönderilebilir.». «Bu metin» refers back to «Yakalanan metin».
+
+**9. Text-to-speech.**
+- «… Hizmet ayarları bölümünde ses kimliklerini yazın.» names the row byte for byte, in the file's way of naming a row (`voice_service_failure_rejected_asked`).
+- «ses kimlikleri» = `voice_service_manual_voices_label`.
+
+**10. One label.**
+- «Uygulamada aç» is the usual Android wording for "Open in app" and is read by a screen reader only.
+
+### Source-side notes
+
+- `settings_anki_setup_summary`: English itself measures 236 dp in a 216 dp cut line, so it loses its last letters on a 360 dp phone (known, stated in the brief).
+- `llm_prompt_kw_context_translation_desc`: "a looked-up sentence" is not what was looked up, since a word in it was, or it is a card's sentence. Each locale carries that compression, because a faithful translation keeps it. Something like "the screen text around a sentence taken from it" would say what the comment says.
+
+### Turkish appendix
+
+- **Suffix coverage.** No placeholder takes a suffix.
+  - Colon form: `anki_download_button` (the 💬 above moves it to the head-noun form).
+  - Bare subject: `ask_question_delete_title` «%1$s silinsin mi?».
+  - Numeral: `settings_ask_summary` «%d kayıtlı soru».
+  - Fixed brand spans: «Anki,», «Anki Uygulaması», «Anki uygulamanız…», «Anki uygulamasına/-nın», «PlayTranslate,», «PlayTranslate uygulamasının», «PlayTranslate zaten», «Yomitan\'ın», «Lapis\'in». The plain-text «DeepL\'e» is harmonic.
+- **Casing.** Five delta strings are drawn in caps through `isAllCaps` / `Text.PT.GroupHeader` with the view's locale: «Çevrimiçi AI hizmetleri», «Cihaz üzerindeki modeller», «Dil öğrenimi», «Kayıtlı sorular», «Gelişmiş». Each is written in normal case with the right ı / i (KAYITLI with I from ı; DİL, ÇEVRİMİÇİ, GELİŞMİŞ with İ). None is pre-uppercased.
+- **-ma/-me readings.** «açıklama düğmesi» is a compound noun («açıklama» + «düğmesi»), not "don't explain". «Dil öğrenimi» and «Ses kaydı» have no such reading.
+- **Register.** siz in every instruction («seçin», «ekleyin», «yazın», «verebilirsiniz», «değiştirebilirsiniz», «kapatın», «açın», «yapın»). Bare imperatives appear only on buttons, rows and screen-reader labels («Kayıtlı soru ekle», «Kayıtlı soruyu düzenle», «Erişime izin ver», «Kimin yanıtlayacağını seç», «Uygulamada aç», «Sil»).
+- **The translator's notes, tested.** Every call holds:
+  - «kayıtlı soru» and «Anki uygulamanız»: one phrase each, endings on the head noun.
+  - The colon titles: judged above, kept.
+  - seç / seçin: the translation picker's pair.
+  - The statement form of the picker line: the file never suffixes PlayTranslate.
+  - «bilgi kartı yapın»: measured; nothing better fits.
+  - The two-line built-in subtitle: the only form of those measured that fits.
+  - «emin olun ve»: measured as width-forced.
+  - «uygulamasının izinleri»: now checked against AOSP PermissionController tr.
+  - «açıklama düğmesi», «seslendirmeden bir kesit», «aranan bir cümle»: each natural or as exact as the English.
+
+### Verdict (round 1)
+
+**PASS with nits**: 0 🛑 / 0 ❌ / 0 ⚠️ / 2 💬 (`anki_download_button`, `ask_prompt_word_row_subtitle`). The other 55 keys pass as they are, and the 8 orphans are gone. Not checked: nothing was seen on a device or heard through TalkBack. Widths are from Android's fonts at font scale 1 on a 360 dp phone. The caps are from the code (`isAllCaps`, `Text.PT.GroupHeader`) and were not rendered.
+
+### Disposition (round 1, 2026-12-08)
+
+Applied by the coordinator. Both findings applied byte-exact (💬 `anki_download_button` «%1$s uygulamasını indir», 💬 `ask_prompt_word_row_subtitle` «bu soruyla da gönderilir»). Afterwards the analyzer reads missing=0 orphan=0 for the locale, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+### Round 2 (2026-12-08), final review after applying round 1
+
+Mechanical layer, run again on the file as it stands: `mech.py values-tr` -> "values-tr: 0 problems, 2 notes". The notes are the em dash in `llm_prompt_fatal_missing_word`, which its siblings `_missing_text` and `_missing_strings` also have, and the seç / seçin pair of the picker title and its gear, copied from the translation picker. The check covers each key's place after the key `delta-en.md` names, every `<xliff:g>` span against today's English, the plural categories (one, other), escapes, and that no key outside the delta changed. `widths.py values-tr` -> "HARD rows over budget: 0". The two prompt editor titles are SOFT `wide` (226 and 236 of 222 dp). `git diff --stat` on the file: 69 insertions, 20 deletions. **No 🛑 issues.**
+
+Round-1 changes: both landed byte for byte as proposed.
+- `anki_download_button` reads «AnkiDroid uygulamasını indir» / «kuma3 Anki uygulamasını indir», with no suffix on the placeholder.
+  - The button draws sans-serif-medium at 16 sp (`PtAccentButton.kt:35-36`), not the regular face the tool measures. In medium it is 220.2 dp for kuma3 Anki and 205.6 dp for AnkiDroid, one line of 284 dp.
+  - It is the same bare imperative as the button's other state, «Erişime izin ver».
+- `ask_prompt_word_row_subtitle` now ends «… bu soruyla da gönderilir». It keeps «açıklama düğmesi» and «sistem istemi» as the row above writes them.
+
+Neither change touches another key.
+
+#### Findings
+
+None.
+
+#### Checked
+
+All 57 values, read by screen with their neighbours in the file.
+
+- **Ask answer picker.**
+  - The title «Kimin yanıtlayacağını seçin» and the gear «Kimin yanıtlayacağını seç» are read after «Gemini tarafından yanıtlandı».
+  - The message's second sentence is the twin's «Ayarlarınız değişmez.» byte for byte. «hizmet veya model» covers both lists.
+  - The headers are uppercased by `OverlayAlert` (`isAllCaps`, OverlayAlert.kt:640-641): «ÇEVRİMİÇİ AI HİZMETLERİ» and «CİHAZ ÜZERİNDEKİ MODELLER», each written with the right i. They fit one line each (162 and 187 of 232 dp).
+- **Saved questions.**
+  - «kayıtlı soru» is the one phrase in all eight keys that have it, and «Sil» is used for both the icon and the button.
+  - The title «%1$s silinsin mi?» takes the user's title as a bare subject, so it reads right with «Grammar breakdown» or a Japanese title.
+  - The body names the section «Soru sor bölümü», as `cd_toggle_ask_visibility` does.
+  - Toolbar titles: «Yeni kayıtlı soru» is 154 of 296 dp and «Kayıtlı soruyu düzenle» is 213 of 232 dp.
+  - A state round 1 did not measure: **the same titles in the floating page over a game.**
+    - The header title is 16 sp bold, one line, ellipsized (OverlayWorkspace.kt:254-258). Its margin on each side is max(56, end control + 12) dp (`syncTitleClearance`), and the card is inset 12 dp (`pt_workspace_inset`). That gives a 336 dp card on a 360 dp portrait phone.
+    - With Delete (48 dp) at the end, the room is 216 dp: «Kayıtlı soruyu düzenle» (158.9 dp) and «Yeni kayıtlı soru» (115.4 dp) fit.
+    - While typing, Save takes Delete's place (`nav_save_button.xml`: «Kaydet» 40.5 dp + 32 padding, + 10 margin), so the room drops to about 147 dp. The edit title is then cut by about 12 dp, where English "Edit saved question" (140.8 dp) just fits. The new title fits (English "New saved question" 144.8 dp).
+    - This happens only in portrait with the keyboard up. In landscape, the usual way over a game, the card is far wider. These figures are arithmetic from the code, not rendered.
+    - No shorter natural title keeps "saved" and the accusative a definite object needs (round 1 measured «Kayıtlı soru düzenle» and rejected it). «Soruyu düzenle» would drop "saved". The brief's rule applies: keep the natural title.
+- **Ask settings page.**
+  - The headers go through `Text.PT.GroupHeader` (textAllCaps, styles.xml:283-288) and come out as «DİL ÖĞRENİMİ», «KAYITLI SORULAR» and «GELİŞMİŞ».
+  - «Soru sor» is `section_ask` byte for byte. «%d kayıtlı soru» reads right for 0, 1, 2, 3, 5, 11 and 21. «Gelişmiş» is `voice_service_advanced_header`.
+  - The editor titles, re-measured: «Soru sor: Sistem istemi» 226.4 dp and «Soru sor: Sözcük sorusu» 236.5 dp, against 222 dp of room (296 less «SIFIRLA», 49.7 + 24 dp). A lowercase «sistem» gives 224.7 dp, still over.
+    - While typing, Save replaces Reset in the same place (LlmPromptEditorActivity.kt:75-79), and the room is about the same.
+    - I find nothing wrong with round 1's choice to keep them. After the colon, the capital reads as the name of the page, «Sistem istemi» (`llm_prompt_row_system_title`), placed after the toolbar title of the page the user came from, «Soru sor». Cut, they stay legible.
+- **Prompt editor.**
+  - «Bu istem sıfırlansın mı?» uses the button's verb «Sıfırla». «Düzenlemelerinizin yerini yerleşik istem alır.» uses the file's «düzenleme» (`llm_prompt_discard_message`) and «yerleşik».
+  - The context line starts with its sibling verbatim. «aranan» is the lookup verb this editor already uses (`llm_prompt_row_translation_subtitle` «Aradığınız her ifadenin …»).
+  - «okunuşu» is the reading of `anki_content_reading`. The fatal line is built like its two siblings, with `{word}` literal.
+- **Anki page.**
+  - The description uses «aralıklı tekrar». «Anki Uygulaması» is in title case like «Deste» and «Kart Türü». The picker line is a statement, and «Erişime izin ver» uses Android's «İzin ver».
+  - The audio offer: the title is the question form of the switch. The body reuses «son birkaç dakika» and «seslendirme». The buttons are «Sesi kaydet» and «İptal».
+  - «Sözcük ve cümleleri bilgi kartı yapın» is 205 of 216 dp, on the pattern of Android's «Duvar kâğıdı yap».
+  - The four "your Anki app" keys all say «Anki uygulamanız…», with the endings on the head noun. The two `too_large` keys changed only the span. The four toasts fit two lines of 296 dp.
+- **Audio alert.** The fix comes first, PlayTranslate running is a state the reader is already in, and one plain sentence gives the why. There are no audio terms, and `\n\n` appears once.
+- **Yomitan.**
+  - «Yerleşik sözlük» is 101 of 182 dp. The subtitle takes two lines of 182 dp.
+  - The more explicit forms take three lines: «… başka sözlükte olmayan sözcükler için kullanılır» and «… bulunmayan …», measured.
+  - The two reworded keys lost only their clause (per the diff).
+- **Translation services, text-to-speech, the label.**
+  - Only «ve DeepL\'e» was inserted, and the Bilibili sentence was only appended. The rest is byte-identical.
+  - «Hizmet ayarları» names the row byte for byte, and «ses kimlikleri» is the file's term. «Uygulamada aç» is right.
+- **Turkish specifics.**
+  - No placeholder takes a suffix: it is a bare subject, a head noun or a numeral.
+  - Fixed brand spans take an apostrophe suffix only in the reviewed `Yomitan\'ın` / `Lapis\'in`.
+  - The file's terms hold throughout: Sil, indir, sistem istemi, yerleşik, yakalanan metin, cihaz üzerindeki, AI.
+  - Every instruction uses siz.
+
+#### Source-side notes
+
+- `widths.py` does not measure the saved-question editor's floating header (16 sp bold) while Save sits in it: about 147 dp on a 360 dp portrait phone. English "Edit saved question" has 6 dp to spare there, so locales with longer titles are cut in that state.
+- The tool also measures `anki_download_button` in the regular face, while `PtAccentButton` draws medium (+3 dp in Turkish).
+- Neither changes a Turkish value.
+
+#### Verdict
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. All 57 values are correct as they stand, both round-1 changes landed byte-exact, and nothing outside the delta changed. Not checked: nothing was seen on a device or heard through TalkBack. Widths are from Android's fonts at font scale 1 on a 360 dp phone. The floating-header room is arithmetic from the code, and the caps come from the code, not a render.

@@ -1493,3 +1493,190 @@ None.
 ### Verdict
 
 **PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Not checked: nothing was seen on a device or heard through TalkBack.
+
+## Delta review 2026-12-08 (Ask answer picker, saved questions and the Ask settings page, the Anki page for any Anki app, the audio recording alert, the built-in dictionary row: 46 new keys, 11 changed, 8 orphans removed)
+
+Mechanical layer: `python3 <scratchpad>/tool/mech.py values-ru` -> "values-ru: 0 problems, 3 notes" (the three notes are judged below: the picker title / spoken label pair, and the two prompt editor titles without «Вопросы»); `python3 <scratchpad>/tool/widths.py values-ru` -> "HARD rows over budget: 0", one SOFT row `wide` (judged below). `git diff` of the file: the 46 new keys, each after the key English names and laid out like its neighbours (the Anki block keeps its blank lines); the 11 changed keys; the 8 orphans gone (`anki_not_installed_title`, `_message`, `_get`, `anki_permission_rationale_title`, `_message`, `btn_continue`, `settings_anki_get_app_summary`, `settings_anki_grant_summary`); nothing else, and `audio_source_voice_service_name` untouched. Every `<xliff:g>` span is byte-identical to today's English (`brand_anki` in the reworded Anki keys, one span in `anki_send_failed_message`); `{word}` is the literal Latin token; `fast_path_alert_message` has exactly one `\n\n`. **No 🛑 issues.**
+
+### Findings
+
+| name | severity | current | suggested | note |
+|---|---|---|---|---|
+| ask_question_delete_title | 💬 | Удалить «<xliff:g id="title" example="Grammar breakdown">%1$s</xliff:g>»? | Удалить вопрос «<xliff:g id="title" example="Grammar breakdown">%1$s</xliff:g>»? | `%1$s` is a title the user typed, in Russian for most Russian users. Bare in quotes it sits in an accusative slot: «Удалить «Разбор грамматики»?» works only because masculine inanimate accusative equals the nominative, and «Удалить «Этимология»?» or «Удалить «Частицы»?» is the citation form that Russian tolerates in UI but does not write. With the head noun the title stands in apposition and stays nominative by rule. This is the file's own later pattern for user-facing names («Словарь «%1$s» уже импортирован», «Удалить файл android.db?»). The bare-quote form has precedent (`yomitan_delete_title`, `custom_region_edit_title`, accepted in the June review as a citation form), so this is polish, not a fix. The alert title is a plain TextView with no maxLines (`OverlayAlert.kt` :581–594), so the extra word wraps and is not cut. |
+| ask_prompt_system_row_subtitle | 💬 | Инструкции, отправляемые с каждым вопросом: сохранённым, введённым вами и заданным кнопкой, объясняющей употребление слова. | Инструкции, отправляемые с каждым вопросом: сохранённым, введённым вами или заданным кнопкой, объясняющей употребление слова. | The three participles agree with singular «с каждым вопросом», so they name alternative kinds of one question. Joined by «и», they describe a single question that is saved, typed and asked by the button all at once (compare «к каждому заказу, оформленному на сайте и по телефону»). «или» says that a question of any of the three kinds gets the prompt. The English switches to plurals and can use "and"; the Russian keeps singular agreement and cannot. |
+| llm_prompt_kw_context_translation_desc | 💬 | Недавние строки, если контекст включён, и текст экрана вокруг переводимого предложения | Недавние строки, если контекст включён, и текст на экране вокруг переводимого предложения | «текст на экране» is the natural collocation and the file's own (`accessibility_service_summary` «…игрового текста на экране», `settings_ocr_note_mlkit` «…текста на экране»). «текст экрана» appears nowhere else. The legend line wraps at 12 sp, so three more letters cost nothing. |
+
+### Clean areas (checked, no findings)
+
+**The Ask answer picker, read as one alert.** Title «Выбор ИИ для ответа»; message «Выбранный ИИ ответит на этот вопрос ещё раз. Настройки не изменятся.», whose second sentence is byte-identical to `translation_picker_message`'s; headers «ОНЛАЙН-СЕРВИСЫ ИИ» (142 dp of 232) and «ЛОКАЛЬНЫЕ МОДЕЛИ» (139 dp); then «Отмена». «ИИ» (`service_llm_badge`) covers an online service and an on-device model alike, as the comment requires, and so does «Выбранный ИИ». The headers use the words of `ask_no_llm_message` («онлайн-сервис ИИ», «локальную модель»), not the Translation services headers «Онлайн-перевод» / «Офлайн-перевод». **Translator's call tested:** the noun title and the infinitive spoken label «Выбрать ИИ для ответа» copy `translation_picker_title` «Выбор сервиса перевода» / `cd_choose_translation_service` «Выбрать сервис перевода», a split the 2026-11-23 review accepted. TalkBack reads «Ответ: Gemini», then «Выбрать ИИ для ответа». Agreed; mech.py's note on the pair is expected. «ещё раз» attaches to the question, so it holds when the pick is a different AI from the one credited, as in the twin.
+
+**Saved questions and the editor page.** One phrase, «сохранённый вопрос», in `cd_ask_add_question`, `ask_settings_header_saved`, `ask_settings_add_title`, `settings_ask_summary`, `ask_prompt_system_row_subtitle` («сохранённым») and `ask_question_delete_message`. «вопрос» is the word of `section_ask` and `ask_question_hint`. `cd_ask_add_question` = `ask_settings_add_title` byte for byte. «Название» for the button's short name; «Вопрос о захваченном тексте» uses the file's capture word (`history_hide_translations_toggle_subtitle`) and does not say «предложение», as the comment asks. «Удалить» on the trash icon and the red button is `history_action_delete` / `yomitan_delete_confirm`, not the Remove word «Убрать». The alert body «Сохранённый вопрос будет удалён из раздела «Вопросы».» names the section by `section_ask` exactly. Its frame «из раздела «…»» is the file's way of naming a place in a sentence (`ask_no_llm_message` «в разделе «Сервисы перевода»»).
+
+**The editor titles (the brief's main judgment).** Measured at 22 sp regular:
+- «Новый сохранённый вопрос» is 294.6 dp: whole with the keyboard down (296), cut while typing (189).
+- «Изменить сохранённый вопрос» is 326.7 dp against 232 beside Delete, so it is cut on every phone up to about 455 dp.
+- «Новый вопрос» (150 dp) and «Изменить вопрос» (182 dp) fit both states, and they are a matched pair.
+- The page still says what it is: the user arrives from a «+» labelled «Добавить сохранённый вопрос» or from the «Сохранённые вопросы» list, and the page shows «Название» over «Вопрос о захваченном тексте».
+- «Изменить» is the file's Edit verb (`label_edit`, `custom_region_edit_title`, `floating_menu_edit_region`).
+
+Agreed.
+
+**The prompt editor titles.** Measured at 22 sp, against 199 dp beside «СБРОСИТЬ» on a 360 dp phone and about 250 dp on a 411 dp phone:
+- `ask_prompt_system_editor_title` «Промпт вопросов» is 185 dp; the shipped sibling «Промпт перевода» is 184.
+- The whole «Системный промпт вопросов» is 307 dp, cut even at 411 dp, so dropping «Системный» is forced.
+- «Промпт вопросов» still does the title's job: it is told apart from the Translation services page's «Системный промпт» by naming the questions, and it sits in the family «Промпт перевода» / «Пакетный промпт».
+- `ask_prompt_word_editor_title` «Вопрос о слове» (160 dp) names the question asked about a word, which is all the title must say. Nothing else in the app is called that, and it repeats the row title the user just tapped.
+- Neither title reads as an order to ask. mech.py's "no «Вопросы»" notes are the intended cuts.
+
+Agreed on both.
+
+**The Ask settings page.**
+- Hub: header «ИЗУЧЕНИЕ ЯЗЫКА» (116 dp) sits between «Настройка» and «Инструменты», a noun like them. «Вопросы» = `section_ask`, also as the toolbar title (92 dp of 296).
+- Summary: 161 dp at most of 216 with «12».
+- Page headers: «Сохранённые вопросы», «Дополнительно» (= `voice_service_advanced_header`).
+- `ask_prompt_system_row_title` «Системный промпт для всех вопросов» is the SOFT `wide` row: 276 dp against 264, so it wraps to two lines on phones narrower than about 372 dp. `Text.PT.RowTitle` and `settings_row_nav.xml` set no maxLines, so nothing is cut. «Системный промпт» is `llm_prompt_row_system_title` exactly, and "for all questions" is what tells this prompt from the word question's. No shorter natural wording keeps that: «Общий системный промпт» loses the questions. Leave it.
+- `ask_prompt_word_row_title` «Вопрос о слове» cannot read as "a question's word" or "a spoken question".
+- The subtitle «Вопрос, который задаётся при нажатии кнопки, объясняющей употребление слова. Системный промпт выше отправляется вместе с ним, как и с любым вопросом.» uses the verb of `cd_word_explain` («Объяснить употребление…») in the same phrase as the system row's subtitle, and «выше» points at the row over it.
+
+**The prompt editor.**
+- «Сбросить этот промпт?» uses the verb of the button `llm_prompt_reset` «Сбросить». «Ваши изменения будут заменены встроенным промптом.» uses the file's «встроенный» and sits naturally beside `llm_prompt_discard_message`.
+- The legend lines follow their siblings: «Недавние строки, если контекст включён, …» opens with `llm_prompt_kw_context_desc`'s words (the commas around the clause are right).
+- «переводимого предложения» says what "a looked-up sentence" is in the Translation prompt (the one sentence being translated) without calquing "looked-up".
+- «Язык ответов: его английское название, самоназвание и код». «самоназвание» is the standard Russian word for a language's own name («самоназвание языка»), and the readers here are people who edit prompts.
+- «Слово, о котором задан вопрос, с его чтением и формами в предложении»: «чтение» is the reading of `anki_content_reading` «Чтение слова (кана)», not the act of reading.
+- «Промпт должен содержать {word} — без него модель не узнает, о каком слове вы спросили.» has the dash shape of `llm_prompt_fatal_missing_strings`, and «модель не узнает» matches `llm_prompt_advisory_missing_source`.
+
+**The Anki page and its errors.**
+- Description: «интервальное повторение» is the reviewed term from the retired `anki_not_installed_message`. «Anki — популярное бесплатное приложение для карточек…» explains the app from zero, «каждая карточка появляется как раз тогда, когда вы вот-вот её забудете» is natural, and «трудный … часто, а лёгкий — редко» keeps the contrast.
+- Rows: «Приложение Anki» / «Колода» / «Тип карточки», a matched set, with the value «AnkiDroid» or «kuma3 Anki» beside the first. Picker line: «Выберите приложение, в которое PlayTranslate будет сохранять карточки.»
+- Buttons: «Скачать AnkiDroid» / «Скачать kuma3 Anki» (149 dp of 284) use the file's Download verb («Скачать», distinct from «Загрузить»). «Разрешить доступ» uses the positive button of Android's Russian permission prompt, «Разрешить».
+- `anki_permission_denied` «Доступ запрещён. Разрешить его можно в разрешениях приложения PlayTranslate.» **Translator's call tested:** «Запрещено» is the heading Android's Russian App permissions page puts over a refused permission, so «запрещён» is the state the user will find there. «разрешения приложения» is that page's name. The repeated root (разрешить … разрешениях) mirrors English "allow … app permissions". A wording without it, naming «Настройки» and «Разрешения», takes three toast lines (280.5 dp, measured). Agreed.
+- "Your Anki app" is «приложение Anki» in all four keys: «В приложении Anki не найдено колод», «Приложение Anki не приняло карточку…», «В приложении Anki не найдено типов карточек», «…из приложения Anki». Under the row title «Приложение Anki» it reads as whichever app is chosen. **Translator's call tested:** with «Ваше», `anki_send_failed_message` measures three toast lines (274.7 dp, lines=3). Agreed, no «ваше».
+- `anki_send_failed_message` ends «…и повторите». The file's «повторите попытку» (280.3 dp, three lines), «попробуйте снова» and «попробуйте ещё раз» (both three lines) were all measured, so the clipped form is the price of two toast lines. Bare «Повторите» is ordinary Russian UI. «оно запущено» agrees with «приложение». Accepted.
+- `anki_models_unavailable` «Не удалось загрузить типы карточек из приложения Anki. Повторите чуть позже.» **Translator's call tested against the code:** the toast shows when the card-type list comes back empty, a transient query or permission failure (`AnkiSettingsContent.kt` :332–335, `AnkiSendDispatch.kt` :338–348). So "could not load the card types" is exactly what happened, and "could not reach" is a guess at the cause. The reviewed «Не удалось связаться с приложением Anki для получения типов карточек. Повторите попытку через минуту.» measures three lines (282.5 dp). The current line is two (271.4 dp). Agreed.
+- `anki_card_too_large_prompt` / `_failed`: only the span changed; «в Anki» and «для Anki» hold, since the brand does not decline.
+- The audio offer reads as one alert: «Записывать звук игры?» (the question form of `anki_game_audio_row_title` «Записывать звук игры»), then «PlayTranslate может сохранять последние несколько минут звука игры, чтобы новые карточки предложений могли включать фрагмент озвучки. Изменить это можно в любой момент в настройках.», then «Записать звук» / «Отмена». The body reuses the switch subtitle's «последние несколько минут звука игры», «карточки предложений» and «озвучка». «фрагмент озвучки» is a natural Russian "clip of the voice line".
+- `settings_anki_setup_summary` «Карточки из слов и предложений» is 206 dp of 216: it fits where English is cut. I weighed «Сохраняйте слова и предложения» (209 dp) and found no gain worth a change.
+
+**The audio recording alert.**
+- Title «Ошибка записи звука» (= `audio_recording_row_failed`, the game-audio recording, not a screen recording).
+- Body: «Чтобы исправить запись звука, полностью закройте игру, а затем снова откройте её, когда PlayTranslate уже запущен.» puts the fix first: «полностью» says close for good, not background. «когда … уже запущен» is the state the reader is in, with masculine agreement as the file gives PlayTranslate («PlayTranslate был остановлен», «… включен»).
+- Then one plain «Некоторые игры воспроизводят звук так, что записать его можно, только если запись включена до запуска игры.»
+- No audio terms and nothing added. As short as the English.
+
+**The Yomitan page.**
+- «Встроенный словарь» (150 dp of 182) uses the built-in word of `dictionary_title_builtin` «Встроенный».
+- `yomitan_builtin_subtitle` «Если выключен, только для слов, которых нет в других» fills exactly two lines of 182 dp. **Translator's call tested:** every fuller wording measures three lines and would be cut, among them «…в других словарях», «Если выключен, используется только для слов…», «Выключен: только для слов, которых нет в других словарях» and «Выключенный — …». Russian drops a noun that stands in the row title just above, and «выключен» agrees with «словарь». Agreed.
+- Reworded keys: `yomitan_single_dict_subtitle` lost «; встроенный словарь — последний запасной вариант» and `anki_content_glossary_primary_desc` lost «Встроенный словарь идёт последним.», and nothing else changed in either (`git diff`).
+
+**Translation services.**
+- `settings_llm_context_subtitle` adds only «DeepL и». **Translator's call tested:** DeepL comes first because «онлайн-переводчикам на базе ИИ и DeepL» would read as "translators based on AI and DeepL". Agreed. DeepL stays undeclined in the dative.
+- `llm_backend_index_translate_note` keeps the reviewed three sentences byte for byte and adds «Ваши вопросы об этом тексте тоже могут отправляться туда.», whose «этом тексте» is the captured text.
+
+**Text-to-speech and the one label.**
+- «Сервис не вернул ни одного голоса для этого аккаунта. Добавьте голоса в аккаунт на сайте сервиса или введите ID голосов в разделе «Настройки сервиса».» quotes `voice_service_settings_row` byte for byte in the file's «в разделе «…»» frame (`voice_service_failure_rejected_asked`). «ID голосов» is `voice_service_manual_voices_label`'s and «аккаунт» the file's.
+- `cd_open_in_app` «Открыть в приложении» is the usual Russian spoken label.
+
+**Register and typography.** Formal вы throughout («Выберите», «вы спросили», «вы повторяете»). « » quotes. ё wherever Russian writes it («сохранённый», «удалён», «включён», «запрещён», «лёгкий», «её», «ещё»). Em dashes only where Russian punctuation wants them.
+
+### Source-side notes
+
+- `anki_models_unavailable`: the English "Couldn't reach your Anki app" names a cause the code does not know. The toast fires on an empty card-type list, which the code comments call a transient query or permission failure (`AnkiSettingsContent.kt` :332–335, `AnkiSendDispatch.kt` :338–348). The Russian says what failed instead, which is accurate. English may want the same ("Couldn't load card types from your Anki app").
+- `ask_question_editor_new_title`'s comment says a saved question is asked "about any sentence", while `ask_question_editor_question_hint`'s comment says the text is often more than one sentence and must not be called one. No translation is affected, but a translator reading the first comment alone could write «предложение».
+
+### Russian appendix: case around every placeholder
+
+- `ask_question_delete_title`: the user's title. As it stands it is the citation form in quotes. With the 💬 it would stand in apposition after «вопрос», nominative for any title, Cyrillic or Latin, masculine, feminine or plural («Разбор грамматики», «Этимология», «Частицы»).
+- `anki_download_button`: «Скачать AnkiDroid», «Скачать kuma3 Anki». The accusative slot only ever takes these two Latin brand names (the comment), which do not decline.
+- The four "your Anki app" keys and `anki_permission_denied`: the head noun «приложение» takes the case (в приложении / приложение / из приложения / разрешениях приложения), and the brand stands in apposition, unchanged.
+- `anki_app_row_label` «Приложение Anki»; `anki_page_description` (Anki as subject); `anki_app_picker_message` and `fast_path_alert_message` (PlayTranslate as subject, masculine «запущен» as in the file); `anki_card_too_large_*` «в Anki» / «для Anki» (fixed brand, undeclined).
+- `settings_ask_summary` with every count the brief names:
+  - 0 «0 сохранённых вопросов» (many)
+  - 1 «1 сохранённый вопрос» (one)
+  - 2 «2 сохранённых вопроса» (few)
+  - 5 «5 сохранённых вопросов» (many)
+  - 11 «11 сохранённых вопросов» (many)
+  - 21 «21 сохранённый вопрос» (one)
+  - 22 «22 сохранённых вопроса» (few)
+  - 25 «25 сохранённых вопросов» (many)
+  - also 12–14 many and 101 one
+  - `other` «1,5 сохранённого вопроса» covers fractions, which `%d` never produces.
+
+  Each category has the case its range needs: genitive plural of the adjective after 2–4 is the standard form. The examples 1 / 2 / 5 / 1.5 are the file's convention in its other four-form plurals (`word_detail_senses_count`, `word_detail_chars_count`, `lang_search_match_count`). The code passes the plain count, 0 included (`RootSettingsViewModel.askDigest`).
+
+### Verdict (round 1)
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 3 (`ask_question_delete_title`, `ask_prompt_system_row_subtitle`, `llm_prompt_kw_context_translation_desc`). All 57 values read, and every translator's note tested and agreed. Not checked:
+- Nothing was seen on a device or heard through TalkBack.
+- The floating page's 16 sp bold header for the editor titles was not measured; the shorter toolbar titles, which fit at 22 sp, are the same words.
+- The toast widths and line counts are the width tool's (296 dp, two lines).
+
+### Disposition (round 1, 2026-12-08)
+
+Applied by the coordinator. All three findings applied byte-exact (💬 `ask_question_delete_title` «Удалить вопрос «%1$s»?», 💬 `ask_prompt_system_row_subtitle` «или», 💬 `llm_prompt_kw_context_translation_desc` «текст на экране»). Afterwards the analyzer reads missing=0 orphan=0 for the locale, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+### Round 2 (2026-12-08), final review after applying round 1
+
+Mechanical layer: `python3 <scratchpad>/tool/mech.py values-ru` -> "values-ru: 0 problems, 3 notes". These are the three notes round 1 judged: the picker's noun title beside its infinitive spoken label, and the two prompt editor titles without «Вопросы». `python3 <scratchpad>/tool/widths.py values-ru` -> "HARD rows over budget: 0", with one SOFT `wide` row (`ask_prompt_system_row_title`, 276 of 264 dp; it wraps and is not cut). A script compared today's English for all 57 keys with `delta-en.md`: no differences. `git diff` of the file (read-only) shows the 46 new keys at English's places, the 11 reworded keys, the 8 orphans gone, and nothing else. A scan of the 57 values found no straight quote or apostrophe, no Latin letter inside a Cyrillic word, no stray space and no unbalanced « ». **No 🛑 issues.**
+
+Each round-1 fix landed as proposed. I checked each against the strings around it:
+- `ask_question_delete_title` is «Удалить вопрос «%1$s»?», byte-exact, span intact. The body under it, «Сохранённый вопрос будет удалён из раздела «Вопросы».», reads on without a clash. Both shells draw the title with `OverlayAlert` (`AskPresetEditorView.confirmDelete`), a TextView with no maxLines, so the added word wraps and is never cut. I read it with «Разбор грамматики», «Этимология», «Частицы» and a title that is itself a question («Что это значит?»). The title stays nominative in apposition every time.
+- `ask_prompt_system_row_subtitle` now ends «…сохранённым, введённым вами или заданным кнопкой, объясняющей употребление слова.». The three kinds read as alternatives for one question. Its phrase for the explain button is still the one in `ask_prompt_word_row_subtitle`, the next row down.
+- `llm_prompt_kw_context_translation_desc` now ends «…и текст на экране вокруг переводимого предложения». «текст на экране» is the file's collocation. The legend wraps at 12 sp, so width does not matter.
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **The Ask answer picker as one alert.** It reads «Выбор ИИ для ответа», then «Выбранный ИИ ответит на этот вопрос ещё раз. Настройки не изменятся.» (the second sentence is byte-identical to `translation_picker_message`'s), then «ОНЛАЙН-СЕРВИСЫ ИИ» (142 dp) and «ЛОКАЛЬНЫЕ МОДЕЛИ» (139 dp of 232), then «Отмена». «ИИ» fits a service and a model alike. The headers use the words of `ask_no_llm_message`, not the Translation services headers. The spoken label «Выбрать ИИ для ответа» pairs with the title the way `cd_choose_translation_service` pairs with `translation_picker_title`.
+- **Saved questions and the editor page.**
+  - One phrase, «сохранённый вопрос», in every key that has it. `cd_ask_add_question` = `ask_settings_add_title` byte for byte.
+  - The fields read «Название» and «Вопрос о захваченном тексте»: the file's capture word, and not «предложение».
+  - Both Delete strings are «Удалить», the Delete word, not «Убрать». The body names the section «Вопросы», which is `section_ask`.
+  - The editor titles «Новый вопрос» (150 dp) and «Изменить вопрос» (182 dp) are round 1's call, and I found nothing wrong in it. The user arrives from «Добавить сохранённый вопрос» or the «Сохранённые вопросы» list. The page shows Название, Вопрос and Сохранить. The whole «Новый сохранённый вопрос» is 294.6 dp, so it is cut while typing.
+- **The Ask settings page.**
+  - Header «ИЗУЧЕНИЕ ЯЗЫКА» sits between «Настройка» and «Инструменты». The cell and toolbar read «Вопросы» = `section_ask`.
+  - The summary at each count the brief names:
+    - 0: «0 сохранённых вопросов»
+    - 1: «1 сохранённый вопрос»
+    - 2: «2 сохранённых вопроса»
+    - 5: «5 сохранённых вопросов»
+    - 11: «11 сохранённых вопросов»
+    - 21: «21 сохранённый вопрос»
+    - 22: «22 сохранённых вопроса»
+    - 25: «25 сохранённых вопросов»
+
+    Each count gets its right category and case. The genitive plural adjective after 2–4 is the standard form. The examples 1 / 2 / 5 / 1.5 follow the file's other four-form plurals.
+  - Headers «Сохранённые вопросы» and «Дополнительно» (= `voice_service_advanced_header`).
+  - Row titles: «Системный промпт для всех вопросов» wraps and is not cut. «Вопрос о слове» reads neither as "a question's word" nor as "a spoken question".
+  - The prompt editor's five titles (`LlmPromptEditorActivity.titleRes`) are «Системный промпт», «Промпт перевода», «Пакетный промпт», «Промпт вопросов» and «Вопрос о слове». They form one family, and the Ask system prompt is told apart from the Translation services one. They measure 185 and 160 of 199 dp. I measured «Промпт для вопросов» at 228.5 dp, which is cut on a 360 dp phone, so I propose no change. Round 1's call stands.
+- **The prompt editor.**
+  - «Сбросить этот промпт?» uses the verb of the button «Сбросить». «Ваши изменения будут заменены встроенным промптом.» uses the file's built-in word.
+  - The legends: «Язык ответов: его английское название, самоназвание и код». «Слово, о котором задан вопрос, с его чтением и формами в предложении», where «чтение» is the pronunciation reading of `anki_content_reading`.
+  - «Промпт должен содержать {word} — без него модель не узнает, о каком слове вы спросили.» keeps the literal token and the dash shape of its siblings.
+- **The Anki page and its errors.**
+  - Description: «интервальное повторение» is the reviewed term, and «В нём» agrees with «приложение».
+  - Rows «Приложение Anki» / «Колода» / «Тип карточки». Buttons «Скачать kuma3 Anki» (149 dp) and «Разрешить доступ».
+  - Toasts: the permission toast is two lines (280.5 dp). The four "your Anki app" keys say «приложение Anki» without «ваше», round 1's call, agreed.
+  - Both toasts end with a bare «повторите» (`anki_send_failed_message`, `anki_models_unavailable`). Round 1 kept these, and they are ordinary Russian UI, not wrong, so I do not raise them. For the developer's information: in `anki_models_unavailable`, «…Попробуйте чуть позже.» also fits two lines (279.1 dp, measured). For `anki_send_failed_message`, every whole form I measured takes three lines (e.g. «Проверьте, что оно запущено, и повторите попытку», 281.6 dp).
+  - The offer alert pairs the imperfective question «Записывать звук игры?» with the perfective button `record_audio_action` «Записать звук» (`AnkiSettingsContent.offerRecording`, with its record glyph). That is the usual Russian question-and-answer aspect pair, not a finding. The body reuses the switch subtitle's «последние несколько минут звука игры», «карточки предложений» and «озвучка».
+  - `settings_anki_setup_summary` is 206 of 216 dp.
+- **The audio recording alert.** The title equals `audio_recording_row_failed`. The body puts the fix first: «полностью» means close for good. «когда PlayTranslate уже запущен» is a state, not a step, and its masculine agreement follows the file. Then one plain sentence of why, with no audio terms.
+- **The Yomitan page.**
+  - «Встроенный словарь» is 150 of 182 dp. The subtitle fills two lines of two, round 1's call. I also measured «Если выключен, используется лишь для слов, которых нет в других»: three lines, so it does not help.
+  - The two reworded keys lost only their clause.
+- **Translation services, text-to-speech and the one label.** «DeepL и» is the only addition to `settings_llm_context_subtitle`. The Bilibili note keeps its three reviewed sentences and adds one. «Настройки сервиса» is quoted byte for byte in the «в разделе «…»» frame. «Открыть в приложении».
+- **Register and typography.** Formal вы throughout, « » quotes, and ё wherever Russian writes it. Each dash stands where Russian punctuation wants one.
+
+#### Source-side notes
+
+- `anki_send_failed_message`: its English comment calls it only the body of a dialog. It is also a toast (`AnkiOneTapDispatch.kt:134`, `WorkspaceWordDetailPage.kt:331`), and that two-line cap is what shapes this string in every locale. The brief told translators about the cap. The comment does not.
+
+#### Verdict
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. All 57 values read, with the three round-1 fixes in place. Not checked:
+- Nothing was seen on a device or heard through TalkBack.
+- The floating page's 16 sp bold header was not measured. The titles there are the same words that fit the 22 sp toolbar.
+- The toast widths and the measurements of the other wordings come from the width tool's fonts at 360 dp.

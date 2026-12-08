@@ -323,6 +323,11 @@
     <string name="ask_status_asking">กำลังถาม <xliff:g id="service_name" example="Gemini">%1$s</xliff:g>…</string>
     <string name="ask_status_asking_unnamed">กำลังถาม…</string>
     <string name="ask_answered_by">ตอบโดย <xliff:g id="service_name" example="Gemini">%1$s</xliff:g></string>
+    <string name="ask_picker_title">เลือกผู้ตอบ</string>
+    <string name="ask_picker_message">ผู้ตอบที่คุณเลือกจะตอบคำถามนี้อีกครั้ง การตั้งค่าของคุณจะยังคงเหมือนเดิม</string>
+    <string name="ask_picker_header_online">บริการ AI ออนไลน์</string>
+    <string name="ask_picker_header_offline">โมเดลบนอุปกรณ์</string>
+    <string name="cd_choose_ask_service">เลือกผู้ตอบ</string>
     <string name="ask_answer_cut">คำตอบนี้ยาวถึงขีดจำกัดจึงถูกตัดทอน</string>
     <string name="ask_spoiler_warning">⚠ คำตอบอาจเผยคำแปลที่ซ่อนไว้</string>
     <string name="ask_out_of_scope"><xliff:g id="service_name" example="PlayTranslate Cloud">%1$s</xliff:g> ตอบเฉพาะคำถามเกี่ยวกับประโยคนี้ เช่น ความหมาย ไวยากรณ์ หรือคำศัพท์</string>
@@ -332,6 +337,24 @@
     <string name="ask_no_llm_message">“ถาม” จะส่งคำถามของคุณเกี่ยวกับประโยคนี้ไปยังโมเดล AI เพิ่มบริการ AI ออนไลน์ หรือเปิดใช้โมเดลบนอุปกรณ์ได้ใน “บริการแปล”</string>
     <string name="ask_no_llm_open_services">บริการแปล</string>
     <string name="ask_preset_grammar_breakdown">แจกแจงไวยากรณ์</string>
+    <string name="cd_ask_add_question">เพิ่มคำถามที่บันทึกไว้</string>
+    <string name="ask_question_editor_new_title">เพิ่มคำถามที่บันทึกไว้</string>
+    <string name="ask_question_editor_edit_title">แก้ไขคำถามที่บันทึกไว้</string>
+    <string name="ask_question_editor_title_hint">ชื่อ</string>
+    <string name="ask_question_editor_question_hint">คำถามที่จะถามเกี่ยวกับข้อความที่จับภาพไว้</string>
+    <string name="ask_question_editor_delete">ลบ</string>
+    <string name="ask_question_delete_title">ลบ “<xliff:g id="title" example="Grammar breakdown">%1$s</xliff:g>” หรือไม่</string>
+    <string name="ask_question_delete_message">การดำเนินการนี้จะนำคำถามที่บันทึกไว้ออกจากส่วน “ถาม”</string>
+    <string name="ask_question_delete_confirm">ลบ</string>
+    <string name="ask_settings_header_saved">คำถามที่บันทึกไว้</string>
+    <string name="ask_settings_add_title">เพิ่มคำถามที่บันทึกไว้</string>
+    <string name="ask_settings_header_advanced">ขั้นสูง</string>
+    <string name="ask_prompt_system_row_title">พรอมต์ระบบสำหรับทุกคำถาม</string>
+    <string name="ask_prompt_system_row_subtitle">คำสั่งที่ส่งไปพร้อมกับทุกคำถาม ไม่ว่าจะเป็นคำถามที่บันทึกไว้ คำถามที่คุณพิมพ์เอง หรือคำถามจากปุ่มอธิบายการใช้คำ</string>
+    <string name="ask_prompt_word_row_title">คำถามเกี่ยวกับคำ</string>
+    <string name="ask_prompt_word_row_subtitle">สิ่งที่ถามเมื่อคุณแตะปุ่มอธิบายการใช้คำ โดยจะส่งพรอมต์ระบบด้านบนไปด้วยเช่นเดียวกับทุกคำถาม</string>
+    <string name="ask_prompt_word_editor_title">“ถาม”: คำถามเกี่ยวกับคำ</string>
+    <string name="ask_prompt_system_editor_title">“ถาม”: พรอมต์ระบบ</string>
     <string name="cd_word_explain">อธิบายการใช้ในประโยคนี้</string>
     <string name="word_explain_title">ในประโยคนี้</string>
     <string name="word_explain_ask">อธิบายว่าคำนี้ใช้อย่างไร</string>
@@ -390,6 +413,8 @@
 
     <string name="audio_recording_row_active">กำลังบันทึกเสียง</string>
     <string name="audio_recording_row_failed">บันทึกเสียงไม่สำเร็จ</string>
+    <string name="fast_path_alert_title">ข้อผิดพลาดในการบันทึกเสียง</string>
+    <string name="fast_path_alert_message">หากต้องการแก้ปัญหาการบันทึกเสียง ให้ปิดเกมของคุณให้สนิท แล้วเปิดเกมอีกครั้งขณะที่ <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> ทำงานอยู่แล้ว\n\nบางเกมเล่นเสียงในแบบที่จะบันทึกได้ก็ต่อเมื่อเปิดการบันทึกไว้ก่อนเปิดเกมเท่านั้น</string>
 
     <!-- ═══ MEDIAPROJECTION OVERLAY-PERMISSION DIALOG ═══ -->
 
@@ -474,21 +499,19 @@
 
     <string name="anki_card_type_picker_loading">กำลังโหลดประเภทการ์ด…</string>
 
-    <string name="anki_not_installed_title">สร้างการ์ดเพื่อทบทวน</string>
+    <string name="anki_page_description"><xliff:g id="brand_anki" example="Anki">Anki</xliff:g> เป็นแอปแฟลชการ์ดยอดนิยมที่ใช้ฟรี สำหรับท่องจำสิ่งต่างๆ เช่น คำศัพท์ แอปนี้ใช้การทบทวนแบบเว้นช่วง โดยจะแสดงการ์ดแต่ละใบตอนที่คุณกำลังจะลืมพอดี คุณจึงได้ทบทวนเนื้อหาที่ยากบ่อยๆ และทบทวนเนื้อหาที่ง่ายนานๆ ครั้ง</string>
 
-    <string name="anki_not_installed_message">บันทึกคำที่คุณค้นพบขณะเล่นเกมและทบทวนภายหลัง\n\n<xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> สามารถบันทึกประโยคที่แปลแล้ว คำศัพท์ และภาพหน้าจอลงใน <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> ได้โดยตรง ซึ่งเป็นแอปการ์ดทบทวนแบบเว้นช่วงที่ใช้ฟรี</string>
+    <string name="anki_app_row_label">แอป <xliff:g id="brand_anki" example="Anki">Anki</xliff:g></string>
 
-    <string name="anki_not_installed_get">รับ <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_app_picker_message">เลือกแอปที่ <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> จะใช้บันทึกการ์ด</string>
 
-    <string name="anki_permission_rationale_title">ต้องมีสิทธิ์ <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_download_button">ดาวน์โหลด <xliff:g id="anki_app_name" example="AnkiDroid">%1$s</xliff:g></string>
 
-    <string name="anki_permission_rationale_message"><xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g> ต้องมีสิทธิ์ในการเข้าถึง <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> เพื่อเพิ่มการ์ดไปยัง <xliff:g id="brand_anki" example="Anki">Anki</xliff:g>\n\nแตะดำเนินการต่อเพื่อให้สิทธิ์นี้</string>
+    <string name="anki_allow_access_button">อนุญาตการเข้าถึง</string>
 
-    <string name="btn_continue">ดำเนินการต่อ</string>
+    <string name="anki_permission_denied">ไม่ได้รับอนุญาตให้เข้าถึง คุณอนุญาตได้ในสิทธิ์ของแอป <xliff:g id="app_name" example="PlayTranslate">PlayTranslate</xliff:g></string>
 
-    <string name="anki_permission_denied">สิทธิ์ถูกปฏิเสธ — ให้สิทธิ์ในการตั้งค่า <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
-
-    <string name="anki_no_deck_selected">ไม่พบสำรับใน <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_no_deck_selected">ไม่พบสำรับในแอป <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> ของคุณ</string>
 
     <string name="anki_added_no_audio">เพิ่มไปยัง <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> แล้ว (ไม่มีเสียง)</string>
     <string name="anki_added_voice_fell_back">เพิ่มไปยัง <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> แล้ว (บริการเสียงพูดไม่พร้อมใช้งาน จึงใช้เสียงของอุปกรณ์)</string>
@@ -505,15 +528,15 @@
 
     <string name="anki_send_failed_title">ไม่สามารถเพิ่มการ์ดได้</string>
 
-    <string name="anki_send_failed_message"><xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> ไม่ยอมรับการ์ด ตรวจสอบว่า <xliff:g id="brand_ankidroid2" example="AnkiDroid">AnkiDroid</xliff:g> กำลังทำงานอยู่ แล้วลองอีกครั้ง</string>
+    <string name="anki_send_failed_message">แอป <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> ของคุณไม่ยอมรับการ์ด ตรวจสอบว่าแอปกำลังทำงานอยู่ แล้วลองอีกครั้ง</string>
 
     <string name="anki_card_too_large_title">การ์ดใหญ่เกินไป</string>
 
-    <string name="anki_card_too_large_prompt">คำจำกัดความในพจนานุกรมของการ์ดนี้ใหญ่เกินกว่าจะส่งไปยัง <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> บันทึกการ์ดแบบย่อที่ใช้คำจำกัดความเป็นข้อความธรรมดาหรือไม่</string>
+    <string name="anki_card_too_large_prompt">คำจำกัดความในพจนานุกรมของการ์ดนี้ใหญ่เกินกว่าจะส่งไปยัง <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> บันทึกการ์ดแบบย่อที่ใช้คำจำกัดความเป็นข้อความธรรมดาหรือไม่</string>
 
     <string name="anki_card_too_large_simplify">บันทึกแบบย่อ</string>
 
-    <string name="anki_card_too_large_failed">การ์ดนี้ใหญ่เกินกว่าที่ <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> จะรับได้ แม้จะใช้คำจำกัดความแบบย่อแล้ว ลองลบคำบางคำออกหรือทำให้ประโยคสั้นลง</string>
+    <string name="anki_card_too_large_failed">การ์ดนี้ใหญ่เกินกว่าที่ <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> จะรับได้ แม้จะใช้คำจำกัดความแบบย่อแล้ว ลองลบคำบางคำออกหรือทำให้ประโยคสั้นลง</string>
     <string name="anki_notes_no_field_title">ไม่มีฟิลด์สำหรับหมายเหตุของคุณ</string>
     <string name="anki_notes_no_field_message">ประเภทการ์ดนี้ไม่มีฟิลด์ที่แมปกับ “หมายเหตุ” จึงบันทึกหมายเหตุของคุณลงในการ์ดไม่ได้ บันทึกการ์ดโดยไม่มีหมายเหตุหรือไม่</string>
     <string name="anki_notes_no_field_save_anyway">บันทึกเลย</string>
@@ -576,6 +599,10 @@
 
     <string name="anki_game_audio_permission_denied">สิทธิ์ถูกปฏิเสธ — การบันทึกเสียงเกมจะยังคงปิดอยู่</string>
 
+    <string name="anki_audio_offer_title">บันทึกเสียงเกมหรือไม่</string>
+
+    <string name="anki_audio_offer_message">PlayTranslate เก็บเสียงช่วงไม่กี่นาทีล่าสุดไว้ได้ เพื่อให้การ์ดประโยคใหม่มีคลิปเสียงพากย์จริงได้ คุณเปลี่ยนตัวเลือกนี้ได้ทุกเมื่อในการตั้งค่า</string>
+
     <string name="audio_source_game_name">เสียงเกม</string>
 
     <string name="audio_source_game_ready">จากการเล่นเกมล่าสุดของคุณ</string>
@@ -596,7 +623,7 @@
 
     <string name="anki_card_type_pick_title">เลือกประเภทการ์ด</string>
 
-    <string name="anki_card_type_no_models">ไม่พบประเภทการ์ดใน <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g></string>
+    <string name="anki_card_type_no_models">ไม่พบประเภทการ์ดในแอป <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> ของคุณ</string>
 
     <string name="anki_card_type_stale_fallback">ประเภทการ์ดไม่มีอยู่อีกต่อไป กำลังใช้ค่าเริ่มต้น</string>
 
@@ -616,7 +643,7 @@
 
     <string name="anki_first_field_empty">ฟิลด์ “<xliff:g id="field_name" example="Key">%1$s</xliff:g>” ในการ์ดนี้ว่างอยู่ โดย <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> ใช้ฟิลด์แรกเพื่อระบุโน้ต จึงต้องมีค่าในทุกการ์ด</string>
 
-    <string name="anki_models_unavailable">ไม่สามารถเชื่อมต่อกับ <xliff:g id="brand_ankidroid" example="AnkiDroid">AnkiDroid</xliff:g> เพื่อดึงประเภทการ์ดได้ ลองอีกครั้งในอีกสักครู่</string>
+    <string name="anki_models_unavailable">ไม่สามารถเชื่อมต่อกับแอป <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> ของคุณเพื่อดึงประเภทการ์ดได้ ลองอีกครั้งในอีกสักครู่</string>
 
     <string name="anki_card_type_basic_no_mapping">ประเภทการ์ดพื้นฐานไม่จำเป็นต้องแมปฟิลด์ — ด้านหน้าและด้านหลังจะถูกเติมโดยอัตโนมัติขึ้นอยู่กับว่าคุณกำลังบันทึกคำหรือประโยค</string>
 
@@ -685,7 +712,7 @@
     <string name="anki_content_glossary">คำจำกัดความ (รูปแบบ <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>)</string>
     <string name="anki_content_glossary_desc">คำจำกัดความของคำที่ไฮไลต์จากทุกพจนานุกรม เขียนแบบเดียวกับที่ <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> เขียน สำหรับประเภทการ์ดที่ทำมาเพื่อ <xliff:g id="brand_yomitan2" example="Yomitan">Yomitan</xliff:g> เช่น “Glossary” ของ <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g></string>
     <string name="anki_content_glossary_primary">พจนานุกรมหลัก (รูปแบบ <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g>)</string>
-    <string name="anki_content_glossary_primary_desc">เฉพาะพจนานุกรมแรกตามลำดับของคุณที่มีคำที่ไฮไลต์ เขียนแบบเดียวกับที่ <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> เขียน พจนานุกรมในตัวจะอยู่ลำดับสุดท้าย สำหรับ “MainDefinition” ของ <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g></string>
+    <string name="anki_content_glossary_primary_desc">เฉพาะพจนานุกรมแรกตามลำดับของคุณที่มีคำที่ไฮไลต์ เขียนแบบเดียวกับที่ <xliff:g id="brand_yomitan" example="Yomitan">Yomitan</xliff:g> เขียน สำหรับ “MainDefinition” ของ <xliff:g id="brand_lapis" example="Lapis">Lapis</xliff:g></string>
     <string name="anki_content_notes">หมายเหตุ</string>
     <string name="anki_content_notes_desc">หมายเหตุที่คุณพิมพ์ไว้บนการ์ดก่อนบันทึก จะว่างเปล่าหากคุณไม่ได้พิมพ์</string>
 
@@ -748,7 +775,7 @@
     <!-- ═══ GENERIC LLM BACKEND SETTINGS ═══ -->
 
     <string name="llm_backend_api_key_label">คีย์ API</string>
-    <string name="llm_backend_index_translate_note">ใช้ได้ฟรีโดยไม่ต้องมีคีย์ API ให้บริการโดย Bilibili ซึ่งไม่ได้เผยแพร่ขีดจำกัดการใช้งานไว้ ข้อความที่จับภาพไว้จะถูกส่งไปยัง Bilibili เพื่อแปล</string>
+    <string name="llm_backend_index_translate_note">ใช้ได้ฟรีโดยไม่ต้องมีคีย์ API ให้บริการโดย Bilibili ซึ่งไม่ได้เผยแพร่ขีดจำกัดการใช้งานไว้ ข้อความที่จับภาพไว้จะถูกส่งไปยัง Bilibili เพื่อแปล คำถามที่คุณถามเกี่ยวกับข้อความนั้นก็อาจถูกส่งไปยัง Bilibili ด้วย</string>
 
     <string name="llm_backend_model_label">โมเดล</string>
 
@@ -792,7 +819,7 @@
 
     <string name="settings_llm_context_title">ใช้บรรทัดล่าสุดเป็นบริบท</string>
 
-    <string name="settings_llm_context_subtitle">สำหรับออนไลน์เท่านั้น ส่งข้อความที่บันทึกไว้ไม่กี่บรรทัดล่าสุดให้ตัวแปล AI ออนไลน์ เพื่อให้สรรพนามและชื่อสอดคล้องกันมากขึ้น</string>
+    <string name="settings_llm_context_subtitle">สำหรับออนไลน์เท่านั้น ส่งข้อความที่บันทึกไว้ไม่กี่บรรทัดล่าสุดให้ตัวแปล AI ออนไลน์และ DeepL เพื่อให้สรรพนามและชื่อสอดคล้องกันมากขึ้น</string>
 
     <string name="llm_prompt_row_system_title">พรอมต์ระบบ</string>
 
@@ -807,6 +834,10 @@
     <string name="llm_prompt_row_batch_subtitle">คำขอที่บริการบนคลาวด์ใช้แปลทั้งหน้าจอในครั้งเดียว</string>
 
     <string name="llm_prompt_reset">รีเซ็ต</string>
+
+    <string name="llm_prompt_reset_confirm_title">รีเซ็ตพรอมต์นี้หรือไม่</string>
+
+    <string name="llm_prompt_reset_confirm_message">การแก้ไขของคุณจะถูกแทนที่ด้วยพรอมต์ในตัว</string>
 
     <string name="llm_prompt_keywords_header">คีย์เวิร์ด</string>
 
@@ -824,9 +855,15 @@
 
     <string name="llm_prompt_kw_context_desc">บรรทัดล่าสุด เมื่อเปิดใช้งานบริบท</string>
 
+    <string name="llm_prompt_kw_context_translation_desc">บรรทัดล่าสุด เมื่อเปิดใช้งานบริบท และข้อความบนหน้าจอรอบประโยคที่ค้นหา</string>
+
     <string name="llm_prompt_kw_count_desc">จำนวนวลีในกลุ่ม</string>
 
     <string name="llm_prompt_kw_strings_desc">วลีที่จะแปล ในรูปแบบอาร์เรย์ JSON</string>
+
+    <string name="llm_prompt_kw_answer_language_desc">ภาษาที่ใช้เขียนคำตอบ: ชื่อในภาษาอังกฤษ ชื่อในภาษานั้นเอง และรหัสภาษา</string>
+
+    <string name="llm_prompt_kw_word_desc">คำที่ถามถึง พร้อมคำอ่านและรูปคำที่ใช้ในประโยค</string>
 
     <string name="llm_prompt_invalid_title">ไม่สามารถบันทึกพรอมต์นี้ได้</string>
 
@@ -835,6 +872,8 @@
     <string name="llm_prompt_fatal_missing_text">พรอมต์ต้องมี {text} — หากขาดคีย์เวิร์ดนี้ วลีที่จะแปลจะไม่ถูกส่งไปยังโมเดลเลย</string>
 
     <string name="llm_prompt_fatal_missing_strings">พรอมต์ต้องมี {strings} — หากขาดคีย์เวิร์ดนี้ วลีที่จะแปลจะไม่ถูกส่งไปยังโมเดลเลย</string>
+
+    <string name="llm_prompt_fatal_missing_word">พรอมต์ต้องมี {word} — หากขาดคีย์เวิร์ดนี้ โมเดลจะไม่ทราบเลยว่าคุณถามถึงคำใด</string>
 
     <string name="llm_prompt_warning_title">ตรวจสอบพรอมต์นี้</string>
 
@@ -1375,6 +1414,8 @@
 
     <string name="cd_close">ปิด</string>
 
+    <string name="cd_open_in_app">เปิดในแอป</string>
+
     <!-- ═══ REGION-PICKER ROW — per-row icon contentDescriptions ═══ -->
 
     <string name="cd_drag_to_reorder">ลากเพื่อจัดลำดับใหม่</string>
@@ -1549,11 +1590,16 @@
     <string name="settings_header_support">การสนับสนุน</string>
 
     <string name="settings_header_configure">กำหนดค่า</string>
+    <string name="settings_header_learning">การเรียนภาษา</string>
     <string name="settings_cell_appearance">ลักษณะที่ปรากฏ</string>
     <string name="settings_cell_hotkeys">ปุ่มลัด</string>
     <string name="settings_cell_capture_overlay">การจับภาพและการซ้อนทับ</string>
     <string name="settings_cell_anki">แฟลชการ์ด Anki</string>
     <string name="settings_cell_translation_services">บริการแปล</string>
+    <string name="settings_cell_ask">ถาม</string>
+    <plurals name="settings_ask_summary">
+        <item quantity="other">คำถามที่บันทึกไว้ <xliff:g id="count" example="3">%d</xliff:g> ข้อ</item>
+    </plurals>
     <string name="settings_cell_tts">การอ่านออกเสียงข้อความ</string>
 
     <string name="settings_yomitan_empty_summary">นำเข้าพจนานุกรมเพื่อเสริมการค้นหาคำ</string>
@@ -1744,7 +1790,11 @@
 
     <string name="yomitan_single_dict_title">แสดงคำจำกัดความจากพจนานุกรมเดียวเท่านั้น</string>
 
-    <string name="yomitan_single_dict_subtitle">คำจำกัดความจะมาจากพจนานุกรมที่มีลำดับความสำคัญสูงสุดที่มีผลลัพธ์ โดยพจนานุกรมในตัวเป็นตัวสำรองสุดท้าย</string>
+    <string name="yomitan_single_dict_subtitle">คำจำกัดความจะมาจากพจนานุกรมที่มีลำดับความสำคัญสูงสุดที่มีผลลัพธ์</string>
+
+    <string name="yomitan_builtin_title">พจนานุกรมในตัว</string>
+
+    <string name="yomitan_builtin_subtitle">เมื่อปิด จะใช้เฉพาะกับคำที่ไม่มีในพจนานุกรมอื่น</string>
 
     <string name="yomitan_styling_title">สไตล์ของพจนานุกรม</string>
 
@@ -1983,8 +2033,7 @@
 
     <string name="settings_anki_digest">สำรับ <xliff:g id="deck_name" example="Vocabulary">%1$s</xliff:g> · ประเภทการ์ด <xliff:g id="card_type_name" example="Lapis sentence">%2$s</xliff:g></string>
     <string name="settings_anki_default">ค่าเริ่มต้น</string>
-    <string name="settings_anki_get_app_summary">ดาวน์โหลด AnkiDroid ฟรีบน Google Play</string>
-    <string name="settings_anki_grant_summary">ให้สิทธิ์เพื่อใช้ AnkiDroid</string>
+    <string name="settings_anki_setup_summary">บันทึกคำและประโยคเป็นแฟลชการ์ด</string>
 
     <!-- ═══ SETTINGS — Text-to-Speech section ═══ -->
 
@@ -2244,6 +2293,7 @@
     <string name="voice_service_connect_subtitle">ใช้เสียง AI ออนไลน์ด้วยคีย์ API ของคุณเอง</string>
     <string name="voice_service_settings_row">การตั้งค่าบริการ</string>
     <string name="voice_service_no_voices">ไม่มีเสียงให้เลือก</string>
+    <string name="voice_service_no_voices_subtitle">บริการไม่มีเสียงในรายการสำหรับบัญชีนี้ เพิ่มเสียงลงในบัญชีของคุณบนเว็บไซต์ของบริการ หรือพิมพ์รหัสเสียงใน “การตั้งค่าบริการ”</string>
     <string name="tts_no_engine_row_title">ไม่มีเอนจินการอ่านออกเสียงข้อความ</string>
     <string name="voice_service_failed_title">บริการเสียงพูดไม่ตอบกลับ</string>
     <string name="voice_service_failure_auth">บริการปฏิเสธคีย์ API</string>
