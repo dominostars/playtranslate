@@ -45,8 +45,9 @@ import kotlinx.coroutines.withContext
  * data has chips, as skeletons or with text); readings and word boxes are
  * built off the main thread ([pending] until they land, then
  * [onBoxesSettled] says whether anything was drawn). [expectsBoxes] says
- * before any paint whether [mode] has something to build from, which is
- * what a parked sheet stands on. Main thread only.
+ * before any paint whether [mode] has something to build from. What the
+ * capture's text takes of the layer is the same in every mode
+ * ([textRects]), which is what a host keeps clear of. Main thread only.
  */
 internal class CaptureOverlayLayer(
     ctx: Context,
@@ -100,11 +101,11 @@ internal class CaptureOverlayLayer(
     val pending: Boolean
         get() = if (mode == OverlayMode.DEFINITIONS) words?.pending == true else readingBuild != null
 
-    /** Every change of where boxes are drawn: a layout of them (a rebuild,
-     *  a fill), and their taking down, which lays nothing out (a pick of
-     *  None, a switch to a mode whose own boxes are still building). The
-     *  host re-places anything it keeps clear of them. */
-    var onBoxesLaidOut: (() -> Unit)? = null
+    /** [textRects] may have changed: data was bound or dropped, or the
+     *  layer took a new size. Never a change of mode or a fill, which
+     *  leave the read text where it is. The host re-places anything it
+     *  keeps clear of the text. */
+    var onTextChanged: (() -> Unit)? = null
 
     /** An asynchronous build landed, with whether it drew anything. */
     var onBoxesSettled: ((hasBoxes: Boolean) -> Unit)? = null
@@ -177,11 +178,12 @@ internal class CaptureOverlayLayer(
         this.capturedAtMs = capturedAtMs
         this.mode = mode
         repaint()
+        onTextChanged?.invoke()
     }
 
     /** More of the same capture translated: the chips fill in place. The
      *  reading hint and the word boxes are built from the groups, which a
-     *  fill never changes. */
+     *  fill never changes, and the read text stays where it is. */
     fun update(data: OneShotOverlayData) {
         this.data = data
         if (mode == OverlayMode.TRANSLATION) repaint()
@@ -204,10 +206,12 @@ internal class CaptureOverlayLayer(
     /** Nothing to paint any more (a status replaced the result, an edit
      *  orphaned the boxes): the boxes fade and the data goes. */
     fun clear() {
+        val held = data != null
         data = null
         cancelReadingBuild()
         releaseWords()
         hideChipsView(animated = true)
+        if (held) onTextChanged?.invoke()
     }
 
     /** The host's window is going. */
@@ -224,6 +228,26 @@ internal class CaptureOverlayLayer(
         !hasBoxes -> emptyList()
         mode == OverlayMode.DEFINITIONS -> words?.drawnRects().orEmpty()
         else -> chipsView?.getChildScreenRects().orEmpty()
+    }
+
+    /** What the capture's text takes of this layer, whatever [mode] paints
+     *  it and in None: the drawn rect of every group read
+     *  ([OneShotOverlayData.text]), where a translation chip rests, its
+     *  lines and the words boxed on them inside it. In this layer's
+     *  coordinates, the frame mapped onto its size as [screenLines] maps
+     *  it. Empty with no data bound, and while the layer has no size. (Its
+     *  size, not [isLaidOut]: a host that re-adds the layer keeps its size
+     *  and drops that flag until the next layout.) */
+    fun textRects(): List<Rect> {
+        val d = data ?: return emptyList()
+        if (width <= 0 || height <= 0) return emptyList()
+        val project = frameToLayer(d)
+        return d.text.map(project)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        onTextChanged?.invoke()
     }
 
     // ── Definitions: touches and keys ────────────────────────────────────
@@ -330,16 +354,13 @@ internal class CaptureOverlayLayer(
     }
 
     /** The chips fade (or vanish) but the view stays attached for a cheap
-     *  re-show; it dies with the host. Chips that were up are reported
-     *  gone ([onBoxesLaidOut]): hiding them lays nothing out. */
+     *  re-show; it dies with the host. */
     private fun hideChipsView(animated: Boolean) {
-        val wasUp = chipsPaint != null
         chipsPaint = null
         chipsView?.let { v ->
             v.animate().cancel()
             if (animated) v.animate().alpha(0f).setDuration(FADE_MS).start() else v.alpha = 0f
         }
-        if (wasUp) onBoxesLaidOut?.invoke()
     }
 
     /** The chips view for [config]. Built once, but its render config is
@@ -353,7 +374,6 @@ internal class CaptureOverlayLayer(
         }
         return chipsView ?: TranslationOverlayView(chipsCtx, oneShot = true, renderConfig = config).also {
             chipsView = it
-            it.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> onBoxesLaidOut?.invoke() }
             addView(it, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
     }
@@ -393,17 +413,15 @@ internal class CaptureOverlayLayer(
             scope = scope,
             tokenize = { text -> tokenizeLine(text, src) },
             onEnded = { onSessionEnded?.invoke() },
-            onBoxesSettled = { has -> onBoxesLaidOut?.invoke(); onBoxesSettled?.invoke(has) },
+            onBoxesSettled = { has -> onBoxesSettled?.invoke(has) },
             onShoulderKey = onShoulderKey,
         ).also { words = it }
         val load = { if (words === session) session.load(screenLines(d), screenshotPath, capturedAtMs) }
         if (isLaidOut && width > 0 && height > 0) load() else doOnNextLayout { load() }
     }
 
-    /** The words go, their card with them; words that were up are reported
-     *  gone ([onBoxesLaidOut]), as hidden chips are. */
+    /** The words go, their card with them. */
     private fun releaseWords() {
-        val wasUp = words != null
         words?.release()
         words = null
         wordsView?.let { v ->
@@ -413,7 +431,6 @@ internal class CaptureOverlayLayer(
         }
         wordsView = null
         wordTouch = false
-        if (wasUp) onBoxesLaidOut?.invoke()
     }
 
     /** The capture's lines as the lens reads them, in this layer's
@@ -425,12 +442,9 @@ internal class CaptureOverlayLayer(
      *  to an upright line, as the camera's projection does). Needs the
      *  layer laid out ([buildWords]). */
     private fun screenLines(d: OneShotOverlayData): List<OcrManager.OcrLine> {
-        val sx = if (d.screenshotW > 0) width.toFloat() / d.screenshotW else 1f
-        val sy = if (d.screenshotH > 0) height.toFloat() / d.screenshotH else 1f
-        fun project(r: Rect) = Rect(
-            Math.round((r.left + d.cropLeft) * sx), Math.round((r.top + d.cropTop) * sy),
-            Math.round((r.right + d.cropLeft) * sx), Math.round((r.bottom + d.cropTop) * sy),
-        )
+        val sx = frameScaleX(d)
+        val sy = frameScaleY(d)
+        val project = frameToLayer(d)
         val similar = kotlin.math.abs(sx - sy) <= 0.04f * maxOf(sx, sy)
         return d.groups.flatMapIndexed { gi, group ->
             group.lines.map { line ->
@@ -447,6 +461,26 @@ internal class CaptureOverlayLayer(
                     orientedHeight = if (ang != 0f) line.orientedHeight * sy else 0f,
                 )
             }
+        }
+    }
+
+    private fun frameScaleX(d: OneShotOverlayData): Float =
+        if (d.screenshotW > 0) width.toFloat() / d.screenshotW else 1f
+
+    private fun frameScaleY(d: OneShotOverlayData): Float =
+        if (d.screenshotH > 0) height.toFloat() / d.screenshotH else 1f
+
+    /** A rect of [d]'s crop in this layer's coordinates: offset by the crop
+     *  and scaled from the frame onto the layer's size, the one mapping
+     *  [screenLines] and [textRects] share. Needs the layer's size. */
+    private fun frameToLayer(d: OneShotOverlayData): (Rect) -> Rect {
+        val sx = frameScaleX(d)
+        val sy = frameScaleY(d)
+        return { r ->
+            Rect(
+                Math.round((r.left + d.cropLeft) * sx), Math.round((r.top + d.cropTop) * sy),
+                Math.round((r.right + d.cropLeft) * sx), Math.round((r.bottom + d.cropTop) * sy),
+            )
         }
     }
 

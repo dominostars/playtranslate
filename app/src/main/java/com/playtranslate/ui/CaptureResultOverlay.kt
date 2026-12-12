@@ -456,14 +456,14 @@ class CaptureResultOverlay(
      *  in its sliver, beneath it otherwise. The parked strip is exactly the
      *  bottom band a bottom-anchored dialogue's translation lands in, so a
      *  box that reaches into it is drawn over the strip rather than cut off
-     *  by it; a box that would draw over the hint row shrinks the strip to
-     *  the widest stretch the boxes leave uncovered, its row with it, the
-     *  row down to its glyph where that stretch is narrow
-     *  ([placeSliverHint]). Where the boxes leave no stretch a strip fits,
-     *  it stays the full width beneath them, and one covered end to end
-     *  hides even the glyph but not the tap (the root claims every touch in
-     *  the band before any child sees it, and the edge ring still says an
-     *  overlay is up). The moment the sheet
+     *  by it. The strip itself keeps clear of the text the capture read,
+     *  the same in every mode: it shrinks to the widest stretch that text
+     *  leaves uncovered, its row with it, the row down to its glyph where
+     *  that stretch is narrow ([placeSliverHint]). Where the text leaves no
+     *  stretch a strip fits, it stays the full width beneath the boxes, and
+     *  one covered end to end hides even the glyph but not the tap (the
+     *  root claims every touch in the band before any child sees it, and
+     *  the edge ring still says an overlay is up). The moment the sheet
      *  starts growing the boxes go back beneath it, so a sheet being read
      *  never has a box over its content. Driven from [applyCollapseCrossfade]
      *  — the parked look and this order are one state, decided in one
@@ -485,8 +485,9 @@ class CaptureResultOverlay(
     private val boxesShown: Boolean
         get() = if (boxPresenter != null) presenterShown else layer.hasBoxes
 
-    /** The layer is still building its boxes (readings land off the main
-     *  thread); a parked sheet stands on this until they do. */
+    /** The layer is still building its boxes (readings and words land off
+     *  the main thread); a result that lands meanwhile leaves the sheet
+     *  parked on this ([sliverJustified]). */
     private val boxesPending: Boolean
         get() = boxPresenter == null && layer.pending
 
@@ -494,26 +495,25 @@ class CaptureResultOverlay(
      *  touch glyph and "Tap for more options", the unit the collapse
      *  crossfade drives ([applyCollapseCrossfade]). Laid out centred and
      *  slid by translationX to the centre of the strip, wherever
-     *  [placeSliverHint] puts that beside the on-frame boxes. It reads the
+     *  [placeSliverHint] puts that beside the read text. It reads the
      *  same while the capture is still
      *  working: the mode pill's spinner is that sign ([updateModeControl]),
      *  and a tap here opens the status ([userExpandFromSliver]). */
     private val sliverHint = TextView(ctx)
 
     /** Whether the hint shows its text or only its leading glyph:
-     *  [placeSliverHint]'s verdict, false when a box would draw over the
-     *  centred hint and the strip the boxes leave room for can't seat the
-     *  text. Read by [updateSliverHint]. */
+     *  [placeSliverHint]'s verdict, false when the strip the read text
+     *  leaves room for can't seat the text. Read by [updateSliverHint]. */
     private var hintTextShown = true
 
     /** What [updateSliverHint] last applied ([hintTextShown]; null before
-     *  the first), so the re-placements that follow every chip layout
-     *  don't re-set the same text and relayout the hint for nothing. */
+     *  the first), so a re-placement that changes nothing doesn't re-set
+     *  the same text and relayout the hint for nothing. */
     private var appliedHintTextShown: Boolean? = null
 
     /** The parked strip's two ends, as insets (px) from the body's own
      *  edges: 0 and 0 while it is the full width, more once
-     *  [placeSliverHint] has shrunk it out of the boxes' way. Insets, not
+     *  [placeSliverHint] has shrunk it clear of the read text. Insets, not
      *  positions, so "full" is the body's own width in every host and
      *  before its first layout. With the hint's translationX they are what
      *  [slideStripTo] moves. */
@@ -543,7 +543,6 @@ class CaptureResultOverlay(
      *  rail, and the parked strip's touch rules. */
     private var shownInsetStart = 0
     private var shownInsetEnd = 0
-    private val rootLoc = IntArray(2)
 
     /** The status in [statusText] is a phase still in flight (false for a
      *  terminal status, and while a result is bound). One fact for its
@@ -935,8 +934,7 @@ class CaptureResultOverlay(
         // The boxes right above the dimming; [syncChipsOrder] lifts them above
         // the panel while it is parked.
         root.addView(layer, FrameLayout.LayoutParams(MATCH, MATCH))
-        layer.onBoxesLaidOut = { placeSliverHint() }
-        layer.onBoxesSettled = { onBoxesSettled() }
+        layer.onTextChanged = { placeSliverHint() }
         // A Definitions card that ended by its own means (a page it opened,
         // a lost window) ends the sheet as the user would: the boxes never
         // sit over what the card opened.
@@ -1385,9 +1383,11 @@ class CaptureResultOverlay(
                         state.overlayData?.let { paintBoxes(it) }
                         // Collapsed-start may park the panel (or keep show()'s
                         // park) only while the sliver has something to stand on:
-                        // boxes painted or still building (readings land off
-                        // the main thread; [onBoxesSettled] re-judges then), or
-                        // the user's persisted no-boxes posture. When boxes were
+                        // boxes painted or still building (readings and words
+                        // land off the main thread, and a build that lands
+                        // empty leaves the park as it is: text with nothing to
+                        // annotate is no reason to bring the panel up), or the
+                        // user's persisted no-boxes posture. When boxes were
                         // EXPECTED but reality refused them — the overlay
                         // surface is live mode's, or OCR produced nothing
                         // paintable — a sliver would leave NOTHING readable, so
@@ -1542,10 +1542,13 @@ class CaptureResultOverlay(
         return CaptureDeferral(allow, allow && willOpenParked())
     }
 
-    /** Whether a parked sheet has something to stand on: None, where the
-     *  park is the user's own (they parked it there, or picked None on a
-     *  sheet already parked: [showMode]), or boxes painted or still
-     *  building. */
+    /** Whether a parked sheet has something to stand on as a result lands
+     *  ([observe], its one reader): None, where the park is the user's own
+     *  (they parked it there, or picked None on a sheet already parked:
+     *  [showMode]), or boxes painted or still building. Judged then and not
+     *  again: a build that lands with nothing to draw (text with no
+     *  readings, a line with no words) leaves the sheet parked, and so does
+     *  a pick of a mode with nothing to draw. */
     private fun sliverJustified(): Boolean =
         presentationPrefs.overlayMode == OverlayMode.NONE || boxesShown || boxesPending
 
@@ -1745,15 +1748,6 @@ class CaptureResultOverlay(
         layer.update(data)
     }
 
-    /** A reading build landed. Nothing drawn under a park the user did not
-     *  state leaves the sliver with nothing to stand on: the panel comes up. */
-    private fun onBoxesSettled() {
-        if (dismissed) return
-        if (!boxesShown && sliverMode && !userStatedPosture) expandFromSliver()
-        placeSliverHint()
-        updateModeControl()
-    }
-
     /** The root child the boxes sit directly above for the current
      *  [chipsOverSheet]: the panel while parked, else Definitions' dimming,
      *  itself just over the edge ring (so the bloom never tints a box, the
@@ -1782,7 +1776,6 @@ class CaptureResultOverlay(
         } else {
             layer.clear()
         }
-        placeSliverHint()   // nothing covers the strip any more: the row re-centres
     }
 
     /** The user's pick of a mode, from the mode pill (a tap, or the shoulder
@@ -1808,19 +1801,18 @@ class CaptureResultOverlay(
      *  an override. Definitions holds the keys and the other modes give
      *  them back. A switch to Translations on a deferred result runs the
      *  skipped translation, so the skeletons fill instead of pulsing
-     *  forever. The sheet stays where it is, open or parked: None on a
-     *  parked sheet takes the boxes down and leaves the strip, the mode
-     *  pill and the edge glow, a park that stands like the user's own
-     *  ([sliverJustified]). One pick does bring a parked sheet up: a mode
-     *  that draws, with nothing to draw from this capture and nothing
-     *  building. That is the rescue a result's landing runs ([observe]): a
-     *  strip with nothing over the game shows nothing of the capture. */
+     *  forever. A pick moves the boxes and never the sheet, which stays
+     *  where it is, open or parked, in every mode: None on a parked sheet
+     *  takes the boxes down and leaves the strip, the mode pill and the
+     *  edge glow, and so does a mode with nothing to draw from this capture
+     *  (the reading hint over text with no readings, Translation over
+     *  blank translations). The strip does not move either: it is placed
+     *  by the read text, not by the boxes ([placeSliverHint]). */
     private fun showMode(mode: OverlayMode) {
         val data = overlayData
         if (data != null) paintBoxes(data) else hideChips()
         applyWindowFocusPolicy()
         if (mode == OverlayMode.TRANSLATION) maybeCompleteDeferred()
-        if (data != null && sliverMode && !sliverJustified()) expandFromSliver()
         updateModeControl()
     }
 
@@ -1986,8 +1978,8 @@ class CaptureResultOverlay(
      *  on-screen exit preference because [sliverMode] is still set. The exit
      *  is begun first, so the strip keeps the shape it had as it leaves: its
      *  placement stands down once the sheet is closing ([placeSliverHint]),
-     *  where the boxes going would otherwise widen a shrunken strip on its
-     *  way off. */
+     *  where the capture's data going would otherwise widen a shrunken
+     *  strip on its way off. */
     private fun dismissFromSliver() {
         animateOutAndDismiss()
         hideChips()
@@ -2007,7 +1999,7 @@ class CaptureResultOverlay(
      *  re-parks) — so every path lands on identical visuals with no per-path
      *  fade wiring. Above the band it restores full content and retires the
      *  hint, making it a no-op for all normal resizing. The sheet's width
-     *  rides the same band: a strip the boxes have shrunk
+     *  rides the same band: a strip the read text has shrunk
      *  ([placeSliverHint]) widens to the full width as the content fades in
      *  ([applyStripSpan]). */
     private fun applyCollapseCrossfade(h: Int) {
@@ -2032,8 +2024,8 @@ class CaptureResultOverlay(
             if (from <= sliver) 0f else ((h - sliver).toFloat() / (from - sliver)).coerceIn(0f, 1f)
         } ?: 1f
         ankiPill.alpha = ankiPillAlpha * minOf(f, parkFade)
-        // Entering the collapse band: place the hint against the boxes while
-        // it is still gone, so it fades in where it belongs instead of
+        // Entering the collapse band: place the hint against the read text
+        // while it is still gone, so it fades in where it belongs instead of
         // sliding there.
         if (sliverHint.visibility == View.GONE && f < 1f) placeSliverHint()
         sliverHint.animate().cancel()
@@ -2060,8 +2052,8 @@ class CaptureResultOverlay(
     }
 
     /** The parked strip's hint for [hintTextShown]: the touch glyph with
-     *  "Tap for more options", or the glyph alone where the boxes leave the
-     *  text no room. */
+     *  "Tap for more options", or the glyph alone where the read text
+     *  leaves its words no room. */
     private fun updateSliverHint() {
         if (appliedHintTextShown == hintTextShown) return
         appliedHintTextShown = hintTextShown
@@ -2072,17 +2064,22 @@ class CaptureResultOverlay(
         sliverHint.compoundDrawablePadding = if (hintTextShown) dp(GLYPH_GAP_DP) else 0
     }
 
-    /** Re-place the parked strip and its hint for the boxes as they are:
-     *  the full width, the hint centred, while the on-frame boxes stay
-     *  clear of the hint; else the widest stretch they leave uncovered, the
-     *  hint centred in it with its text or its glyph alone
-     *  ([CaptureResultGeometry.placeParkedStrip]). Runs after every layout
-     *  of the boxes and whenever they are taken down ([CaptureOverlayLayer]
-     *  reports both), and as the hint first shows, so the strip is right
-     *  before it fades in and slides if the boxes change under it. Before
-     *  [show] there is no geometry: the text is applied and that's all.
-     *  Not once the sheet is closing: its boxes go as it leaves
-     *  ([dismissFromSliver]), and the strip slides off in the shape it had. */
+    /** Re-place the parked strip and its hint for the text the capture
+     *  read: the full width, the hint centred, while no read text reaches
+     *  the strip's band; else the widest stretch that text leaves
+     *  uncovered, the hint centred in it with its text or its glyph alone
+     *  ([CaptureResultGeometry.placeParkedStrip]). The read text, not the
+     *  boxes drawn over it: every mode, None included, gets the same strip,
+     *  so a change of mode never moves it, and the game's own words on the
+     *  bottom edge stay readable under modes that draw beside them. Runs
+     *  whenever the layer's text changes (data bound or dropped, a new
+     *  size: [CaptureOverlayLayer.onTextChanged]), when the strip's band
+     *  moves with the nav-bar buffer, and as the hint first shows, so the
+     *  strip is right before it fades in and slides if the text changes
+     *  under it. Before [show] there is no geometry: the text is applied
+     *  and that's all. Not once the sheet is closing: its boxes go as it
+     *  leaves ([dismissFromSliver]), and the strip slides off in the shape
+     *  it had. */
     private fun placeSliverHint() {
         if (dismissed || animatingOut) return
         if (screenW <= 0) {
@@ -2096,7 +2093,6 @@ class CaptureResultOverlay(
             glyphWidthPx = dp(HINT_GLYPH_DP),
             sidePadPx = dp(SLIVER_HINT_SIDE_PAD_DP),
             boxGapPx = dp(STRIP_BOX_GAP_DP),
-            clearancePx = dp(HINT_CLEARANCE_DP),
             minStripPx = ceil(cornerRadiusPx * 2).toInt(),
         )
         hintTextShown = strip.textFits
@@ -2122,20 +2118,21 @@ class CaptureResultOverlay(
         return (dp(HINT_GLYPH_DP) + dp(GLYPH_GAP_DP) + textW).coerceAtMost(sliverHint.maxWidth)
     }
 
-    /** Horizontal extents (root px, half-open) of the on-frame boxes reaching
-     *  into the strip the parked sheet shows — its top edge down to the
-     *  nav-bar buffer — taken from the chips' DRAWN footprints, which is
-     *  what covers the strip (a chip can grow past its OCR box). Empty while
-     *  the boxes are hidden, and for hosts that paint boxes through their
-     *  own presenter, whose geometry is not this window's: their strip
-     *  never shrinks. */
+    /** Horizontal extents (root px, half-open) of the read text reaching
+     *  into the strip the parked sheet shows, its top edge down to the
+     *  nav-bar buffer: the layer's [CaptureOverlayLayer.textRects], which
+     *  are the same in every mode (the layer fills the root from its
+     *  origin, so its coordinates are the root's). Not the boxes as drawn:
+     *  those differ by mode, and a translation chip that grew past its
+     *  text is known only once the translation is back. Empty with no
+     *  capture data on the layer (a status, boxes live mode refused), and
+     *  for hosts that paint boxes through their own presenter, whose
+     *  geometry is not this window's: their strip never shrinks. */
     private fun coveredStripSpans(): List<IntRange> {
-        if (boxPresenter != null || !boxesShown) return emptyList()
+        if (boxPresenter != null) return emptyList()
         val stripTop = screenH - sliverHeightPx() + dp(HANDLE_HEIGHT_DP)
         val stripBottom = screenH - bottomInsetPx
-        root.getLocationOnScreen(rootLoc)
-        return layer.drawnBoxRects().mapNotNull { r ->
-            r.offset(-rootLoc[0], -rootLoc[1])
+        return layer.textRects().mapNotNull { r ->
             if (r.bottom <= stripTop || r.top >= stripBottom || r.right <= r.left) null
             else r.left until r.right
         }
@@ -4008,7 +4005,7 @@ class CaptureResultOverlay(
         private var contentGesture = false
 
         /** [x] is on the parked strip as drawn or in the gap it keeps from
-         *  the boxes beside it, the stretch a touch opens the sheet from:
+         *  the read text beside it, the stretch a touch opens the sheet from:
          *  everywhere while the strip is the full width. */
         private fun inStripStretch(x: Float): Boolean {
             val gap = dp(STRIP_BOX_GAP_DP)
@@ -4229,7 +4226,7 @@ class CaptureResultOverlay(
                         // whole band is its target, which is why it can afford
                         // to reach so far past the sheet. Across, the band is
                         // the strip's own stretch: all of the width, or, once
-                        // the boxes have shrunk the strip, what it kept and
+                        // the read text has shrunk the strip, what it kept and
                         // the gaps beside it; the rest of the bottom edge is
                         // then outside the sheet like the screen above it.
                         // (A word of Definitions under the finger was the
@@ -4423,11 +4420,8 @@ class CaptureResultOverlay(
          *  two ends of a strip [placeSliverHint] has shrunk, which keeps it
          *  that far from a screen edge the strip runs to. */
         const val SLIVER_HINT_SIDE_PAD_DP = 20
-        /** Room the centred hint keeps clear on each side: a box that comes
-         *  nearer shrinks the strip out of its way ([placeSliverHint]). */
-        const val HINT_CLEARANCE_DP = 12
-        /** The gap a shrunken strip keeps from each on-frame box that
-         *  bounds it. A tap in it still opens the sheet. */
+        /** The gap a shrunken strip keeps from the read text that bounds
+         *  it. A tap in it still opens the sheet. */
         const val STRIP_BOX_GAP_DP = 8
         /** Gap between the hint's leading glyph and its text. */
         const val GLYPH_GAP_DP = 4

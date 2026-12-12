@@ -174,9 +174,9 @@ class CaptureResultGeometryTest {
     // ─── placeParkedStrip ───────────────────────────────────────────────
     // A 1000px width; the full row is 200px, the glyph 30px, 20px of pad
     // between the row and the strip's ends, 10px of gap between the strip
-    // and a box, 20px of clearance around the centred row, unless a case
-    // says otherwise. So the centred row and its clearance span [380, 620),
-    // a strip seats the text from 240px and the glyph alone from 70px.
+    // and the text that bounds it, unless a case says otherwise. So a strip
+    // seats the row's text from 240px and the glyph alone from 70px. The
+    // covered spans are the read text's, whatever is drawn over it.
 
     private fun strip(start: Int, end: Int, hintCenterX: Int, textFits: Boolean) =
         CaptureResultGeometry.ParkedStrip(start, end, hintCenterX, textFits)
@@ -188,28 +188,29 @@ class CaptureResultGeometryTest {
         glyph: Int = 30,
         sidePad: Int = 20,
         boxGap: Int = 10,
-        clearance: Int = 20,
         minStrip: Int = 0,
     ) = CaptureResultGeometry.placeParkedStrip(
-        covered.toList(), screen, row, glyph, sidePad, boxGap, clearance, minStrip,
+        covered.toList(), screen, row, glyph, sidePad, boxGap, minStrip,
     )
 
     @Test fun `the strip is the full width, its row centred, when nothing covers it`() {
         assertEquals(strip(0, 1000, 500, true), place())
     }
 
-    @Test fun `the strip stays the full width while the boxes stay clear of its centred row`() {
-        // Boxes outside [380, 620), however much of the strip they take,
-        // never shrink it, even one ending exactly at the clearance line.
-        assertEquals(strip(0, 1000, 500, true), place(0 until 300, 700 until 1000))
-        assertEquals(strip(0, 1000, 500, true), place(620 until 1000))
-        assertEquals(strip(0, 1000, 500, true), place(0 until 380))
+    @Test fun `text clear of the centred row shrinks the strip all the same`() {
+        // The centred row would sit in [400, 600), which none of these
+        // reach: the strip keeps clear of them anyway, the gap short of
+        // each, its row centred in what is left.
+        assertEquals(strip(310, 690, 500, true), place(0 until 300, 700 until 1000))
+        assertEquals(strip(0, 610, 305, true), place(620 until 1000))
+        assertEquals(strip(390, 1000, 695, true), place(0 until 380))
+        // A corner label, 50px on the right edge.
+        assertEquals(strip(0, 940, 470, true), place(950 until 1000))
     }
 
-    @Test fun `a box that reaches into the row's clearance shrinks the strip to the widest stretch, its row centred there`() {
-        // [610, 700) overlaps the clearance band. The stretch [0, 610) runs
-        // to the screen's left edge, so the strip does too, and stops the
-        // gap short of the box.
+    @Test fun `text under the centred row shrinks the strip to the widest stretch, its row centred there`() {
+        // The stretch [0, 610) runs to the screen's left edge, so the strip
+        // does too, and stops the gap short of the text.
         assertEquals(strip(0, 600, 300, true), place(610 until 700))
         // [0, 250) seats 240px, [700, 1000) 290px: the wider one, to the
         // screen's right edge.

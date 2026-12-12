@@ -818,15 +818,16 @@ class CaptureDefinitionsRoutingTest {
         assertEquals(listOf(CaptureResultOverlay.DismissReason.USER), dismissals)
     }
 
-    // ── the parked strip beside the boxes ────────────────────────────────
-    // A box on the bottom edge under the strip's centred hint shrinks the
-    // strip to the stretch beside it. Its span is read as the sheet draws
+    // ── the parked strip beside the read text ────────────────────────────
+    // Text the capture read on the bottom edge shrinks the strip to the
+    // widest stretch beside it, wherever on the edge it is, and whatever
+    // mode paints it: the strip is placed by the text, not by the boxes, so
+    // a change of mode never moves it. Its span is read as the sheet draws
     // it; a look is not: what is pinned is where the strip is and what a
     // touch on and beside it does.
 
-    /** "hello" on the bottom edge, 60..160 across: left of the centre, under
-     *  the parked strip's centred hint, with too little room to its left
-     *  for a strip. */
+    /** "hello" on the bottom edge, 60..160 across: left of the centre, with
+     *  too little room to its left for a strip. */
     private fun low() = group("hello", top = screen.y - 22, left = 60)
 
     /** The sheet's two ends as drawn, as insets from the screen's edges. */
@@ -849,19 +850,18 @@ class CaptureDefinitionsRoutingTest {
         return o
     }
 
-    @Test fun `a word under the parked strip's hint shrinks the strip to the stretch beside it`() {
+    @Test fun `text on the bottom edge shrinks the parked strip to the stretch beside it`() {
         val o = parkedBesideAWord()
-        val word = layerOf(o).drawnBoxRects().single()
-        assertTrue("precondition: the word reaches the strip's band", word.bottom > screen.y - 25)
+        val text = low().bounds
         assertEquals(
-            "from the gap past the word to the screen's edge",
-            (word.right + stripGap) to 0, shownInsets(o),
+            "from the gap past the text to the screen's edge",
+            (text.right + stripGap) to 0, shownInsets(o),
         )
         // Its hint rides in its middle, off the screen's centre it is laid out on.
         val hint: TextView = o.field("sliverHint")
         assertEquals(
             "the hint is centred in the strip",
-            (word.right + stripGap + screen.x) / 2f - screen.x / 2f, hint.translationX, 0.5f,
+            (text.right + stripGap + screen.x) / 2f - screen.x / 2f, hint.translationX, 0.5f,
         )
     }
 
@@ -869,11 +869,11 @@ class CaptureDefinitionsRoutingTest {
         val o = create(override = OverlayMode.DEFINITIONS)
         // One long word, 12..252 across: the stretch it leaves seats a strip
         // just past the least there is, less than any text and its pads.
-        bind(o, group("abcdefghijkl", top = screen.y - 22, left = 12))
+        val long = group("abcdefghijkl", top = screen.y - 22, left = 12)
+        bind(o, long)
         assertTrue(parked(o))
-        val word = layerOf(o).drawnBoxRects().single()
         val (start, end) = shownInsets(o)
-        assertEquals((word.right + stripGap) to 0, start to end)
+        assertEquals((long.bounds.right + stripGap) to 0, start to end)
         val hint: TextView = o.field("sliverHint")
         assertEquals("the glyph alone", "", hint.text.toString())
         assertEquals("centred in the strip", (start + screen.x) / 2f - screen.x / 2f, hint.translationX, 0.5f)
@@ -896,18 +896,20 @@ class CaptureDefinitionsRoutingTest {
         assertEquals(0 to 0, shownInsets(o))
     }
 
-    @Test fun `a word that stops on the strip's top edge leaves it the full width, and one a pixel into it shrinks it`() {
-        val pad = (WordLookupSession.BOX_PAD_DP * density).toInt()
+    @Test fun `text that stops on the strip's top edge leaves it the full width, and text a pixel into it shrinks it`() {
+        // The text's own edge, not its word box's, which is drawn a pad lower.
         val onTheEdge = create(override = OverlayMode.DEFINITIONS)
         val edge = stripTop(onTheEdge)
-        bind(onTheEdge, group("hello", top = edge - pad - 20, left = 60))
-        assertEquals("precondition: its box ends on the edge", edge, layerOf(onTheEdge).drawnBoxRects().single().bottom)
+        bind(onTheEdge, group("hello", top = edge - 20, left = 60))
+        assertTrue(
+            "precondition: its word box does reach into the strip",
+            layerOf(onTheEdge).drawnBoxRects().single().bottom > edge,
+        )
         assertEquals(0 to 0, shownInsets(onTheEdge))
         onTheEdge.dismiss()
 
         val pastIt = create(override = OverlayMode.DEFINITIONS)
-        bind(pastIt, group("hello", top = edge - pad - 19, left = 60))
-        assertEquals("precondition: a pixel past the edge", edge + 1, layerOf(pastIt).drawnBoxRects().single().bottom)
+        bind(pastIt, group("hello", top = edge - 19, left = 60))
         assertTrue("shrunk", shownInsets(pastIt).first > 0)
     }
 
@@ -981,17 +983,18 @@ class CaptureDefinitionsRoutingTest {
         assertEquals((-shadowReach) to (screen.x + shadowReach), shadow.minOf { it.left } to shadow.maxOf { it.right })
     }
 
-    @Test fun `a word away from the strip's hint leaves the strip the full width`() {
+    @Test fun `text in a bottom corner, away from the strip's centred hint, shrinks the strip all the same`() {
         val o = create(override = OverlayMode.DEFINITIONS)
         // "hi" in the bottom corner, 4..44 across: on the strip's band, far
-        // from its centred hint.
-        bind(o, group("hi", top = screen.y - 22, left = 4))
+        // from where its centred hint would sit.
+        val corner = group("hi", top = screen.y - 22, left = 4)
+        bind(o, corner)
         assertTrue(parked(o))
-        assertTrue("precondition: the word reaches the strip's band", layerOf(o).drawnBoxRects().single().bottom > screen.y - 25)
-        assertEquals(0 to 0, shownInsets(o))
+        val start = corner.bounds.right + stripGap
+        assertEquals("the strip stops the gap short of the corner's text", start to 0, shownInsets(o))
         val hint: TextView = o.field("sliverHint")
         assertEquals("its hint keeps its text", ctx.getString(R.string.capture_sliver_expand_hint), hint.text.toString())
-        assertEquals("on the screen's centre", 0f, hint.translationX, 0f)
+        assertEquals("centred in the strip", (start + screen.x) / 2f - screen.x / 2f, hint.translationX, 0.5f)
     }
 
     @Test fun `a tap on the shrunken strip opens the panel, its end inside a word's tap margin included, and the open sheet is the full width`() {
@@ -1041,22 +1044,114 @@ class CaptureDefinitionsRoutingTest {
         assertEquals("the boxes going did not widen the strip as it left", before, shownInsets(o))
     }
 
-    @Test fun `a pick of None gives a shrunken strip its full width back, and the words coming back shrink it again`() {
-        val o = parkedBesideAWord()
-        val shrunk = shownInsets(o)
-        assertTrue("precondition: shrunk", shrunk.first > 0)
-
-        pillOf(o).onSelect!!.invoke(OverlayMode.NONE)
-        idleLong()
-        assertTrue("None leaves it parked", parked(o))
-        assertEquals("nothing is over the strip any more", 0 to 0, shownInsets(o))
-
-        pillOf(o).onSelect!!.invoke(OverlayMode.DEFINITIONS)
+    /** Pick [mode] on the pill and let its boxes land and lay out. */
+    private fun pick(o: CaptureResultOverlay, mode: OverlayMode) {
+        pillOf(o).onSelect!!.invoke(mode)
         settleWords(o)
-        assertEquals(shrunk, shownInsets(o))
+        layout(o)
+        idleLong()
     }
 
-    @Test fun `a chip under the parked strip's hint shrinks the strip, and the gap beside it still opens the panel`() {
+    @Test fun `the strip keeps its place through every mode, None and a reading mode with nothing to draw included`() {
+        val o = parkedBesideAWord()
+        val shrunk = shownInsets(o)
+        assertEquals("precondition: shrunk beside the text", (low().bounds.right + stripGap) to 0, shrunk)
+        // A reading over the word, above the strip.
+        var readings = listOf(TextBox("へろ", Rect(60, screen.y - 37, 160, screen.y - 27), isFurigana = true))
+        layerOf(o).readingBoxes = { _, _ -> readings }
+
+        pick(o, OverlayMode.TRANSLATION)
+        assertTrue("precondition: the chip is up", layerOf(o).hasBoxes)
+        assertEquals("Translation", shrunk, shownInsets(o))
+
+        pick(o, OverlayMode.FURIGANA)
+        assertTrue("precondition: the reading is up", layerOf(o).hasBoxes)
+        assertEquals("the reading hint", shrunk, shownInsets(o))
+
+        pick(o, OverlayMode.NONE)
+        assertFalse("precondition: nothing is drawn", layerOf(o).hasBoxes)
+        assertEquals("None", shrunk, shownInsets(o))
+
+        readings = emptyList()
+        pick(o, OverlayMode.FURIGANA)
+        assertFalse("precondition: text with no readings, nothing drawn", layerOf(o).hasBoxes)
+        assertEquals("the reading hint with nothing to draw", shrunk, shownInsets(o))
+
+        pick(o, OverlayMode.DEFINITIONS)
+        assertTrue("precondition: the words are up", layerOf(o).hasBoxes)
+        assertEquals("Definitions", shrunk, shownInsets(o))
+        assertTrue("and the sheet stayed parked through every pick", parked(o))
+    }
+
+    @Test fun `a line on the strip whose readings sit above it keeps the strip clear of the line in the reading mode`() {
+        prefs.captureOverlayMode = OverlayMode.FURIGANA
+        prefs.capturePanelPosture = CaptureResultGeometry.COLLAPSED_POSTURE
+        val o = create()
+        val edge = stripTop(o)
+        // The line reaches into the strip; its reading ends above the strip's
+        // top edge, so nothing that is drawn reaches the strip at all.
+        val line = group("hello", top = edge - 10, left = 60)
+        layerOf(o).readingBoxes = { _, _ ->
+            listOf(TextBox("へろ", Rect(60, edge - 25, 160, edge - 10), isFurigana = true))
+        }
+        bind(o, line)
+        assertTrue("precondition: parked on its reading", parked(o) && layerOf(o).hasBoxes)
+        assertEquals(
+            "the strip keeps off the words the reading is for",
+            (line.bounds.right + stripGap) to 0, shownInsets(o),
+        )
+    }
+
+    @Test fun `in None a tap on the bottom edge beside the narrowed strip closes the capture`() {
+        val o = parkedBesideAWord()
+        pick(o, OverlayMode.NONE)
+        val (start, _) = shownInsets(o)
+        assertTrue("precondition: still narrowed, with nothing drawn", start > 0 && !layerOf(o).hasBoxes)
+
+        // Left of the read text: the bottom edge, and not the strip's.
+        tap(o, 20f, onStripY)
+        idleLong()
+
+        assertEquals(listOf(CaptureResultOverlay.DismissReason.USER), dismissals)
+    }
+
+    @Test fun `parked in None, a result that lands with no boxes' data gives the strip its full width back`() {
+        val o = parkedBesideAWord()
+        pick(o, OverlayMode.NONE)
+        assertTrue("precondition: narrowed", shownInsets(o).first > 0)
+
+        flow!!.value = CaptureState.Done(
+            TranslationResult(
+                originalText = "hello world",
+                segments = listOf(TextSegment("hello world")),
+                translatedText = "hi",
+                timestamp = "",
+                langContext = prefs.langContext(),
+            ),
+            null,
+        )
+        idleLong()
+
+        assertTrue("None keeps its park", parked(o))
+        assertEquals("no text is held to keep clear of", 0 to 0, shownInsets(o))
+    }
+
+    @Test fun `a Definitions read that finds no words leaves a parked sheet parked, through the result's landing too`() {
+        prefs.captureOverlayMode = OverlayMode.DEFINITIONS
+        prefs.capturePanelPosture = CaptureResultGeometry.COLLAPSED_POSTURE
+        val o = create()
+        layerOf(o).tokenizeLine = { _, _ -> emptyList() }
+        bind(o, top)
+        assertFalse("precondition: no word was boxed", layerOf(o).hasBoxes)
+        assertTrue("a line with no words is no reason to come up", parked(o))
+
+        done(o, top)
+        settleWords(o)
+        assertFalse(layerOf(o).hasBoxes)
+        assertTrue(parked(o))
+    }
+
+    @Test fun `under a chip the strip is where the chip's text puts it, and the gap beside it still opens the panel`() {
         prefs.captureOverlayMode = OverlayMode.TRANSLATION
         prefs.capturePanelPosture = CaptureResultGeometry.COLLAPSED_POSTURE
         val o = create()
@@ -1064,11 +1159,12 @@ class CaptureDefinitionsRoutingTest {
         // The chips are placed by a layout pass, which reports them.
         layout(o)
         idleLong()
-        assertTrue("precondition: parked on the chip", parked(o))
-        val chip = layerOf(o).drawnBoxRects().single()
-        assertTrue("precondition: the chip reaches the strip's band", chip.bottom > screen.y - 25)
+        assertTrue("precondition: parked on the chip", parked(o) && layerOf(o).hasBoxes)
         val (start, end) = shownInsets(o)
-        assertEquals("from the gap past the chip to the screen's edge", (chip.right + stripGap) to 0, start to end)
+        assertEquals(
+            "from the gap past the chip's text to the screen's edge",
+            (low().bounds.right + stripGap) to 0, start to end,
+        )
 
         // The gap between the chip and the strip: bare game, and the strip's to take.
         tap(o, start - stripGap / 2f, onStripY)

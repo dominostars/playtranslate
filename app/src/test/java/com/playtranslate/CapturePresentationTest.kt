@@ -375,6 +375,15 @@ class CapturePresentationTest {
         assertEquals(1, dismissals)
     }
 
+    @Test fun `words that land empty take the window down`() {
+        assertTrue(present(OverlayMode.TRANSLATION))
+        window()!!.layer.tokenizeLine = { _, _ -> emptyList() }
+        pick(OverlayMode.DEFINITIONS)
+        settle()
+        assertFalse(controller.capturePresentationShowing)
+        assertEquals(1, dismissals)
+    }
+
     @Test fun `a running auto-translate stops before the capture takes the game screen`() {
         val live = running(OverlayFlavor.TRANSLATION)
         assertTrue(present(OverlayMode.TRANSLATION))

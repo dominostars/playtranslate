@@ -3,6 +3,7 @@ package com.playtranslate.ui
 import android.content.Context
 import android.graphics.Rect
 import android.os.Looper
+import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import com.playtranslate.OcrManager
 import com.playtranslate.OneShotOverlayData
@@ -32,6 +33,8 @@ import org.robolectric.Shadows.shadowOf
  * None, and re-flavors in place from the same data. Mode × data cells, the
  * async settle, the stale build, and the render-config replacement. While
  * readings build, translation chips are down and readings already up stay.
+ * The read text's rects, which a host keeps clear of, are the same in every
+ * mode and are reported only when they can have changed.
  */
 @RunWith(RobolectricTestRunner::class)
 class CaptureOverlayLayerFlavorTest {
@@ -277,52 +280,106 @@ class CaptureOverlayLayerFlavorTest {
         assertEquals(1, (0 until l.childCount).count { l.getChildAt(it) is TranslationOverlayView })
     }
 
-    // ── take-downs are reported ──────────────────────────────────────────
-    // The layer stands on no window here, so no layout of its chips ever
-    // runs: every report counted is a take-down's.
+    // ── the read text ────────────────────────────────────────────────────
+    // What a host keeps clear of ([CaptureOverlayLayer.textRects]): the
+    // same rects in every mode, reported when they can have changed and
+    // not otherwise.
 
     private fun reporting(l: CaptureOverlayLayer): () -> Int {
         var reports = 0
-        l.onBoxesLaidOut = { reports++ }
+        l.onTextChanged = { reports++ }
         return { reports }
     }
 
-    @Test fun `taking the chips down for None reports it, and a repaint with nothing up reports nothing`() {
+    /** Lay [l] out, by default at twice the data's 400 x 300 frame. */
+    private fun size(l: CaptureOverlayLayer, w: Int = 800, h: Int = 600) {
+        l.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+        )
+        l.layout(0, 0, w, h)
+    }
+
+    @Test fun `the text's rects are the frame's, offset by the crop and scaled onto the layer`() {
+        val l = layer()
+        size(l)
+        l.bind(data("hi").copy(cropLeft = 20, cropTop = 30), SourceLangId.JA, OverlayMode.TRANSLATION)
+        // The group at 10..110 by 10..40, moved by the crop, at twice the size.
+        assertEquals(listOf(Rect(60, 80, 260, 140)), l.textRects())
+    }
+
+    @Test fun `the text's rects are the same in every mode, None included, and through a fill`() {
+        readings = listOf(readingBox)
+        val l = layer()
+        size(l)
+        l.bind(data(""), SourceLangId.JA, OverlayMode.TRANSLATION)
+        val rects = l.textRects()
+        assertEquals(listOf(Rect(20, 20, 220, 80)), rects)
+        for (mode in listOf(OverlayMode.FURIGANA, OverlayMode.NONE, OverlayMode.TRANSLATION)) {
+            l.setMode(mode)
+            settle(l)
+            assertEquals("in $mode", rects, l.textRects())
+        }
+        l.update(data("hi"))
+        assertEquals("through a fill", rects, l.textRects())
+    }
+
+    @Test fun `every group read counts, one whose box was dropped included`() {
+        val l = layer()
+        size(l)
+        val other = Rect(150, 100, 190, 120)
+        // Two groups read; only the first has a box left to paint.
+        l.bind(data("hi").copy(text = listOf(rect, other)), SourceLangId.JA, OverlayMode.TRANSLATION)
+        assertEquals(listOf(Rect(20, 20, 220, 80), Rect(300, 200, 380, 240)), l.textRects())
+    }
+
+    @Test fun `no text rects before the layer has a size, with no data, and after clear`() {
+        val l = layer()
+        assertTrue("no data", l.textRects().isEmpty())
+        l.bind(data("hi"), SourceLangId.JA, OverlayMode.TRANSLATION)
+        assertTrue("no size yet", l.textRects().isEmpty())
+        size(l)
+        assertEquals(1, l.textRects().size)
+        l.clear()
+        assertTrue("cleared", l.textRects().isEmpty())
+    }
+
+    @Test fun `a bind reports the text changed, and a change of mode or a fill does not`() {
+        readings = listOf(readingBox)
         val l = layer()
         val reports = reporting(l)
-        l.bind(data("hi"), SourceLangId.JA, OverlayMode.TRANSLATION)
-        assertTrue(l.hasBoxes)
-        assertEquals("nothing was taken down by the paint", 0, reports())
+        l.bind(data(""), SourceLangId.JA, OverlayMode.TRANSLATION)
+        assertEquals(1, reports())
 
         l.setMode(OverlayMode.NONE)
-        assertFalse(l.hasBoxes)
-        assertEquals("the chips went", 1, reports())
-
-        l.bind(data("hi"), SourceLangId.JA, OverlayMode.NONE)
-        assertEquals("nothing was up to take down", 1, reports())
-    }
-
-    @Test fun `a switch to the reading hint reports the chips gone before its build lands`() {
-        readings = listOf(readingBox)
-        gate = CompletableDeferred()
-        val l = layer()
-        val reports = reporting(l)
-        l.bind(data("hi"), SourceLangId.JA, OverlayMode.TRANSLATION)
-
         l.setMode(OverlayMode.FURIGANA)
-        assertTrue("precondition: the build is still in flight", l.pending)
-        assertTrue("nothing is drawn meanwhile", l.drawnBoxRects().isEmpty())
-        assertEquals(1, reports())
-        gate!!.complete(Unit)
+        settle(l)
+        l.setMode(OverlayMode.TRANSLATION)
+        l.update(data("hi"))
+        assertEquals("the read text is where it was", 1, reports())
     }
 
-    @Test fun `clear reports the chips gone`() {
+    @Test fun `a new size reports the text changed, and the same size again does not`() {
         val l = layer()
+        l.bind(data("hi"), SourceLangId.JA, OverlayMode.TRANSLATION)
         val reports = reporting(l)
+        size(l)
+        assertEquals(1, reports())
+        size(l)
+        assertEquals("laid out at the size it had", 1, reports())
+        size(l, 400, 300)
+        assertEquals(2, reports())
+    }
+
+    @Test fun `clear reports the text gone once, and a report finds the text already changed`() {
+        val l = layer()
+        size(l)
+        val seen = mutableListOf<Int>()
+        l.onTextChanged = { seen += l.textRects().size }
         l.bind(data("hi"), SourceLangId.JA, OverlayMode.TRANSLATION)
         l.clear()
-        assertEquals(1, reports())
+        assertEquals("one rect at the bind's report, none at the clear's", listOf(1, 0), seen)
         l.clear()
-        assertEquals("already down", 1, reports())
+        assertEquals("nothing was held", listOf(1, 0), seen)
     }
 }

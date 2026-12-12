@@ -128,12 +128,13 @@ object CaptureResultGeometry {
     }
 
     // ── Parked strip placement ──────────────────────────────────────────
-    // While the sheet rests in its sliver the on-frame boxes draw OVER the
-    // strip (CaptureResultOverlay.chipsOverSheet). The strip stays the full
-    // width, its hint row centred, as long as no box would draw over the
-    // row; when one would, the strip shrinks to the widest stretch of the
-    // bottom edge no box covers, the row centred in it, and the row drops
-    // to its glyph alone when that strip can't seat the text.
+    // The parked strip keeps clear of the text the capture read, whatever
+    // mode paints it and in None: the game's own words on the bottom edge
+    // stay readable, and a change of mode never moves the strip. It is the
+    // full width, its hint row centred, while no read text reaches its
+    // band; else the widest stretch of the bottom edge the text leaves
+    // free, the row centred in it, down to its glyph alone when that strip
+    // can't seat the text.
 
     /** The parked strip: its horizontal extent [[start], [end]) in px, the
      *  centre x of its hint row, and whether the full row (glyph + text)
@@ -141,24 +142,22 @@ object CaptureResultGeometry {
     data class ParkedStrip(val start: Int, val end: Int, val hintCenterX: Int, val textFits: Boolean)
 
     /**
-     * Place the parked strip against the boxes covering it. [coveredSpans]
-     * are the horizontal extents (px, half-open, any order, overlaps
-     * allowed) of the boxes that reach into the strip. The strip keeps the
-     * full [screenWidthPx], its hint row centred with its text, while every
-     * box stays clear of the centred full row plus [clearancePx] on each
-     * side: a box elsewhere in the strip never moves it. Only a box that
-     * would draw over that area shrinks the strip, to the widest stretch of
-     * the width no box covers, kept [boxGapPx] clear of each box that
-     * bounds it and running to the screen edge where the stretch does (of
-     * equally wide strips the one nearest the screen's centre, then the
-     * leftmost). The row is centred in it and shows its text only when the
-     * strip seats the full [fullRowWidthPx] with [sidePadPx] to spare on
-     * both sides. A strip is never narrower than the glyph with that pad on
-     * both sides, nor than [minStripPx] (its two rounded corners): where no
-     * stretch seats one, the strip stays the full width beneath the boxes,
-     * and the glyph alone goes to the widest stretch inside [sidePadPx] of
-     * the screen edges, clamped to stay inside that pad, or to the screen's
-     * centre when the boxes cover the width end to end.
+     * Place the parked strip against the read text that reaches into it.
+     * [coveredSpans] are the horizontal extents (px, half-open, any order,
+     * overlaps allowed) of that text. With none the strip keeps the full
+     * [screenWidthPx], its hint row centred with its text. Otherwise it is
+     * the widest stretch of the width no text covers, kept [boxGapPx] clear
+     * of the text that bounds it and running to the screen edge where the
+     * stretch does (of equally wide strips the one nearest the screen's
+     * centre, then the leftmost). The row is centred in it and shows its
+     * text only when the strip seats the full [fullRowWidthPx] with
+     * [sidePadPx] to spare on both sides. A strip is never narrower than
+     * the glyph with that pad on both sides, nor than [minStripPx] (its two
+     * rounded corners): where no stretch seats one, the strip stays the
+     * full width over the text, and the glyph alone goes to the widest
+     * stretch inside [sidePadPx] of the screen edges, clamped to stay
+     * inside that pad, or to the screen's centre when the text covers the
+     * width end to end.
      */
     fun placeParkedStrip(
         coveredSpans: List<IntRange>,
@@ -167,20 +166,13 @@ object CaptureResultGeometry {
         glyphWidthPx: Int,
         sidePadPx: Int,
         boxGapPx: Int,
-        clearancePx: Int,
         minStripPx: Int,
     ): ParkedStrip {
         val mid = screenWidthPx / 2
-        // Unmoved while the centred row's own area (clearance included) is
-        // clear: the strip only ever shrinks out of a box's way.
-        val labelStart = mid - fullRowWidthPx / 2 - clearancePx
-        val labelEnd = mid + fullRowWidthPx / 2 + clearancePx
-        if (coveredSpans.none { it.first < labelEnd && it.last + 1 > labelStart }) {
-            return ParkedStrip(0, screenWidthPx, mid, true)
-        }
+        if (coveredSpans.isEmpty()) return ParkedStrip(0, screenWidthPx, mid, true)
         // The strip each uncovered stretch of the whole width would hold:
-        // the gap kept on a side a box bounds, none where the stretch runs
-        // to the screen edge.
+        // the gap kept on a side the text bounds, none where the stretch
+        // runs to the screen edge.
         val strips = uncoveredStretches(coveredSpans, 0, screenWidthPx).mapNotNull { stretch ->
             val start = if (stretch[0] > 0) stretch[0] + boxGapPx else stretch[0]
             val end = if (stretch[1] < screenWidthPx) stretch[1] - boxGapPx else stretch[1]
@@ -192,8 +184,8 @@ object CaptureResultGeometry {
             val textFits = strip[1] - strip[0] >= fullRowWidthPx + 2 * sidePadPx
             return ParkedStrip(strip[0], strip[1], (strip[0] + strip[1]) / 2, textFits)
         }
-        // No stretch seats a strip: it stays the full width beneath the
-        // boxes, its glyph in the widest stretch inside the edge pad.
+        // No stretch seats a strip: it stays the full width over the text,
+        // its glyph in the widest stretch inside the edge pad.
         val usableStart = sidePadPx
         val usableEnd = screenWidthPx - sidePadPx
         val gap = widest(uncoveredStretches(coveredSpans, usableStart, usableEnd), mid)
