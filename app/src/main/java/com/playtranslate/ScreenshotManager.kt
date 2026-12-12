@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.util.Log
 import android.os.Build
+import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -18,7 +19,9 @@ import com.playtranslate.capture.CaptureCache
 import com.playtranslate.capture.CapturedFrame
 import com.playtranslate.capture.LiveCaptureSource
 import com.playtranslate.capture.OwnWindowMask
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 
 private const val TAG = "ScreenshotManager"
@@ -229,7 +232,9 @@ class ScreenshotManager(private val a11y: PlayTranslateAccessibilityService) : L
             // Belt-and-suspenders: the takeScreenshot callback can fail to
             // fire (coroutine cancellation discards the OS-side request, OS
             // hang past timeout, etc.) which would otherwise leave overlays
-            // permanently blanked. Always restore before returning.
+            // permanently blanked. Always restore before returning. For an
+            // answer that comes after its wait has ended this is the ONLY
+            // restore: the hook above is not run then ([ScreenshotCall]).
             // restoreAfterCapture is idempotent (always writes alpha=1) so
             // a double-restore on the success path is harmless. The mutex
             // around this whole block guarantees no other capture sees the
@@ -250,6 +255,9 @@ class ScreenshotManager(private val a11y: PlayTranslateAccessibilityService) : L
      * the callback fires once on first-attempt failure, so any retry would
      * capture with the restored UI visible, contaminating the bitmap. Callers
      * that need retry must re-prepare UI state and call again.
+     *
+     * [onCaptured] is not run for a capture whose wait ended first (the
+     * timeout, a cancelled caller): see [LiveCaptureSource.requestRaw].
      */
     override suspend fun requestRaw(
         displayId: Int,
@@ -428,6 +436,9 @@ class ScreenshotManager(private val a11y: PlayTranslateAccessibilityService) : L
      * @param onCaptured Optional callback invoked on the main thread the instant
      *   the screenshot buffer is captured, BEFORE the bitmap copy. Use this to
      *   restore overlays as early as possible — the copy runs in the background.
+     *   Not invoked once the wait has ended (the 3 s timeout, a cancelled
+     *   caller), however late the answer then comes ([ScreenshotCall]): a
+     *   caller restores in its own `finally` as well.
      */
     private suspend fun doTakeScreenshot(displayId: Int, onCaptured: (() -> Unit)? = null): Bitmap? {
         // AccessibilityService.takeScreenshot is API 30+. Below that the
@@ -436,48 +447,108 @@ class ScreenshotManager(private val a11y: PlayTranslateAccessibilityService) : L
         // the guard keeps the API-30 calls off the API-29 compile path.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         lastCaptureTimeMs = System.currentTimeMillis()
-        // The platform's failure reason for THIS attempt; both writer
-        // (onFailure, main executor) and reader (below, the main-dispatched
-        // caller) run on main. Null on timeout — the OS never called back.
-        var platformReason: String? = null
+        // THIS attempt's call: it carries the platform's failure code, read
+        // below. Null code on timeout: the OS never called back.
+        var call: ScreenshotCall? = null
         val bmp = withTimeoutOrNull(3000L) {
             suspendCancellableCoroutine { cont ->
-            a11y.takeScreenshot(
-                displayId,
-                a11y.mainExecutor,
-                object : AccessibilityService.TakeScreenshotCallback {
-                    override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                        // Restore overlays immediately — buffer is captured, copy can happen with overlay visible
-                        onCaptured?.invoke()
-                        bitmapExecutor.execute {
-                            val hwBitmap = Bitmap
-                                .wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
-                            val bmp = hwBitmap?.copy(Bitmap.Config.ARGB_8888, true)
-                            hwBitmap?.recycle()
-                            screenshot.hardwareBuffer.close()
-                            if (cont.isActive) cont.resume(bmp)
-                            else bmp?.recycle()
-                        }
-                    }
-
-                    override fun onFailure(errorCode: Int) {
-                        Log.w(TAG, "takeScreenshot failed on display $displayId, code=$errorCode")
-                        platformReason = failReason(errorCode)
-                        onCaptured?.invoke()
-                        if (cont.isActive) cont.resume(null)
-                    }
-                }
-            )
-        }
+                val made = ScreenshotCall(displayId, cont, onCaptured, bitmapExecutor)
+                call = made
+                a11y.takeScreenshot(displayId, a11y.mainExecutor, made)
+            }
         }
         if (bmp == null) {
             // Accurate reason for the counters + log: the previous single
             // "timed out (3s)" line also mislabeled onFailure errors as
             // timeouts.
-            val reason = platformReason ?: "timeout (3s)"
+            val reason = call?.failureCode?.let(::failReason) ?: "timeout (3s)"
             lastFailReason = reason
             DetectionLog.log("Screenshot failed: $reason")
         }
         return bmp
+    }
+}
+
+/**
+ * One `takeScreenshot` call, as the callback Android is handed for it.
+ *
+ * Android keeps the callback after it has answered: it sits behind a binder
+ * stub the system process lets go of in its own time, minutes later (ten of
+ * ten captures were still held five minutes in, 2026-12-12). Whatever the
+ * callback can reach lives that long, and through the continuation that is
+ * the whole capture that asked: its coroutine and, for a capture over the
+ * game, its sheet. So the call holds what a caller owns only until it is
+ * used or the wait ends (the timeout, a cancelled caller), whichever comes
+ * first: the continuation until the copied bitmap or the failure is handed
+ * to it, [onCaptured] until the answer runs it.
+ *
+ * An answer that comes after the wait has ended runs no hook and resumes
+ * nothing; its buffer is still closed and its bitmap recycled. The hook is
+ * dropped with the wait, not kept for a late answer, because a late run of
+ * it does harm: the hook restores the overlays a clean capture blanked, the
+ * caller has restored them itself by then (its `finally`), and a newer
+ * clean capture may have the same windows blanked again, which a late
+ * restore would put back into its shot (Codex adversarial review,
+ * 2026-12-12). A hook's work is therefore never left to the hook alone.
+ *
+ * The slots are safe from any thread. That a hook never overlaps a newer
+ * capture's blank also rests on the answer and the waits sharing a thread,
+ * as they do here: the answer comes on the main executor and every capture
+ * that blanks windows runs on the main thread.
+ */
+@RequiresApi(Build.VERSION_CODES.R)
+internal class ScreenshotCall(
+    private val displayId: Int,
+    cont: CancellableContinuation<Bitmap?>,
+    /** Run on the answer's thread the instant the answer is in, before the
+     *  bitmap copy ([ScreenshotManager]'s early overlay restore); not run
+     *  once the wait has ended. */
+    onCaptured: (() -> Unit)?,
+    /** Runs the HardwareBuffer to software Bitmap copy. */
+    private val copyOn: Executor,
+) : AccessibilityService.TakeScreenshotCallback {
+
+    private val waiting = AtomicReference<CancellableContinuation<Bitmap?>?>(cont)
+    private val captured = AtomicReference<(() -> Unit)?>(onCaptured)
+
+    /** The platform's error code, once it has answered with a failure; null
+     *  for a success and while no answer has come. */
+    @Volatile
+    var failureCode: Int? = null
+        private set
+
+    init {
+        // The wait ended with no answer used: nothing of the caller's stays.
+        cont.invokeOnCancellation {
+            waiting.set(null)
+            captured.set(null)
+        }
+    }
+
+    override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+        // Restore overlays at once: the buffer is captured, and the copy can
+        // run with them back.
+        captured.getAndSet(null)?.invoke()
+        copyOn.execute {
+            val hwBitmap = Bitmap
+                .wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+            val bmp = hwBitmap?.copy(Bitmap.Config.ARGB_8888, true)
+            hwBitmap?.recycle()
+            screenshot.hardwareBuffer.close()
+            // Taken only now, not when the answer came: a wait that ends
+            // while this copy is queued or running empties the slot, so the
+            // queue holds nothing of a caller that has gone.
+            val cont = waiting.getAndSet(null)
+            if (cont != null && cont.isActive) cont.resume(bmp)
+            else bmp?.recycle()
+        }
+    }
+
+    override fun onFailure(errorCode: Int) {
+        Log.w(TAG, "takeScreenshot failed on display $displayId, code=$errorCode")
+        failureCode = errorCode
+        captured.getAndSet(null)?.invoke()
+        val cont = waiting.getAndSet(null)
+        if (cont != null && cont.isActive) cont.resume(null)
     }
 }

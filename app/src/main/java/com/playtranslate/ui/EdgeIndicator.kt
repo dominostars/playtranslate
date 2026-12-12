@@ -169,9 +169,15 @@ class EdgeIndicator(
  * Motion follows the system animator scale: at 0 (the platform's
  * reduced-motion switch) nothing moves, the bloom holds a fixed strength and
  * a pulse is dropped. Motion also stops whenever the view cannot be seen
- * ([onVisibilityAggregated]: detached, GONE, or the window hidden), so a
- * sheet lingering as an invisible key sink or an indicator turned off in
- * Settings never animates.
+ * ([onVisibilityAggregated]: GONE, or the window hidden), so a sheet
+ * lingering as an invisible key sink or an indicator turned off in Settings
+ * never animates, and when the view leaves its window
+ * ([onDetachedFromWindow]). Leaving needs its own hook: a window taken down
+ * by [android.view.WindowManager.removeView], which is how every overlay
+ * window of this app goes ([com.playtranslate.overlay.WindowChurnGate]), is
+ * never told that it stopped being visible, and an endless animator left
+ * running holds this view and, through its parent, the whole closed sheet
+ * for as long as the app runs.
  */
 class EdgeRingView(
     context: Context,
@@ -207,12 +213,17 @@ class EdgeRingView(
 
     private var breathe: ValueAnimator? = null
 
-    /** Effective visibility, from [onVisibilityAggregated]. */
+    /** Effective visibility: what [onVisibilityAggregated] last said, and
+     *  false once out of a window ([onDetachedFromWindow]). */
     private var shown = false
 
     /** A [pulse] asked for while not shown, played at the next show: the
      *  sheet asks as it attaches, before its window is on screen. */
     private var pendingPulse = false
+
+    /** The breathe is on: shown, in a window, with the system animating. */
+    @get:VisibleForTesting
+    internal val isBreathing: Boolean get() = breathe != null
 
     /** The bloom layer's current alpha: breathing, or held still. */
     @get:VisibleForTesting
@@ -343,6 +354,15 @@ class EdgeRingView(
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         shown = isVisible
+        syncMotion()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        // Out of its window is not shown, and nothing else says so when the
+        // window was removed (class doc). A later attach is told it is
+        // visible again, which starts the breathe.
+        shown = false
         syncMotion()
     }
 
@@ -567,6 +587,11 @@ class EdgeRailView(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        // As the ring's ([EdgeRingView]): a removed window is not told it
+        // stopped being visible, and the sweep of a sheet closed mid-pass
+        // would run on, holding the sheet.
+        shown = false
+        syncMotion()
         glowArt.recycle()
     }
 

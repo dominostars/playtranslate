@@ -34,9 +34,11 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
  * full-screen one, the display's with no region) while the glow stays.
  *
  * "Shown" is driven through [View.onVisibilityAggregated], the platform's
- * own hook for exactly this (attach, detach, visibility and window-visibility
- * changes all funnel into it), because Robolectric's legacy window never
- * attaches a content view. Structural rather than pixel-level on purpose:
+ * own hook for it (attach, visibility and window-visibility changes funnel
+ * into it), because Robolectric's legacy window never attaches a content
+ * view. A window's removal does not funnel into it: that is the views' own
+ * detach hook, pinned on a real window by [EdgeIndicatorWindowRemovalTest].
+ * Structural rather than pixel-level on purpose:
  * Robolectric's native graphics can't construct a View in a sandbox created
  * after a legacy one in the same JVM (RenderNode natives fail to bind), which
  * any full-suite run of this project produces, so a rasterizing test here

@@ -173,7 +173,12 @@ interface LiveCaptureSource : CaptureSource {
 
     /** Raw frame with our overlays visible. [maskOwnWindows] as on
      *  [CaptureSource.requestClean]: our own activity windows are painted
-     *  black unless the consumer asks for the real screen. */
+     *  black unless the consumer asks for the real screen. [onCaptured] runs
+     *  at most once, when the source has the frame or knows it has none. It
+     *  is not sure to run: a cancelled caller ends without it, and so does
+     *  an accessibility screenshot that timed out, however late its answer
+     *  then comes. A caller whose hook puts something back therefore puts
+     *  it back itself as well, in a `finally`. */
     suspend fun requestRaw(
         displayId: Int,
         onCaptured: (() -> Unit)? = null,
