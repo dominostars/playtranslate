@@ -237,7 +237,9 @@ object AnkiCardOutputBuilder {
      * Builds outputs from a word-card send. [definitionHtml] is the
      * pipeline's inline-styled rendering of the caller's
      * [WordCardDefinition] (sheet curation included); [examplesHtml] is
-     * the sheet's pre-rendered Tatoeba list (honoring `removedTatoebaIdx`).
+     * its headerless rendering of the card's examples
+     * ([WordCardExamples.rowsHtml]): the sentence the word came with, then
+     * the sheet's "More examples" list as curated.
      */
     fun forWord(
         word: String,

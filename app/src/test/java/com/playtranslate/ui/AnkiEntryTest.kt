@@ -211,6 +211,7 @@ class AnkiEntryTest {
                     pitch = emptyList(), frequencies = emptyList(), sourceLangId = SourceLangId.JA,
                     screenshot = null, includeWordAudio = false, notes = "",
                     definition = WordCardDefinition("cat"),
+                    examples = emptyList(),
                 ),
                 atTheTap,
             )

@@ -125,20 +125,17 @@ data class WordSendInput(
      *  [classStyler] for the default model and [inlineStyler] for the
      *  structured path. */
     val definition: WordCardDefinition,
-    /** Tatoeba "More examples" block — WITH its localized gl-section
-     *  header — for the default model's Examples field. Built with
-     *  [classStyler] in the sheet; empty for one-tap. */
-    val defaultExamplesHtml: String = "",
-    /** The same "More examples" block, inline-styled, appended after the
-     *  definition panel in the structured path's DEFINITION content source
-     *  (that source carries the whole definition body). Empty for one-tap
-     *  (no Tatoeba lookup). */
-    val inlineMoreExamplesHtml: String = "",
-    /** Tatoeba "more examples" block for the structured path's
-     *  EXAMPLE_SENTENCES content source — headerless (the receiving
-     *  field's template carries its own label). Empty for one-tap (no
-     *  resolved entry → no Tatoeba lookup). */
-    val inlineExamplesHtml: String = "",
+    /** The card's example sentences in the order it shows them: the word's
+     *  own sentence first where it came with one
+     *  ([WordCardExamples.wordCardSentence]), then the sheet's "More
+     *  examples" list as curated (one-tap has no such list). Data, as
+     *  [definition] is: [sendWordCard] draws the three places they go
+     *  ([WordCardExamples]), the default model's Examples field under its
+     *  localized header, the same block after the panel of the structured
+     *  path's DEFINITION source, and the headerless rows of its
+     *  EXAMPLE_SENTENCES source. Required (not defaulted) so every
+     *  construction site says what it sends. */
+    val examples: List<CardExample>,
 )
 
 /**
@@ -444,6 +441,7 @@ suspend fun Context.sendWordCard(
                 "styled=${styled?.structured?.size ?: 0}",
         )
         val definitionsHeader = ctx.getString(R.string.anki_group_definitions)
+        val examplesHeader = ctx.getString(R.string.word_detail_more_examples)
         val renderMisc: (List<String>) -> String? = ctx::renderMiscText
         // Two fidelity tiers: the dispatcher's size probe may ask for the
         // full build and (only when over budget) the simplified one, then
@@ -499,7 +497,7 @@ suspend fun Context.sendWordCard(
                     pos = input.pos,
                     definitionHtml = glossaryFor(simplified, dictImages)
                         .panelHtml(classStyler, definitionsHeader),
-                    examplesHtml = input.defaultExamplesHtml,
+                    examplesHtml = WordCardExamples.blockHtml(input.examples, classStyler, examplesHeader),
                     freqScore = input.freqScore,
                     pitch = input.pitch,
                     frequencies = input.frequencies,
@@ -518,12 +516,12 @@ suspend fun Context.sendWordCard(
                     // The "More examples" block rides after OUR panel only:
                     // the Yomitan-format sources are dictionaries alone.
                     definitionHtml = glossary.panelHtml(inlineStyler, definitionsHeader) +
-                        input.inlineMoreExamplesHtml,
+                        WordCardExamples.blockHtml(input.examples, inlineStyler, examplesHeader),
                     freqScore = input.freqScore,
                     pitch = input.pitch,
                     frequencies = input.frequencies,
                     imageFilename = imageFilename,
-                    examplesHtml = input.inlineExamplesHtml,
+                    examplesHtml = WordCardExamples.rowsHtml(input.examples, inlineStyler),
                     sourceLangId = input.sourceLangId,
                     audioFilename = audioFilename,
                     audioCredit = audioCredit,

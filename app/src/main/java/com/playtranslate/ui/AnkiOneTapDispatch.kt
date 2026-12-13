@@ -29,12 +29,12 @@ import kotlinx.coroutines.launch
  * either reuse the data the caller hands them, or await the same
  * [LastSentenceCache] entries the review sheet would have observed.
  *
- * `oneTapSendWord` deliberately takes no sentence context: today's
- * word-card path discards sentence unless the user manually flips to
- * sentence mode inside the sheet, and `AnkiCardOutputBuilder.forWord`
- * hardcodes the SENTENCE / SENTENCE_TRANSLATION fields to "" anyway.
- * One-tap honors that — if the user wants sentence context, they
- * long-press to edit.
+ * `oneTapSendWord` takes the word's sentence for one thing, the card's
+ * first example ([WordCardExamples.wordCardSentence]), beside the
+ * translation its caller already holds. It starts no translation for it
+ * and awaits none: a word hold has no wait and makes no request, and a
+ * sentence with none at hand goes on the card alone. The card's SENTENCE /
+ * SENTENCE_TRANSLATION fields stay "" (`AnkiCardOutputBuilder.forWord`).
  *
  * These helpers do NOT show progress indicators, dismiss UI, or open
  * the mapping dialog — surface UX stays with the call site. Fragment
@@ -350,7 +350,9 @@ suspend fun Context.oneTapSendSentence(
  * [fallbackDefinition] is the flat text used only when the entry has no
  * renderable senses. [entries] is every entry the lookup returned
  * ([entry] first): the surfaces' sense rows flatten across POS-split
- * entries, and the card must match what they showed.
+ * entries, and the card must match what they showed. [sentence] is the
+ * sentence the word came with, the card's one example (one-tap has no
+ * "More examples" list); null for none.
  */
 suspend fun Context.oneTapSendWord(
     word: String,
@@ -365,6 +367,7 @@ suspend fun Context.oneTapSendWord(
     frequencies: List<FrequencyTag>,
     screenshotPath: String?,
     sourceLangId: SourceLangId,
+    sentence: CardExample?,
 ): AnkiSendResult {
     val ctx = this
     val prefs = Prefs(ctx)
@@ -393,6 +396,7 @@ suspend fun Context.oneTapSendWord(
             defResult = defResult,
             targetLang = prefs.targetLang,
         ),
+        examples = listOfNotNull(sentence),
     )
     return ctx.sendWordCard(input, deck)
 }
@@ -404,9 +408,10 @@ suspend fun Context.oneTapSendWord(
  * sentence exists, the remembered default ([Prefs.ankiPreferredCardMode] —
  * written by the review sheet's Sentence/Word toggle) picks the shape, so
  * a long-press creates the same card the sheet would open on. A word-routed
- * send discards the sentence context by design (see the file doc above) —
- * including any deferred [pendingTranslation], which then completes on its
- * usual reveal trigger instead of this send.
+ * send keeps the sentence as the card's first example, with
+ * [sentenceTranslation] where the caller holds one, and translates nothing
+ * (see the file doc above): a deferred [pendingTranslation] completes on
+ * its usual reveal trigger instead of this send.
  *
  * Returns the send result plus the [CardMode] actually used — callers
  * surface mode-specific recovery (the review-sheet NeedsMapping dialog)
@@ -453,6 +458,7 @@ suspend fun Context.oneTapSend(
             frequencies = frequencies,
             screenshotPath = screenshotPath,
             sourceLangId = sourceLangId,
+            sentence = WordCardExamples.wordCardSentence(sentenceOriginal, sentenceTranslation, word),
         ) to CardMode.WORD
     } else {
         oneTapSendSentence(

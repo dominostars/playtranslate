@@ -1705,6 +1705,12 @@
          the card's Notes field. -->
     <string name="anki_group_notes">Notes</string>
 
+    <!-- Group header on the Anki card editor's Word side, above the one
+         sentence the word was found in (the same sentence the editor's
+         Sentence side is for, see anki_mode_sentence; keep the two the same
+         word). The sentence goes on the word's card as its first example. -->
+    <string name="anki_group_sentence">Sentence</string>
+
     <!-- Placeholder text inside that Notes box while it is empty. -->
     <string name="anki_notes_hint">Add a note to this card</string>
 

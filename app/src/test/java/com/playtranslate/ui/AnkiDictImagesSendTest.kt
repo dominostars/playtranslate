@@ -185,6 +185,7 @@ class AnkiDictImagesSendTest {
                 pitch = emptyList(), frequencies = emptyList(), sourceLangId = SourceLangId.JA,
                 screenshot = null, includeWordAudio = false, notes = "",
                 definition = WordCardDefinition("cat", entry),
+                examples = emptyList(),
             ),
             prefs.ankiDeckTarget,
             oversizePrompt = oversizePrompt,

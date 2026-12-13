@@ -142,7 +142,8 @@ object AnkiCardTypeMapper {
      *
      * `Word Audio` / `Sentence Audio` carry PT-synthesized TTS — a word
      * send fills the former, a sentence send the latter. `Example
-     * Sentences` is filled from Tatoeba pairs on the word flow. `Images`
+     * Sentences` is filled on the word flow, from the sentence the word
+     * came with and the Tatoeba pairs ([WordCardExamples]). `Images`
      * is a secondary media slot; we put screenshots in `Screenshot`,
      * the canonical PT-side equivalent.
      */
@@ -158,9 +159,11 @@ object AnkiCardTypeMapper {
         "Word Audio"         to ContentSource.WORD_AUDIO,
         "Sentence Audio"     to ContentSource.SENTENCE_AUDIO,
         // Migaku is the only template among the four we recognize with
-        // a dedicated example-sentences slot. Filled from Tatoeba pairs
-        // when the send routes through WordAnkiReviewSheet (which
-        // carries the word-lookup context); empty otherwise.
+        // a dedicated example-sentences slot. A word card fills it with
+        // the sentence the word came with, then the Tatoeba pairs of
+        // WordAnkiReviewSheet (which carries the word-lookup context); a
+        // sentence card from that sheet with the pairs alone; empty
+        // otherwise.
         "Example Sentences"  to ContentSource.EXAMPLE_SENTENCES,
         // Is Vocabulary Card fires "x" for word sends only (matches
         // Migaku's own addon: "x" toggles vocab variant; empty leaves

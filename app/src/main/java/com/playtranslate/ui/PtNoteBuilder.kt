@@ -28,10 +28,12 @@ internal object PtNoteBuilder {
         reading: String,
         pos: String,
         /** Class-styled per-sense definition HTML — senses only, the
-         *  Tatoeba "More examples" block goes in [examplesHtml]. */
+         *  "More examples" block goes in [examplesHtml]. */
         definitionHtml: String,
-        /** Class-styled "More examples" block, carrying its own
-         *  localized `gl-section` header; "" when there are none. */
+        /** Class-styled "More examples" block ([WordCardExamples.blockHtml]:
+         *  the sentence the word came with, then the Tatoeba pairs),
+         *  carrying its own localized `gl-section` header; "" when there
+         *  are none. */
         examplesHtml: String,
         freqScore: Int,
         pitch: List<Int>,

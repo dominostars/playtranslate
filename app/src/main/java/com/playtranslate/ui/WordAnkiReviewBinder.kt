@@ -51,9 +51,9 @@ import java.util.Locale
 
 /**
  * The word/sentence Anki review editor — headword header, multi-source
- * audio cell, curatable Definitions, Tatoeba "More
- * examples", screenshot, the Sentence/Word mode toggle, the deck section,
- * and both send paths with their card-HTML builders — as a host-agnostic
+ * audio cell, curatable Definitions, the word's own sentence as the card's
+ * first example, Tatoeba "More examples", screenshot, the Sentence/Word
+ * mode toggle, the deck section, and both send paths — as a host-agnostic
  * binder extracted from [WordAnkiReviewSheet]. The DialogFragment hosts it
  * inside its dialog window; the floating workspace's editor page hosts the
  * SAME binder over the game.
@@ -189,6 +189,16 @@ class WordAnkiReviewBinder(
      *  than appended to the bottom. Null when the entry has no screenshot;
      *  it leaves [wordContainer] on its own when the screenshot is removed. */
     private var screenshotGroup: AnkiScreenshotGroup? = null
+    /** The Word tab's Sentence group (header + card): the sentence the word
+     *  came with, which a word card carries as its first example
+     *  ([sentenceExample]). Built with the tab, gone until
+     *  [refreshSentenceExample] has a sentence to show in it. */
+    private var sentenceExampleGroup: LinearLayout? = null
+    /** The Sentence group's card, holding its one row. */
+    private var sentenceExampleCard: LinearLayout? = null
+    /** The Sentence group's × was tapped: the word card goes without its
+     *  sentence. This editor only, as the other curation is. */
+    private var sentenceExampleRemoved = false
     /** Outer wrapper of the More examples group (header + card). */
     private var moreExamplesGroup: LinearLayout? = null
     /** Inner sentences container inside the More examples card. */
@@ -265,6 +275,8 @@ class WordAnkiReviewBinder(
         definitionsPlaceholder = null
         definitionsCard = null
         wordNotesField = null
+        sentenceExampleGroup = null
+        sentenceExampleCard = null
         moreExamplesGroup = null
         moreExamplesBody = null
         wordReadingView = null
@@ -323,6 +335,7 @@ class WordAnkiReviewBinder(
         removedImported.clear()
         removedExamples.clear()
         removedTatoebaIdx.clear()
+        sentenceExampleRemoved = false
         // Both modes possible → seed from the remembered preference (the
         // toggle below writes it back); word-only editors stay word and
         // never touch the preference.
@@ -412,6 +425,9 @@ class WordAnkiReviewBinder(
             contentView = content
             sentenceContainer.addView(contentRoot)
             content.buildInto(contentRoot, savedInstanceState)
+            // The Word tab's Sentence group reads this content, which now
+            // holds its sentence.
+            refreshSentenceExample()
             content.onOriginalCommitted = { newOriginal ->
                 // The word tab's note is the same answer the sentence tab
                 // just let go of, about the word in the sentence edited
@@ -520,6 +536,9 @@ class WordAnkiReviewBinder(
         isSentenceMode = sentenceMode
         sentenceContainer.visibility = if (sentenceMode) View.VISIBLE else View.GONE
         wordContainer.visibility = if (sentenceMode) View.GONE else View.VISIBLE
+        // The Sentence tab may have changed the sentence the Word tab's
+        // group shows.
+        if (!sentenceMode) refreshSentenceExample()
     }
 
     // ── Headword + Definitions + Screenshot (Word mode) ─────────────────
@@ -686,8 +705,25 @@ class WordAnkiReviewBinder(
         //    card, starting with what the opener had to say of the word
         //    ([putAnkiNotes]). "More examples" arrives later and inserts
         //    itself above the screenshot group, so the tab reads
-        //    Definitions, Notes, More examples, Screenshot.
+        //    Definitions, Notes, Sentence, More examples, Screenshot.
         wordNotesField = addAnkiNotesSection(parent, R.id.etAnkiWordNotes, args.getAnkiNotes(), host::onControlGone)
+
+        // ── Sentence group: the sentence the word came with, the card's
+        //    first example. Its place is made here; the sentence content
+        //    it reads is built after this tab ([refreshSentenceExample]),
+        //    and an editor with no sentence leaves it gone.
+        sentenceExampleGroup = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            isGone = true
+        }.also { group ->
+            ankiGroupHeader(group, ctx.getString(R.string.anki_group_sentence))
+            sentenceExampleCard = ankiGroupCard(group)
+            parent.addView(group)
+        }
 
         // ── Screenshot group (when present): follows the shared state. ──
         screenshot?.let { s ->
@@ -1243,7 +1279,7 @@ class WordAnkiReviewBinder(
                     val origIdx = indexed.index
                     val pair = indexed.value
                     if (displayIdx > 0) ankiInsetDivider(body, indentDp = 16)
-                    body.addView(buildTatoebaRow(pair) {
+                    body.addView(buildExampleRow(pair.source, pair.target) {
                         removedTatoebaIdx.add(origIdx)
                         applyMoreExamples(tatoebaPairs)
                     })
@@ -1252,8 +1288,64 @@ class WordAnkiReviewBinder(
         }
     }
 
-    private fun buildTatoebaRow(
-        pair: TatoebaClient.SentencePair,
+    /** The "More examples" rows the card carries: the fetched pairs less
+     *  the ones removed by their ×. Empty until the fetch has landed. */
+    private fun moreExamples(): List<CardExample> =
+        tatoebaPairs.orEmpty()
+            .filterIndexed { idx, _ -> idx !in removedTatoebaIdx }
+            .map { CardExample(it.source, it.target) }
+
+    // ── The word's own sentence ─────────────────────────────────────────
+
+    /** The sentence a word card from this editor carries as its first
+     *  example: what the Sentence tab holds now, its edits included, by
+     *  the one rule ([WordCardExamples.wordCardSentence]). Null with no
+     *  sentence content, or once its × was tapped. */
+    private fun sentenceExample(): CardExample? {
+        if (sentenceExampleRemoved) return null
+        val data = contentView?.getCardData() ?: return null
+        return WordCardExamples.wordCardSentence(
+            data.source, data.target, args.getString(ARG_WORD).orEmpty(),
+        )
+    }
+
+    /** Redraws the Word tab's Sentence group from [sentenceExample]: its
+     *  one row, or the group gone with nothing to show. While the
+     *  sentence's translation is still being fetched the row says so where
+     *  the translation will stand. Called when what it reads may have
+     *  changed: the content built, a translation fill started or landed,
+     *  the tab shown again, the × tapped. */
+    private fun refreshSentenceExample() {
+        val group = sentenceExampleGroup ?: return
+        val card = sentenceExampleCard ?: return
+        card.removeAllViews()
+        val example = sentenceExample()
+        group.isGone = example == null
+        if (example == null) return
+        val translating = example.target.isEmpty() && translationFillCount > 0
+        card.addView(
+            buildExampleRow(
+                source = example.source,
+                target = when {
+                    translating -> ctx.getString(R.string.status_translating)
+                    else -> example.target.ifEmpty { null }
+                },
+                targetIsStatus = translating,
+            ) {
+                sentenceExampleRemoved = true
+                refreshSentenceExample()
+            },
+        )
+    }
+
+    /** One example row of the Word tab: the sentence, its translation
+     *  under it ([target], null for no line) and the × that takes the row
+     *  off the card. [targetIsStatus] draws [target] as a status line
+     *  rather than as text of the card. */
+    private fun buildExampleRow(
+        source: String,
+        target: String?,
+        targetIsStatus: Boolean = false,
         onRemove: () -> Unit,
     ): View {
         val density = ctx.resources.displayMetrics.density
@@ -1276,20 +1368,23 @@ class WordAnkiReviewBinder(
             )
         }
         col.addView(TextView(ctx).apply {
-            text = pair.source
+            text = source
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(ctx.themeColor(R.attr.ptText))
         })
-        col.addView(TextView(ctx).apply {
-            text = pair.target
-            textSize = 13f
-            setTextColor(ctx.themeColor(R.attr.ptTextMuted))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).also { it.topMargin = (3 * density).toInt() }
-        })
+        if (target != null) {
+            col.addView(TextView(ctx).apply {
+                text = target
+                textSize = 13f
+                setTextColor(ctx.themeColor(R.attr.ptTextMuted))
+                if (targetIsStatus) setTypeface(null, Typeface.ITALIC)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).also { it.topMargin = (3 * density).toInt() }
+            })
+        }
         row.addView(col)
         row.addView(buildPlainRemoveGlyph(ctx, leadingMargin = 4, onRemove))
         return row
@@ -1321,6 +1416,9 @@ class WordAnkiReviewBinder(
     ) {
         translationFillCount++
         refreshFillingPendingIndicator()
+        // The Word tab's Sentence group shows the fill running, then what
+        // it brought.
+        refreshSentenceExample()
         scope.launch {
             try {
                 val outcome = resolveAnkiTranslation(pending, sentence, screenText)
@@ -1328,6 +1426,7 @@ class WordAnkiReviewBinder(
             } finally {
                 translationFillCount--
                 refreshFillingPendingIndicator()
+                refreshSentenceExample()
             }
         }
     }
@@ -1424,12 +1523,9 @@ class WordAnkiReviewBinder(
         screenshot?.awaitStartingCrop()
         // The Definition field is described as data and rendered by the
         // pipeline (WordCardDefinition) — the same builder one-tap uses,
-        // fed here with the editor's curation. The default PlayTranslate
-        // model's Definition/Examples fields are SPLIT — senses in
-        // Definition, the "More examples" block (with its section header)
-        // in Examples — so each is editable on its own in Anki; the
-        // structured path carries the block inline after the panel, styled
-        // with inlineStyler since the structured outputs ship with no CSS.
+        // fed here with the editor's curation. The examples go the same
+        // way, as data ([WordSendInput.examples]): the sentence the word
+        // came with, then the "More examples" rows left on the card.
         val definition = WordCardDefinition(
             fallback = args.getString(ARG_DEFINITION) ?: "",
             entry = resolvedEntry,
@@ -1441,12 +1537,6 @@ class WordAnkiReviewBinder(
             removedExamples = removedExamples.toSet(),
             exampleTranslations = exampleTranslationCache.toMap(),
         )
-        val defaultExamplesHtml = buildString {
-            if (resolvedEntry != null) appendMoreExamplesHtml(classStyler)
-        }
-        val inlineMoreExamplesHtml = buildString {
-            if (resolvedEntry != null) appendMoreExamplesHtml(inlineStyler)
-        }
         // Pitch + per-dictionary frequencies for the structured path's
         // PITCH_POSITION / FREQUENCY_* sources, from the resolved entry's
         // headword matching this word (empty when no entry / no Yomitan data).
@@ -1468,9 +1558,10 @@ class WordAnkiReviewBinder(
             // mirroring the sentence cell. Auto unless the user pinned a pick.
             wordSelection = wordSelection,
             definition = definition,
-            defaultExamplesHtml = defaultExamplesHtml,
-            inlineMoreExamplesHtml = inlineMoreExamplesHtml,
-            inlineExamplesHtml = buildExamplesHtml(inlineStyler),
+            // Read at click time, as the Sentence tab's own Save reads its
+            // fields: an edit made there, or a translation that has landed
+            // since, is what ships.
+            examples = wordCardExamples(),
         )
         val result = ctx.sendWordCard(
             input, deck,
@@ -1496,54 +1587,11 @@ class WordAnkiReviewBinder(
         )
     }
 
-    /**
-     * Builds the Tatoeba example-sentences HTML for the structured-path
-     * send (EXAMPLE_SENTENCES ContentSource). Omits the "More examples"
-     * section header that [appendMoreExamplesHtml] emits — the receiving
-     * field's template already carries its own label. Honors
-     * [removedTatoebaIdx] so user curation is reflected in the card.
-     */
-    internal fun buildExamplesHtml(styler: HtmlStyler): String {
-        val pairs = tatoebaPairs ?: return ""
-        val visible = pairs.withIndex().filter { (idx, _) -> idx !in removedTatoebaIdx }
-        if (visible.isEmpty()) return ""
-        val sb = StringBuilder()
-        visible.forEach { (_, p) ->
-            sb.append("<div ${styler("gl-ex", "")}>")
-            sb.append(htmlEscape(p.source))
-            if (p.target.isNotBlank()) {
-                sb.append("<div ${styler("gl-ex-tr", "")}>")
-                sb.append(htmlEscape(p.target))
-                sb.append("</div>")
-            }
-            sb.append("</div>")
-        }
-        return sb.toString()
-    }
-
-    private fun StringBuilder.appendMoreExamplesHtml(styler: HtmlStyler) {
-        val pairs = tatoebaPairs ?: return
-        val visible = pairs.withIndex().filter { (idx, _) -> idx !in removedTatoebaIdx }
-        if (visible.isEmpty()) return
-        append("<div ${styler("gl-section", "")}>")
-        append(ctx.getString(R.string.word_detail_more_examples))
-        append("</div>")
-        // .gl-rows: hairline-separated rows, no panel fill — this section is
-        // reference, not answer. Row 0 suppresses its hairline inline on
-        // both paths (no :first-child equivalent on the structured path).
-        append("<div ${styler("gl-rows", "")}>")
-        visible.forEachIndexed { i, (_, p) ->
-            append("<div ${styler("gl-row", if (i == 0) "border-top:0;" else "")}>")
-            append(htmlEscape(p.source))
-            if (p.target.isNotBlank()) {
-                append("<div ${styler("gl-ex-tr", "")}>")
-                append(htmlEscape(p.target))
-                append("</div>")
-            }
-            append("</div>")
-        }
-        append("</div>")
-    }
+    /** The examples of a word card from this editor, in the card's order:
+     *  the sentence the word came with ([sentenceExample]), then the "More
+     *  examples" rows ([moreExamples]), each less what its × removed. */
+    internal fun wordCardExamples(): List<CardExample> =
+        listOfNotNull(sentenceExample()) + moreExamples()
 
     // ── Send: sentence mode ──────────────────────────────────────────────
 
@@ -1563,10 +1611,11 @@ class WordAnkiReviewBinder(
         screenshot?.awaitStartingCrop()
         val input = content.getCardData().toSendInput(
             includeSentenceAudio = content.sentenceAudioEnabled,
-            // The word editor's sentence tab carries Tatoeba "more examples"
-            // for the structured path. Built with inlineStyler since the
+            // The word editor's sentence tab carries the "More examples"
+            // rows for the structured path, and not the sentence, which is
+            // the card itself here. Built with inlineStyler since the
             // structured outputs have no surrounding <style> block.
-            examplesHtml = buildExamplesHtml(inlineStyler),
+            examplesHtml = WordCardExamples.rowsHtml(moreExamples(), inlineStyler),
         )
         val result = ctx.sendSentenceCard(
             input, deck,
