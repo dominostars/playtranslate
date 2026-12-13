@@ -762,6 +762,42 @@ class SentenceAnkiHtmlBuilderTest {
         isCommon = true, senses = senses.toList(),
     )
 
+    // Mutations: the table's cells are drawn with no names; the rule is
+    // shipped by each cell, or by none.
+    @Test fun `words table draws its dictionary images and ships the monochrome rule once, ahead of the cells`() {
+        fun icon(path: String) = """[{"type":"structured-content","content":[""" +
+            """{"tag":"img","path":"$path","appearance":"monochrome"},"seal"]}]"""
+        fun imported(rowid: Long) = SenseDisplay(
+            pos = listOf("三省堂"), definition = "seal (flat)", misc = emptyList(),
+            imported = true, scRowid = rowid, dictId = "d1",
+        )
+        val words = listOf(
+            sensedEntry(imported(7L)),
+            sensedEntry(imported(8L)).copy(word = "印", reading = "いん"),
+        )
+        val glossaries = mapOf(7L to icon("1-fill.svg"), 8L to icon("2-fill.svg"))
+        val names = CardDictImages.stored(
+            mapOf(DictImage("d1", "1-fill.svg") to "ptdict_a_1.svg", DictImage("d1", "2-fill.svg") to "ptdict_b_2.svg"),
+        )
+
+        val html = SentenceAnkiHtmlBuilder.buildWordsHtmlWith(
+            words, highlightedWords = emptySet(), styler = classStyler,
+            structuredGlossaries = glossaries, dictImages = names,
+        )
+
+        assertTrue(html, html.contains("src=\"ptdict_a_1.svg\""))
+        assertTrue(html, html.contains("src=\"ptdict_b_2.svg\""))
+        assertTrue("ahead of the cells", html.startsWith(AnkiCardCss.MONOCHROME_NIGHT_STYLE))
+        assertEquals(1, html.split(AnkiCardCss.MONOCHROME_NIGHT_STYLE).size - 1)
+
+        // With no names nothing is drawn and nothing is shipped.
+        val bare = SentenceAnkiHtmlBuilder.buildWordsHtmlWith(
+            words, highlightedWords = emptySet(), styler = classStyler, structuredGlossaries = glossaries,
+        )
+        assertFalse(bare, bare.contains("<img"))
+        assertFalse(bare, bare.contains(AnkiCardCss.MONOCHROME_NIGHT_STYLE))
+    }
+
     @Test fun `words table renders every sense with POS header only on change`() {
         val html = SentenceAnkiHtmlBuilder.buildWordsHtmlWith(
             listOf(sensedEntry(

@@ -191,6 +191,25 @@ class PtNoteBuilderTest {
         assertTrue("baked pitch markup expected", note.wordsTable.contains("pa-m"))
     }
 
+    // Mutation: our own sentence note's words table is built without the
+    // names the send handed over.
+    @Test fun `words table draws a dictionary image under the Anki app's name`() {
+        val imported = SenseDisplay(
+            pos = listOf("三省堂"), definition = "cat (flat)", misc = emptyList(),
+            imported = true, scRowid = 7L, dictId = "d1",
+        )
+        val note = PtNoteBuilder.forSentence(
+            sentenceCard(words = listOf(SentenceAnkiHtmlBuilder.WordEntry("cat", "", "gato", senses = listOf(imported)))),
+            imageFilename = null, audioFilename = null, wordAudioFilenames = emptyMap(), audioCredit = null,
+            structuredGlossaries = mapOf(
+                7L to """[{"type":"structured-content","content":[{"tag":"img","path":"1-fill.svg"},"cat"]}]""",
+            ),
+            dictImages = CardDictImages.stored(mapOf(DictImage("d1", "1-fill.svg") to "ptdict_a_1.svg")),
+        )
+
+        assertTrue(note.wordsTable, note.wordsTable.contains("src=\"ptdict_a_1.svg\""))
+    }
+
     @Test fun `translation is escaped with newlines as br`() {
         val note = PtNoteBuilder.forSentence(
             sentenceCard(target = "a<script>\nb"), imageFilename = null,

@@ -101,14 +101,19 @@ data class WordCardDefinition(
      * failed, or the dictionary changed since the lookup) is tagged with
      * its label. [localizePos] turns a built-in row's part-of-speech labels
      * into display text, and [renderMisc] is the register-tag renderer
-     * (production: `Context::renderMiscText`).
+     * (production: `Context::renderMiscText`). [dictImages] names the
+     * dictionary images a structured glossary draws, for this drawing of
+     * the card: the result holds those names, so it is made again for each
+     * drawing and never kept across the send's probe and its final card.
      */
     internal fun glossary(
         styled: YomitanStyledData?,
         titles: Map<String, String>,
         localizePos: (List<String>) -> String,
         renderMisc: (List<String>) -> String?,
+        dictImages: CardDictImages = CardDictImages.NONE,
     ): CardGlossary {
+        val images = YomitanContentHtml.Images.Card(dictImages)
         val dictStyles = styled?.dictStyles.orEmpty()
         if (entry == null) return CardGlossary(emptyList(), fallback, dictStyles)
         val items = mutableListOf<CardGlossary.Item>()
@@ -131,7 +136,7 @@ data class WordCardDefinition(
                         pos = sense.pos,
                         structuredHtml = sense.scRowid
                             ?.let { styled?.structured?.get(it) }
-                            ?.let { YomitanContentHtml.glossaryHtml(it, group.dictId, includeImages = false) },
+                            ?.let { YomitanContentHtml.glossaryHtml(it, group.dictId, images) },
                         text = sense.definition,
                     )
                 }

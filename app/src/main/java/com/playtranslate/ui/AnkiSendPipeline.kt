@@ -17,6 +17,7 @@ import com.playtranslate.language.SourceLangId
 import com.playtranslate.language.SourceLanguageEngines
 import com.playtranslate.model.FrequencyTag
 import com.playtranslate.yomitan.TermGlossary
+import com.playtranslate.yomitan.YomitanDataStore
 import java.io.File
 
 /**
@@ -306,7 +307,7 @@ suspend fun Context.sendSentenceCard(
             // flat sense text, which is what blows the binder budget on
             // function-word-dense sentences (dozens of styled senses per
             // word plus a ~100K-char stylesheet).
-            ptNote = { imageFilename, audioFilename, wordAudioFilenames, simplified ->
+            ptNote = { imageFilename, audioFilename, wordAudioFilenames, simplified, dictImages ->
                 PtNoteBuilder.forSentence(
                     cardData = cardData,
                     annotation = annotation,
@@ -324,9 +325,10 @@ suspend fun Context.sendSentenceCard(
                         if (simplified) simplifiedGlossaries else structuredGlossaries,
                     dictStyles = if (simplified) emptyMap() else cardDictStyles,
                     dictTitles = dictTitles,
+                    dictImages = dictImages,
                 )
             },
-            structured = { imageFilename, audioFilename, wordAudioFilenames, simplified ->
+            structured = { imageFilename, audioFilename, wordAudioFilenames, simplified, dictImages ->
                 AnkiCardOutputBuilder.forSentence(
                     cardData = cardData,
                     annotation = annotation,
@@ -344,8 +346,10 @@ suspend fun Context.sendSentenceCard(
                         if (simplified) simplifiedGlossaries else structuredGlossaries,
                     dictStyles = if (simplified) emptyMap() else cardDictStyles,
                     dictTitles = dictTitles,
+                    dictImages = dictImages,
                 )
             },
+            dictImageBytes = dictImageReader(ctx, cardData.sourceLangId),
         )
     } finally {
         // Only delete ephemeral TTS temp files; cached Commons clips stay in
@@ -441,15 +445,15 @@ suspend fun Context.sendWordCard(
         )
         val definitionsHeader = ctx.getString(R.string.anki_group_definitions)
         val renderMisc: (List<String>) -> String? = ctx::renderMiscText
-        // Two fidelity tiers, rendered lazily: the dispatcher's size probe
-        // may ask for the full build and (only when over budget) the
-        // simplified one, then the final build asks again, and lazy caching
-        // keeps each tier's rows built at most once. The simplified tier
-        // re-flattens each retained glossary to spaced plain text (see the
-        // sentence pipeline's simplifiedGlossaries comment: the stored
-        // flat text glues sibling tag chips) and ships no dictionary CSS;
-        // when nothing re-flattens, the null payload falls back to the
-        // stored flat sense text.
+        // Two fidelity tiers: the dispatcher's size probe may ask for the
+        // full build and (only when over budget) the simplified one, then
+        // the final build asks again. The simplified tier re-flattens each
+        // retained glossary to spaced plain text (see the sentence
+        // pipeline's simplifiedGlossaries comment: the stored flat text
+        // glues sibling tag chips) and ships no dictionary CSS; when
+        // nothing re-flattens, the null payload falls back to the stored
+        // flat sense text. That payload is made once; the rows are made
+        // for each build ([glossaryFor]).
         val simplifiedStyled: YomitanStyledData? by lazy {
             styled?.let { s ->
                 val flat = buildMap {
@@ -468,12 +472,15 @@ suspend fun Context.sendWordCard(
         // Part-of-speech labels as the app shows them, the labels the
         // sentence card's words table carries.
         val localizePos: (List<String>) -> String = ctx::localizePos
-        val glossaryFull by lazy {
-            definition.glossary(styled, dictTitles, localizePos, renderMisc)
-        }
-        val glossarySimplified by lazy {
-            definition.glossary(simplifiedStyled, dictTitles, localizePos, renderMisc)
-        }
+        // The rows of one build. Never kept from one build to the next:
+        // they hold the names their dictionary images are drawn under,
+        // which are stand-ins in the probe and the Anki app's own in the
+        // card that is sent.
+        fun glossaryFor(simplified: Boolean, dictImages: CardDictImages): CardGlossary =
+            definition.glossary(
+                if (simplified) simplifiedStyled else styled,
+                dictTitles, localizePos, renderMisc, dictImages,
+            )
         ctx.dispatchSendToAnki(
             deck = deck,
             mode = CardMode.WORD,
@@ -483,14 +490,14 @@ suspend fun Context.sendWordCard(
             oversizePrompt = oversizePrompt,
             hasNotes = input.notes.isNotBlank(),
             notesPrompt = notesPrompt,
-            ptNote = { imageFilename, audioFilename, _, simplified ->
+            ptNote = { imageFilename, audioFilename, _, simplified, dictImages ->
                 // Word cards have no per-target-word audio — drop the
                 // third arg.
                 PtNoteBuilder.forWord(
                     word = input.word,
                     reading = input.reading,
                     pos = input.pos,
-                    definitionHtml = (if (simplified) glossarySimplified else glossaryFull)
+                    definitionHtml = glossaryFor(simplified, dictImages)
                         .panelHtml(classStyler, definitionsHeader),
                     examplesHtml = input.defaultExamplesHtml,
                     freqScore = input.freqScore,
@@ -502,8 +509,8 @@ suspend fun Context.sendWordCard(
                     notes = input.notes,
                 )
             },
-            structured = { imageFilename, audioFilename, _, simplified ->
-                val glossary = if (simplified) glossarySimplified else glossaryFull
+            structured = { imageFilename, audioFilename, _, simplified, dictImages ->
+                val glossary = glossaryFor(simplified, dictImages)
                 AnkiCardOutputBuilder.forWord(
                     word = input.word,
                     reading = input.reading,
@@ -525,6 +532,7 @@ suspend fun Context.sendWordCard(
                     notes = input.notes,
                 )
             },
+            dictImageBytes = dictImageReader(ctx, input.sourceLangId),
         )
     } finally {
         // Only delete an ephemeral TTS temp file; a cached Commons clip stays
@@ -542,6 +550,17 @@ suspend fun Context.sendWordCard(
         wordAudioMissing = false,
         voiceFellBack = wordResolved?.fellBack == true,
     )
+}
+
+/**
+ * A card's reader of its dictionary images ([Context.dispatchSendToAnki]):
+ * an image's bytes out of the imported dictionaries of [sourceLangId], as
+ * the app's own definitions page is served them.
+ */
+private fun dictImageReader(ctx: Context, sourceLangId: SourceLangId): suspend (DictImage) -> ByteArray? {
+    val app = ctx.applicationContext
+    val language = sourceLangId.yomitanConsumingLang()
+    return { YomitanDataStore.mediaBlob(app, language, it.dictId, it.path) }
 }
 
 /**

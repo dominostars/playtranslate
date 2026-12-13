@@ -505,6 +505,9 @@ object SentenceAnkiHtmlBuilder {
          *  structured row carries and its CSS is scoped to; a dictionary
          *  missing here is tagged with its label ([CardGlossary]). */
         dictTitles: Map<String, String> = emptyMap(),
+        /** The names the structured senses' dictionary images are drawn
+         *  under, for this drawing of the card ([CardDictImages]). */
+        dictImages: CardDictImages = CardDictImages.NONE,
     ): String {
         if (words.isEmpty()) return ""
         val sb = StringBuilder()
@@ -512,6 +515,8 @@ object SentenceAnkiHtmlBuilder {
             .takeIf { structuredGlossaries.isNotEmpty() }
         // Dict id to title, in the order their structured rows first drew.
         val styledDictionaries = LinkedHashMap<String, String>()
+        // Whether any cell draws a monochrome image.
+        var monochrome = false
         var prevWasTarget = false
         words.forEach { entry ->
             val isTarget = entry.word in highlightedWords
@@ -589,14 +594,17 @@ object SentenceAnkiHtmlBuilder {
             // were rejected by design review: every sense renders.
             val glossary = WordCardDefinition
                 .fromSenses(entry.word, entry.senses, fallback = entry.meaning)
-                .glossary(styled, dictTitles, localizePos, renderMisc)
+                .glossary(styled, dictTitles, localizePos, renderMisc, dictImages)
             for ((dictId, title) in glossary.styledDictionaries()) styledDictionaries.putIfAbsent(dictId, title)
+            if (glossary.drawsMonochrome()) monochrome = true
             sb.append(glossary.cellHtml(styler, isTarget))
             sb.append("</div>")
         }
         // Tier 2: dictionaries whose structured senses actually rendered
         // carry their own styles.css, scoped per dictionary and inlined
-        // ahead of the table, once for all its cells.
-        return CardGlossary.ownStyleBlocks(styledDictionaries, dictStyles) + sb.toString()
+        // ahead of the table, once for all its cells; the monochrome
+        // images' rule with them.
+        return CardGlossary.ownStyleBlocks(styledDictionaries, dictStyles) +
+            CardGlossary.monochromeStyle(monochrome) + sb.toString()
     }
 }

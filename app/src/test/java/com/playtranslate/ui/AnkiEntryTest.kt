@@ -181,8 +181,8 @@ class AnkiEntryTest {
                 mode = CardMode.SENTENCE,
                 screenshotPath = null,
                 audioPath = null,
-                ptNote = { _, _, _, _ -> error("no card is assembled") },
-                structured = { _, _, _, _ -> error("no card is assembled") },
+                ptNote = { _, _, _, _, _ -> error("no card is assembled") },
+                structured = { _, _, _, _, _ -> error("no card is assembled") },
             )
         }
 
@@ -269,8 +269,8 @@ class AnkiEntryTest {
                 mode = CardMode.SENTENCE,
                 screenshotPath = null,
                 audioPath = null,
-                ptNote = { _, _, _, _ -> error("no card is assembled: the default type cannot be made here") },
-                structured = { _, _, _, _ -> error("no card is assembled") },
+                ptNote = { _, _, _, _, _ -> error("no card is assembled: the default type cannot be made here") },
+                structured = { _, _, _, _, _ -> error("no card is assembled") },
             )
         }
 
@@ -316,8 +316,8 @@ class AnkiEntryTest {
                 mode = CardMode.SENTENCE,
                 screenshotPath = null,
                 audioPath = null,
-                ptNote = { _, _, _, _ -> error("no card is assembled: the default type cannot be made here") },
-                structured = { _, _, _, _ -> error("no card is assembled") },
+                ptNote = { _, _, _, _, _ -> error("no card is assembled: the default type cannot be made here") },
+                structured = { _, _, _, _, _ -> error("no card is assembled") },
             )
         }
 

@@ -289,16 +289,22 @@ class YomitanContentHtmlTest {
         assertNull(render("""[{"type":"image"}]"""))
     }
 
+    // ── Images on an Anki card ──────────────────────────────────────────
+
+    private fun card(names: CardDictImages) = YomitanContentHtml.Images.Card(names)
+
+    /** A card for which the Anki app holds `img/x.png` of d1. */
+    private val named = card(CardDictImages.stored(mapOf(DictImage("d1", "img/x.png") to "ptdict_ab12_77.png")))
+
+    // Mutation: an image with no name is written with an empty address.
     @Test
-    fun `includeImages=false drops img nodes and keeps everything else`() {
-        // The Anki-card mode: no media pipeline for dictionary graphics
-        // yet, so images vanish while structure survives.
+    fun `a card leaves out an image it has no name for and keeps everything else`() {
         val html = YomitanContentHtml.glossaryHtml(
             """[{"type":"structured-content","content":[
                 {"tag":"ul","content":[{"tag":"li","content":"cat"}]},
                 {"tag":"img","path":"img/x.png","width":16,"height":16}]}]""",
             "d1",
-            includeImages = false,
+            card(CardDictImages.NONE),
         )!!
         assertTrue(html.contains("<li class=\"gloss-sc-li\">cat</li>"))
         assertFalse(html.contains("<img"))
@@ -306,30 +312,31 @@ class YomitanContentHtmlTest {
     }
 
     @Test
-    fun `includeImages=false with image-only glossary renders nothing`() {
+    fun `a card's glossary of one image it has no name for renders nothing`() {
         assertNull(
             YomitanContentHtml.glossaryHtml(
-                """[{"type":"image","path":"img/x.png"}]""", "d1", includeImages = false,
+                """[{"type":"image","path":"img/x.png"}]""", "d1", card(CardDictImages.NONE),
             ),
         )
     }
 
     @Test
-    fun `card mode - image nested in a container leaves no empty wrapper`() {
-        // Codex P2: the stripped image's wrapper is text-less; the item
-        // must drop so a wrapper-only glossary falls back to flat text.
+    fun `a card - an image with no name nested in a container leaves no empty wrapper`() {
+        // Codex P2: the wrapper of an image that is not drawn has no text;
+        // the item must drop so a wrapper-only glossary falls back to flat
+        // text.
         assertNull(
             YomitanContentHtml.glossaryHtml(
                 """[{"type":"structured-content","content":
                    {"tag":"div","content":{"tag":"img","path":"img/x.png","width":8,"height":8}}}]""",
-                "d1", includeImages = false,
+                "d1", card(CardDictImages.NONE),
             ),
         )
         // Mixed glossary: the text item survives, the wrapper-only one drops.
         val html = YomitanContentHtml.glossaryHtml(
             """["a gloss",{"type":"structured-content","content":
                {"tag":"div","content":{"tag":"img","path":"img/x.png"}}}]""",
-            "d1", includeImages = false,
+            "d1", card(CardDictImages.NONE),
         )!!
         assertEquals(1, Regex("class=\"gloss-item\"").findAll(html).count())
         assertTrue(html.contains("a gloss"))
@@ -340,9 +347,128 @@ class YomitanContentHtmlTest {
         val html = YomitanContentHtml.glossaryHtml(
             """[{"type":"structured-content","content":
                {"tag":"div","content":{"tag":"img","path":"img/x.png","width":8,"height":8}}}]""",
-            "d1", includeImages = true,
+            "d1",
         )!!
         assertTrue(html.contains("<img"))
+    }
+
+    // Mutations: the card writes the page's address; it writes our path in
+    // place of the Anki app's name; it drops the declared size.
+    @Test
+    fun `a card draws an image under the name the Anki app holds it by`() {
+        val html = YomitanContentHtml.glossaryHtml(
+            """[{"type":"structured-content","content":["sense ",
+                {"tag":"span","content":{"tag":"img","path":"img/x.png","width":2,"height":1,
+                 "sizeUnits":"em","title":"one"}}]}]""",
+            "d1", named,
+        )!!
+
+        assertTrue(
+            html,
+            html.contains(
+                "<img class=\"gloss-image\" src=\"ptdict_ab12_77.png\" title=\"one\"" +
+                    " style=\"width:min(100%,2em);aspect-ratio:2/1;\">",
+            ),
+        )
+        assertFalse(html, html.contains("pt-media.internal"))
+        assertFalse(html, html.contains("img/x.png"))
+    }
+
+    // An image of another dictionary, or another path, has no name here.
+    // Mutation: the name is looked up by the path alone.
+    @Test
+    fun `a name belongs to one image of one dictionary`() {
+        val json = """["a",{"type":"image","path":"img/x.png"}]"""
+
+        assertTrue(YomitanContentHtml.glossaryHtml(json, "d1", named)!!.contains("ptdict_ab12_77.png"))
+        assertFalse(YomitanContentHtml.glossaryHtml(json, "d2", named)!!.contains("<img"))
+        assertFalse(
+            YomitanContentHtml.glossaryHtml("""["a",{"type":"image","path":"img/y.png"}]""", "d1", named)!!
+                .contains("<img"),
+        )
+    }
+
+    // An illustration is an item of its own. Mutation: a card's item is
+    // kept only for its text, and the picture the card could draw is lost.
+    @Test
+    fun `a card keeps an item that is one image it draws`() {
+        val alone = YomitanContentHtml.glossaryHtml("""[{"type":"image","path":"img/x.png"}]""", "d1", named)!!
+        assertTrue(alone, alone.contains("src=\"ptdict_ab12_77.png\""))
+
+        val wrapped = YomitanContentHtml.glossaryHtml(
+            """[{"type":"structured-content","content":{"tag":"div","content":{"tag":"img","path":"img/x.png"}}}]""",
+            "d1", named,
+        )!!
+        assertTrue(wrapped, wrapped.contains("<div class=\"gloss-sc-div\"><img"))
+    }
+
+    // Mutations: every card image is marked; the mark is read off another
+    // property; a page is marked too.
+    @Test
+    fun `a card marks the image its dictionary calls monochrome, and a page marks none`() {
+        fun json(appearance: String) =
+            """[{"type":"structured-content","content":{"tag":"img","path":"img/x.png","appearance":"$appearance"}}]"""
+
+        val mono = YomitanContentHtml.glossaryHtml(json("monochrome"), "d1", named)!!
+        assertTrue(mono, mono.contains("src=\"ptdict_ab12_77.png\" data-appearance=\"monochrome\""))
+        assertTrue(YomitanContentHtml.drawsMonochrome(mono))
+
+        val auto = YomitanContentHtml.glossaryHtml(json("auto"), "d1", named)!!
+        assertFalse(auto, auto.contains("data-appearance"))
+        assertFalse(YomitanContentHtml.drawsMonochrome(auto))
+
+        val page = YomitanContentHtml.glossaryHtml(json("monochrome"), "d1")!!
+        assertFalse(page, page.contains("data-appearance"))
+    }
+
+    // A dictionary's own text and attributes are escaped, so they cannot
+    // pass for the mark. Mutation: the mark is looked for without its
+    // quotes, and a definition that mentions it reads as an image.
+    @Test
+    fun `text that spells the monochrome mark is no image`() {
+        val html = YomitanContentHtml.glossaryHtml(
+            """[{"type":"structured-content","content":{"tag":"span",
+                "title":" data-appearance=\"monochrome\"",
+                "data":{"appearance":"monochrome"},
+                "content":" data-appearance=\"monochrome\""}}]""",
+            "d1", named,
+        )!!
+
+        assertFalse(html, YomitanContentHtml.drawsMonochrome(html))
+    }
+
+    // The Anki app's name is its own text. Mutation: it is written raw.
+    @Test
+    fun `the name is escaped for the attribute`() {
+        val quoted = card(CardDictImages.stored(mapOf(DictImage("d1", "img/x.png") to "a\"b<c.png")))
+
+        val html = YomitanContentHtml.glossaryHtml("""[{"type":"image","path":"img/x.png"}]""", "d1", quoted)!!
+
+        assertTrue(html, html.contains("src=\"a&quot;b&lt;c.png\""))
+    }
+
+    // The images a card draws are the ones its fields hold a name for, so
+    // the probe must name exactly what the tag switch draws. Mutations: an
+    // image under a tag that is dropped is named; an image with no path is.
+    @Test
+    fun `a probing card names each image it draws, once, and no other`() {
+        val probe = CardDictImages.probing()
+
+        val html = YomitanContentHtml.glossaryHtml(
+            """[{"type":"image","path":"top.svg"},
+                {"type":"structured-content","content":[
+                  {"tag":"span","content":{"tag":"img","path":"nested.svg"}},
+                  {"tag":"span","content":{"tag":"img","path":"nested.svg"}},
+                  {"tag":"script","content":{"tag":"img","path":"dropped.svg"}},
+                  {"tag":"img"}]}]""",
+            "d1", card(probe),
+        )!!
+
+        assertEquals(
+            setOf(DictImage("d1", "top.svg"), DictImage("d1", "nested.svg")),
+            probe.drawnIn(listOf(html)),
+        )
+        assertEquals("one name, written where each is drawn", 3, Regex("<img ").findAll(html).count())
     }
 
     // ── The real thing ──────────────────────────────────────────────────

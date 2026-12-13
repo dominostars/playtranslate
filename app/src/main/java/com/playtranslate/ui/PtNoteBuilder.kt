@@ -99,6 +99,9 @@ internal object PtNoteBuilder {
         /** dictId -> the dictionary's own title, the `data-dictionary` of a
          *  structured row ([CardGlossary]). */
         dictTitles: Map<String, String> = emptyMap(),
+        /** The names the words table's dictionary images are drawn under,
+         *  for this drawing of the card ([CardDictImages]). */
+        dictImages: CardDictImages = CardDictImages.NONE,
     ): PtNote.Sentence {
         val firstHighlighted = cardData.words.firstOrNull {
             it.word in cardData.selectedWords
@@ -137,6 +140,7 @@ internal object PtNoteBuilder {
             structuredGlossaries = structuredGlossaries,
             dictStyles = dictStyles,
             dictTitles = dictTitles,
+            dictImages = dictImages,
         )
         return PtNote.Sentence(
             sentence = SentenceAnkiHtmlBuilder.buildSentencePlain(

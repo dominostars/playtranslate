@@ -79,6 +79,29 @@ internal object AnkiCardCss {
         return sb.toString()
     }
 
+    /**
+     * What a card field ships when it draws an image its dictionary marks
+     * monochrome ([YomitanContentHtml.MONOCHROME]): a black shape meant to
+     * take the text's colour, which a card draws as the file it is. On a
+     * card in the Anki app's night mode it would be black on the dark
+     * card, so there it is drawn inverted. Keyed on the two night-mode
+     * classes our own note types' dark palette is keyed on
+     * ([PtCardTemplates]), and shipped in the field, as a dictionary's
+     * stylesheet is, because a note type's own CSS is written once, when
+     * the note type is made. Not keyed on `prefers-color-scheme`, which
+     * says nothing of another note type's colours: a card that is dark by
+     * that query alone keeps its black images.
+     *
+     * A plain image and this rule, not a mask in the text's colour:
+     * whether a card's WebView loads a mask image from the media folder
+     * was not tried on any Anki client, and where it does not, the image
+     * is hidden in every theme, while this rule failing leaves the image
+     * as drawn.
+     */
+    const val MONOCHROME_NIGHT_STYLE =
+        "<style>.night_mode .gloss-image[data-appearance=\"monochrome\"]," +
+            ".nightMode .gloss-image[data-appearance=\"monochrome\"]{filter:invert(1);}</style>"
+
     private val RAW_TEXT_TERMINATOR = Regex("</style", RegexOption.IGNORE_CASE)
 
     /**

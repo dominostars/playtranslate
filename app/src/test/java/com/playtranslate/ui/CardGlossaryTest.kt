@@ -362,6 +362,87 @@ class CardGlossaryTest {
 
     // ── Titles: the read's two rules ────────────────────────────────────
 
+    // ── Dictionary images ───────────────────────────────────────────────
+
+    private fun glossaryOf(appearance: String) =
+        """[{"type":"structured-content","content":[{"tag":"span","content":""" +
+            """{"tag":"img","path":"icons/1-fill.svg","appearance":"$appearance"}},"cat"]}]"""
+
+    private val icon = DictImage("d1", "icons/1-fill.svg")
+    private val named = CardDictImages.stored(mapOf(icon to "ptdict_ab12_7.svg"))
+
+    private fun imageGlossary(appearance: String, dictImages: CardDictImages) = full.glossary(
+        YomitanStyledData(mapOf(7L to glossaryOf(appearance)), styled.dictStyles), titles, RAW_POS, misc, dictImages,
+    )
+
+    // Mutation: a layout is built from rows drawn with no names.
+    @Test
+    fun `every layout draws a dictionary image under the Anki app's name`() {
+        val g = imageGlossary("auto", named)
+
+        for (html in listOf(
+            g.panelHtml(classStyler, "D"), g.panelHtml(inlineStyler, "D"), g.cellHtml(classStyler, target = true),
+            g.yomitanHtml(primaryOnly = false), g.yomitanHtml(primaryOnly = true),
+        )) {
+            assertTrue(html, html.contains("<img class=\"gloss-image\" src=\"ptdict_ab12_7.svg\">"))
+        }
+    }
+
+    // Mutations: the rule rides with every image; with every structured
+    // glossary; a cell ships it too, once a cell.
+    @Test
+    fun `a field that draws a monochrome image ships its rule once, and no other field does`() {
+        val rule = AnkiCardCss.MONOCHROME_NIGHT_STYLE
+        fun count(html: String) = html.split(rule).size - 1
+
+        val mono = imageGlossary("monochrome", named)
+        assertTrue(mono.drawsMonochrome())
+        assertEquals(1, count(mono.panelHtml(classStyler, "D")))
+        assertEquals(1, count(mono.panelHtml(inlineStyler, "D")))
+        assertEquals(1, count(mono.yomitanHtml(primaryOnly = false)))
+        assertEquals("the table ships it, ahead of its cells", 0, count(mono.cellHtml(classStyler, target = false)))
+
+        val picture = imageGlossary("auto", named)
+        assertFalse(picture.drawsMonochrome())
+        assertEquals(0, count(picture.panelHtml(classStyler, "D")))
+        assertEquals(0, count(picture.yomitanHtml(primaryOnly = false)))
+    }
+
+    // An image the Anki app does not hold is not drawn, so there is
+    // nothing for the rule to reach. Mutation: the rule is decided from
+    // the dictionary's glossary and not from what was drawn.
+    @Test
+    fun `a monochrome image with no name is not drawn and ships no rule`() {
+        val g = imageGlossary("monochrome", CardDictImages.NONE)
+
+        assertFalse(g.drawsMonochrome())
+        for (html in listOf(g.panelHtml(classStyler, "D"), g.cellHtml(classStyler, target = true), g.yomitanHtml(false))) {
+            assertFalse(html, html.contains("<img"))
+            assertFalse(html, html.contains(AnkiCardCss.MONOCHROME_NIGHT_STYLE))
+            assertTrue("the rest of the glossary is drawn", html.contains(">cat</div>"))
+        }
+    }
+
+    // The primary field holds the first dictionary alone. Mutation: its
+    // rule is decided from every row of the card.
+    @Test
+    fun `the primary ships the rule only for an image the first dictionary draws`() {
+        val second = ImportedSenseGroup("明鏡", listOf(ImportedSense("家畜。", scRowid = 8L)), dictId = "d2")
+        val def = WordCardDefinition("the fallback", entry(listOf(jitendex, second), emptyList()))
+        val g = def.glossary(
+            YomitanStyledData(
+                mapOf(7L to structuredJson, 8L to glossaryOf("monochrome").replace("icons/1-fill.svg", "m.svg")),
+                emptyMap(),
+            ),
+            titles, RAW_POS, misc,
+            CardDictImages.stored(mapOf(DictImage("d2", "m.svg") to "ptdict_cd34_9.svg")),
+        )
+
+        assertTrue(g.yomitanHtml(primaryOnly = false).contains(AnkiCardCss.MONOCHROME_NIGHT_STYLE))
+        assertFalse(g.yomitanHtml(primaryOnly = true).contains(AnkiCardCss.MONOCHROME_NIGHT_STYLE))
+        assertFalse(g.yomitanHtml(primaryOnly = true).contains("ptdict_cd34_9.svg"))
+    }
+
     // Mutations: call the read with no id to look up; let a failure out.
     @Test
     fun `titles are not read when no definition has a dictionary id, and a failed read is no titles`() {

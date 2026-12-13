@@ -78,6 +78,9 @@ object AnkiCardOutputBuilder {
         /** dictId -> the dictionary's own title, the `data-dictionary` of a
          *  definition on the card ([CardGlossary]). */
         dictTitles: Map<String, String> = emptyMap(),
+        /** The names the definitions' dictionary images are drawn under,
+         *  for this drawing of the card ([CardDictImages]). */
+        dictImages: CardDictImages = CardDictImages.NONE,
     ): CardOutputs {
         val firstHighlighted = cardData.words.firstOrNull {
             it.word in cardData.selectedWords
@@ -123,7 +126,7 @@ object AnkiCardOutputBuilder {
         // which is what keeps the field the same in both modes.
         val glossary = firstHighlighted?.let { w ->
             WordCardDefinition.fromSenses(w.word, w.senses, fallback = w.meaning)
-                .glossary(styled, dictTitles, localizePos, renderMisc)
+                .glossary(styled, dictTitles, localizePos, renderMisc, dictImages)
         }
         val definition = glossary?.panelHtml(inlineStyler, definitionsHeader).orEmpty()
         // starsString emits only ★ glyphs — safe by construction.
@@ -167,6 +170,7 @@ object AnkiCardOutputBuilder {
             structuredGlossaries = structuredGlossaries,
             dictStyles = dictStyles,
             dictTitles = dictTitles,
+            dictImages = dictImages,
         )
         // Mapped audio fields (`ExpressionAudio`, `WordAudio`, `Word Audio`
         // in Lapis/JPMN/Migaku) bind to `ContentSource.WORD_AUDIO`, which

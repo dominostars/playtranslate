@@ -870,8 +870,8 @@ class AnkiCardTypeMapperTest {
             WordCardDefinition.fromSenses("猫", listOf(imported), fallback = "cat (Jitendex)")
                 .glossary(
                     YomitanStyledData(glossaries, css), mapOf("d1" to "Jitendex.org [2025]"),
-                    RAW_POS,
-                ) { null }
+                    RAW_POS, { null },
+                )
                 .panelHtml(inlineStyler, "Definitions"),
             outputs.definition,
         )
@@ -905,7 +905,7 @@ class AnkiCardTypeMapperTest {
         )
         assertEquals(
             WordCardDefinition(fallback = "1. cat\n2. kitten")
-                .glossary(null, emptyMap(), RAW_POS) { null }
+                .glossary(null, emptyMap(), RAW_POS, { null })
                 .panelHtml(inlineStyler, "Definitions"),
             outputs.definition,
         )
@@ -939,6 +939,26 @@ class AnkiCardTypeMapperTest {
             ),
             flds,
         )
+    }
+
+    // Mutation: one of the sentence card's four definition sources is
+    // built without the names the send handed over.
+    @Test fun `forSentence draws dictionary images in the definition, the words table and both glossary sources`() {
+        val imported = SenseDisplay(
+            pos = listOf("三省堂"), definition = "cat (flat)", misc = emptyList(),
+            imported = true, scRowid = 7L, dictId = "d1",
+        )
+        val withIcon = """[{"type":"structured-content","content":[{"tag":"img","path":"1-fill.svg"},"cat"]}]"""
+
+        val outputs = AnkiCardOutputBuilder.forSentence(
+            sentenceWith(imported), imageFilename = null,
+            structuredGlossaries = mapOf(7L to withIcon),
+            dictImages = CardDictImages.stored(mapOf(DictImage("d1", "1-fill.svg") to "ptdict_a_1.svg")),
+        )
+
+        for (field in listOf(outputs.definition, outputs.wordsTable, outputs.glossary, outputs.glossaryPrimary)) {
+            assertTrue(field, field.contains("src=\"ptdict_a_1.svg\""))
+        }
     }
 
     // The sentence card's glossary sources are the highlighted word's

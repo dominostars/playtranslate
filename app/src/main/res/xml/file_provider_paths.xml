@@ -9,6 +9,9 @@
     <!-- Send-private screenshot pins (AnkiScreenshotPin) attached to Anki
          cards via AnkiManager.addMediaFromFile. -->
     <cache-path name="ankiPins" path="anki-pins/" />
+    <!-- Dictionary images a card draws (CardDictImages), each send's in a
+         directory of its own, attached via AnkiManager.addMediaFromFile. -->
+    <cache-path name="ankiDictImages" path="anki-dict-images/" />
     <!-- Downloaded self-update APKs, read by the system package installer. -->
     <cache-path name="updates" path="updates/" />
     <files-path name="crashes" path="crashes/" />
