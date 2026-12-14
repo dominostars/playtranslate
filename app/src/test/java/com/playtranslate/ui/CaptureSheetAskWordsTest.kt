@@ -1643,6 +1643,72 @@ class CaptureSheetAskWordsTest {
         assertFalse(o.steppedAside)
     }
 
+    // The window is shown again before the return's first frame is drawn,
+    // so what it holds from its time aside must be empty, and the return
+    // starts from there: nothing drawn, the panel under the bottom edge.
+    // Mutations: the sheet stays drawn while aside (it stands in place for
+    // a frame before it slides in); the return starts in place (it shows at
+    // once); the return never draws the sheet again.
+    @Test fun `aside the sheet draws nothing, and it comes back from under the bottom edge to where it was, fully drawn`() {
+        val o = open(screen, text(2), text(2))
+        val rest = panelTop(o)
+        assertEquals(1f, o.root.alpha)
+
+        o.stepAside()
+
+        assertEquals("nothing of it is drawn aside", 0f, o.root.alpha)
+        settle()
+        assertEquals("nor after a while there", 0f, o.root.alpha)
+
+        o.comeBack()
+
+        assertEquals("the return starts from nothing drawn", 0f, o.root.alpha)
+        assertEquals("and from under the edge", o.panelHeight.toFloat(), o.panel.translationY)
+        settle()
+        assertEquals("fully drawn", 1f, o.root.alpha)
+        assertEquals("where it was", rest, panelTop(o))
+        assertEquals(0f, o.panel.translationY)
+        close(o)
+    }
+
+    // A page opened again before the return has ended. Mutation: the fade
+    // goes on under the page, and the sheet stands drawn in full in the
+    // frame its window is next shown with.
+    @Test fun `a sheet that steps aside again while it is coming back draws nothing again`() {
+        val o = open(screen, text(2), text(2))
+        o.stepAside()
+        settle()
+        // The return has begun and none of its frames has run: whatever
+        // length an animation has here, this one is still on its way.
+        o.comeBack()
+
+        assertTrue(o.stepAside())
+
+        assertEquals(0f, o.root.alpha)
+        settle()
+        assertEquals("the fade it cut short did not go on", 0f, o.root.alpha)
+        o.comeBack()
+        settle()
+        assertEquals(1f, o.root.alpha)
+        assertEquals(0f, o.panel.translationY)
+        close(o)
+    }
+
+    // The exit's slide ends in the dismissal, and a slide started over it
+    // would drop that. Mutation: the return takes the panel from the exit,
+    // and the sheet stays up, closing for ever, with every close refused.
+    @Test fun `coming back to a sheet on its way out leaves the exit to finish`() {
+        val o = open(screen, text(2), text(2))
+        o.stepAside()
+        o.animateOutAndDismiss()
+
+        o.comeBack()
+        settle()
+
+        assertTrue("the exit ran to its end", o.dismissed)
+        assertEquals(listOf(CaptureResultOverlay.DismissReason.USER), dismissals)
+    }
+
     // Mutations: the sheet's sentence card leaves the Ask section's answer
     // out; heads a lone answer with its question; puts it after the words.
     @Test fun `the sheet's sentence card starts its note with the Ask answer, as it is alone and ahead of its explained words under its question`() {

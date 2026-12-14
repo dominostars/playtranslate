@@ -1707,6 +1707,12 @@ class CaptureResultOverlay(
      * once as a sheet does for a page ([dismissForPage]): the page cancels
      * the restart that close would have made, and no sheet comes back that
      * the user was closing.
+     *
+     * Aside, the sheet draws nothing ([root]'s alpha, which nothing else
+     * writes): the frame its window holds while it is off the screen is an
+     * empty one, so the window can be shown again before the first frame of
+     * the return ([comeBack]) is drawn without the sheet standing in its
+     * place for that frame.
      */
     fun stepAside(): Boolean {
         if (dismissed) return false
@@ -1725,16 +1731,37 @@ class CaptureResultOverlay(
         }
         steppedAside = true
         sheetHost.setAside(root, true)
+        // A return still fading in ends here, or it would go on to draw
+        // the sheet in full under the page.
+        root.animate().cancel()
+        root.alpha = 0f
         return true
     }
 
     /** The page the sheet stepped aside for is closed by the user: the
-     *  sheet is on the screen again, as it is now. A no-op for a sheet that
-     *  did not step aside, or that was dismissed meanwhile. */
+     *  sheet is on the screen again, as it is now. It comes in quickly
+     *  rather than at once: everything it draws (the boxes over the game,
+     *  the mode pill and the edge glow with the panel) fades in while the
+     *  panel rises from the bottom edge, the way it first came up. An exit
+     *  under way keeps the panel, whose slide ends in the dismissal. A
+     *  no-op for a sheet that did not step aside, or that was dismissed
+     *  meanwhile. */
     fun comeBack() {
         if (dismissed || !steppedAside) return
         steppedAside = false
         sheetHost.setAside(root, false)
+        root.animate()
+            .alpha(1f)
+            .setDuration(RETURN_DURATION_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+        if (animatingOut) return
+        panel.translationY = panelHeightPx.toFloat()
+        panel.animate()
+            .translationY(0f)
+            .setDuration(RETURN_DURATION_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
     }
 
     /** The host tears the sheet down (a newer capture, a live start, its own
@@ -4523,6 +4550,9 @@ class CaptureResultOverlay(
         /** Slide back from a swipe-away that didn't reach its threshold. */
         const val SPRING_BACK_MS = 150L
         const val ENTER_DURATION_MS = 280L
+        /** The sheet's way back from behind a page ([comeBack]): shorter
+         *  than its entrance, the page's own closing fade having just run. */
+        const val RETURN_DURATION_MS = 180L
         const val EXIT_DURATION_MS = 200L
         const val HEIGHT_DURATION_MS = 240L
     }
