@@ -393,15 +393,6 @@ class AskSectionBinder(
         questionField.clearFocus()
     }
 
-    /** The "+" of the sheet this one was rebuilt in place of: a sheet over
-     *  a game steps aside for the editor's page, and the question written
-     *  there is this binder's to ask ([askCreated]), now if it is saved
-     *  already. */
-    fun resumeCreate(request: String) {
-        pendingCreate = request
-        askCreated()
-    }
-
     /** What a controller cursor can reach here, in visual order, and only
      *  what is on screen: the header's (its pill or the Text size, then the
      *  eye), then
@@ -618,8 +609,8 @@ class AskSectionBinder(
     }
 
     /** Ask the question saved for this section's "+", if one has been: it
-     *  is taken from the store once, by the request this binder made or
-     *  was handed ([resumeCreate]). Only with a model to ask: with none the
+     *  is taken from the store once, by the request this binder made.
+     *  Only with a model to ask: with none the
      *  question is saved all the same, and its chip explains at a tap as
      *  every chip does, where an alert raised now would go up on the
      *  editor's page as it closes. */

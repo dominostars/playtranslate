@@ -36,8 +36,8 @@ import kotlinx.coroutines.launch
  * is pushed in-window ([AnkiEditorPage]), and so is the Anki page while
  * the chosen Anki app is not ready; only a one-tap send that finds its
  * card type unmapped leaves for the review Activity — the workspace
- * dismisses first (programmatically, so no stashed capture sheet re-shows
- * underneath the launched activity).
+ * dismisses first (programmatically, so no capture sheet that stepped aside
+ * for it comes back underneath the launched activity).
  */
 class WorkspaceWordDetailPage(
     private val word: String,
@@ -345,8 +345,8 @@ class WorkspaceWordDetailPage(
      *  unmapped. The workspace is torn down PROGRAMMATICALLY first
      *  ([com.playtranslate.OverlayUiController.dismissWorkspace]) — its
      *  overlay window would otherwise sit above the launched activity, and
-     *  a USER-dismissal path would re-show a stashed capture sheet under
-     *  it for the same reason. */
+     *  a USER-dismissal path would bring a capture sheet that stepped aside
+     *  for the workspace back under it for the same reason. */
     private fun launchWordAnkiReview(args: WordDetailBinder.WordAnkiArgs) {
         val host = hostRef ?: return
         val ctx = host.ctx

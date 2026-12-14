@@ -336,92 +336,374 @@ class CapturePauseFunnelsTest {
         assertFalse("no restart after the page", liveOrStarting())
     }
 
-    @Test fun `a sheet that stepped aside for the saved-question editor comes back however long the writing took, and takes the question written`() {
-        capture()
-        val sheet = panel() as com.playtranslate.ui.CaptureResultOverlay
-        // The Ask section's "+": the editor's page takes the screen, and
-        // the sheet hands over its result with the request of the new
-        // question.
-        sheet.onNavigateToAskEditor!!(result(), null, "the-sheets-request")
-        settle()
-        assertNull("the sheet stepped aside", panel())
+    // ── a page of the workspace: the sheet steps aside, alive ────────────
 
-        // A question takes longer to write than a word's page is waited for.
-        val written = com.playtranslate.ask.AskPresets.save(
-            ctx, prefs, id = null, title = "Nuance", question = "What is implied?",
-            createRequest = "the-sheets-request",
-        )
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
-
-        controller().onCaptureDetailBackPressed(Display.DEFAULT_DISPLAY)
-        settle()
-        assertNotNull("shown again", panel())
-        assertNull(
-            "its Ask section took the question written under its request: ${written.title}",
-            com.playtranslate.ask.AskPresets.takeCreated("the-sheets-request"),
-        )
-    }
-
-    // Allowing access and picking a deck takes longer than a look at a word,
-    // and the user comes back for the card they were after. Mutation: the
-    // Anki page's stash expires, as a word page's does.
-    @Test fun `a sheet that stepped aside for the Anki page comes back however long the set-up took, ready to step aside again`() {
-        capture()
-        val sheet = panel() as com.playtranslate.ui.CaptureResultOverlay
-        sheet.onNavigateToAnkiSetup!!(result(), null)
-        settle()
-        assertNull("the sheet stepped aside", panel())
-
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
-
-        controller().onCaptureDetailBackPressed(Display.DEFAULT_DISPLAY)
-        settle()
-        val back = panel() as com.playtranslate.ui.CaptureResultOverlay?
-        assertNotNull("shown again", back)
-        assertNotNull("and wired for a second visit to the page", back!!.onNavigateToAnkiSetup)
-    }
-
-    // The workspace header's open-in-full button (2026-12-01): the page's
-    // screen in the app takes over, and Back from it returns to the game.
-    // Mutations: the sheet's stash outlives the page's move to the app;
-    // the workspace stays up under the app's screen.
-    @Test fun `a sheet that stepped aside for a page stays gone once the page opens in the app`() {
-        capture()
-        val sheet = panel() as com.playtranslate.ui.CaptureResultOverlay
-        // The stash that never expires, so nothing but the open in the app
-        // can be what drops it.
-        sheet.onNavigateToAnkiSetup!!(result(), null)
-        settle()
-        var launched = 0
+    /** A page of the floating workspace with nothing on it. */
+    private class BarePage(private val inApp: (() -> Unit)? = null) : com.playtranslate.ui.WorkspacePage {
         var destroyed = false
-        val page = object : com.playtranslate.ui.WorkspacePage {
-            override fun title(ctx: Context): CharSequence = "Page"
-            override fun onCreateView(
-                ctx: Context, parent: android.view.ViewGroup, host: com.playtranslate.ui.WorkspaceHost,
-            ): android.view.View = android.view.View(ctx)
-            override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = { launched++ }
-            override fun onDestroy() { destroyed = true }
-        }
+        override fun title(ctx: Context): CharSequence = "Page"
+        override fun onCreateView(
+            ctx: Context, parent: android.view.ViewGroup, host: com.playtranslate.ui.WorkspaceHost,
+        ): android.view.View = android.view.View(ctx)
+        override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = inApp
+        override fun onDestroy() { destroyed = true }
+    }
+
+    private fun sheet() = panel() as com.playtranslate.ui.CaptureResultOverlay
+    private fun workspace(): com.playtranslate.ui.OverlayWorkspace? = field("workspace")
+
+    /** [page] takes the screen from the sheet as each of the sheet's page
+     *  routes has it: the page presented first, then the sheet told. */
+    private fun pageOverSheet(page: com.playtranslate.ui.WorkspacePage = BarePage()): com.playtranslate.ui.CaptureResultOverlay {
+        val sheet = sheet()
         assertTrue(controller().openWorkspace(Display.DEFAULT_DISPLAY) { page })
+        sheet.onStepAsideForPage!!()
         settle()
-        val workspace = field<com.playtranslate.ui.OverlayWorkspace>("workspace")
+        return sheet
+    }
+
+    /** The user's own close of the workspace, after its exit. */
+    private fun closeWorkspaceByUser() {
+        workspace()!!.animateOutAndDismiss()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        assertNull("the workspace is gone", workspace())
+    }
+
+    /** The sheet's window, as the window manager has it. */
+    private fun windowOf(sheet: com.playtranslate.ui.CaptureResultOverlay): android.view.WindowManager.LayoutParams {
+        val root = com.playtranslate.ui.CaptureResultOverlay::class.java.getDeclaredField("root")
+            .apply { isAccessible = true }.get(sheet) as android.view.View
+        return root.layoutParams as android.view.WindowManager.LayoutParams
+    }
+
+    // The round trip a card's editor makes: the sheet is not taken down and
+    // built again, it is the same sheet, off the screen meanwhile and with
+    // no clock on it. Mutations: the workspace's close brings nothing back;
+    // the sheet is ended as it steps aside; the page does not settle what
+    // the capture took; the window stays on the screen, or touchable, while
+    // aside.
+    @Test fun `a sheet that stepped aside for a page is the same sheet again at the user's close, however long the page was up, and owes nothing`() {
+        running()
+        capture()
+        val sheet = pageOverSheet()
+
+        assertSame("still the capture over the game", sheet, panel())
+        assertTrue(sheet.steppedAside)
+        assertNull("cancelled with the page", record())
+        assertFalse(liveOrStarting())
+        val aside = windowOf(sheet)
+        assertEquals("off the screen", 0f, aside.alpha)
+        assertTrue(aside.flags and android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+        assertTrue(aside.flags and android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
+
+        // A card takes longer to make than a word's page is waited for.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
+        closeWorkspaceByUser()
+
+        assertSame("the same sheet", sheet, panel())
+        assertFalse(sheet.steppedAside)
+        val back = windowOf(sheet)
+        assertEquals("on the screen", 1f, back.alpha)
+        assertEquals(0, back.flags and android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        closeByUser()
+        assertFalse("no restart after the page", liveOrStarting())
+    }
+
+    // Every end of a workspace that is not the user's close of it: a turn of
+    // its display, a page that leaves for a screen of the app, the gear.
+    // Mutation: the sheet stays behind, out of sight, and a later close of
+    // any workspace puts it on the screen.
+    @Test fun `a workspace taken down by anything but the user's close ends the sheet that stepped aside for it`() {
+        capture()
+        pageOverSheet()
+
+        controller().dismissWorkspace()
+        settle()
+
+        assertNull("ended with its page", panel())
+        assertTrue(controller().openWorkspace(Display.DEFAULT_DISPLAY) { BarePage() })
+        settle()
+        closeWorkspaceByUser()
+        assertNull("no later close brings it back", panel())
+    }
+
+    // Mutation: the sheet is handed on to the workspace that took the
+    // page's place, whose close then shows it.
+    @Test fun `another workspace taking the page's place ends the sheet aside`() {
+        capture()
+        pageOverSheet()
+
+        assertTrue(controller().openWorkspace(Display.DEFAULT_DISPLAY) { BarePage() })
+        settle()
+
+        assertNull(panel())
+        closeWorkspaceByUser()
+        assertNull("its close shows no sheet", panel())
+    }
+
+    // The header's open-in-full button (2026-12-01): the page's screen in
+    // the app takes over, and Back from it stays in the app. Mutations: the
+    // sheet aside outlives the page's move to the app; the workspace stays
+    // up under the app's screen.
+    @Test fun `a sheet that stepped aside for a page is ended once the page opens in the app`() {
+        capture()
+        var launched = 0
+        val page = BarePage(inApp = { launched++ })
+        pageOverSheet(page)
         val button = com.playtranslate.ui.OverlayWorkspace::class.java.getDeclaredField("openInAppBtn")
-            .apply { isAccessible = true }.get(workspace) as android.view.View
+            .apply { isAccessible = true }.get(workspace()) as android.view.View
 
         button.performClick()
         settle()
 
         assertEquals(1, launched)
-        assertTrue("the workspace went with its page", destroyed)
-        assertNull(field<Any?>("workspace"))
-        assertNull("its close shows no sheet again", panel())
-
-        controller().onCaptureDetailBackPressed(Display.DEFAULT_DISPLAY)
-        settle()
-        assertNull("nor does a Back that comes later", panel())
+        assertTrue("the workspace went with its page", page.destroyed)
+        assertNull(workspace())
+        assertNull("and the sheet with it", panel())
     }
 
-    @Test fun `a sheet that stepped aside for a word's page still stays gone after its wait`() {
+    // The capture hotkey with the sheet aside under a page: a press is a
+    // capture, as it was when a page's sheet was taken down, not the close
+    // of a sheet nobody sees. Mutations: the press closes the sheet aside
+    // and stops there; the page's close puts the old sheet over the new.
+    @Test fun `a capture while the sheet is aside takes its place, and the page's close leaves the new sheet as it is`() {
+        capture()
+        val old = pageOverSheet()
+
+        capture()
+        val now = sheet()
+
+        assertNotSame("a new capture's sheet", old, now)
+        assertFalse(now.steppedAside)
+        closeWorkspaceByUser()
+        assertSame(now, panel())
+        assertFalse(now.steppedAside)
+    }
+
+    // Tap-to-lookup's press with the sheet aside under a page is a capture
+    // in Definitions, as it was when a page's sheet was taken down: it does
+    // not switch the mode of a sheet nobody sees. Mutation: the press
+    // switches the sheet aside in place and captures nothing.
+    @Test fun `tap-to-lookup pressed while the sheet is aside captures, and leaves the sheet aside's mode alone`() {
+        capture()
+        val old = pageOverSheet()
+        assertEquals(OverlayMode.TRANSLATION, old.overlayMode)
+
+        controller().toggleTapToLookupForDisplay(Display.DEFAULT_DISPLAY)
+        settle()
+
+        assertEquals("not switched out of sight", OverlayMode.TRANSLATION, old.overlayMode)
+        assertNotSame("a capture took its place", old, panel())
+        assertEquals(OverlayMode.DEFINITIONS, sheet().overlayMode)
+    }
+
+    // The hotkey's own display is what it captures with no sheet on the
+    // screen, and a sheet aside is not on the screen, wherever it is.
+    // Mutation: the press goes to the display of the sheet aside.
+    @Test fun `the tap-to-lookup hotkey with a sheet aside on another display captures its own display`() {
+        val other = ShadowDisplayManager.addDisplay("w640dp-h480dp")
+        OverlayUiController::class.java
+            .getDeclaredMethod("captureCurrentRegionForDisplay", Int::class.java, OverlayMode::class.java)
+            .apply { isAccessible = true }.invoke(controller(), other, null)
+        settle()
+        assertEquals("the sheet is on the other display", other, controller().captureDisplayIdForTest)
+        pageOverSheet()
+
+        controller().toggleTapToLookupForDisplay(Display.DEFAULT_DISPLAY)
+        settle()
+
+        assertEquals(Display.DEFAULT_DISPLAY, controller().captureDisplayIdForTest)
+    }
+
+    // Aside, a sheet has only a workspace's end to bring it back or end it:
+    // with none up it does not step aside. Mutation: it goes off the
+    // screen with nothing left to show it again.
+    @Test fun `told to step aside with no page up, the sheet stays on the screen and keeps what it took`() {
+        running()
+        capture()
+        val sheet = sheet()
+
+        sheet.onStepAsideForPage!!()
+        settle()
+
+        assertFalse(sheet.steppedAside)
+        assertEquals(1f, windowOf(sheet).alpha)
+        assertNotNull("its record stands", record())
+    }
+
+    // The sheet's own Anki pill, pressed: the card's editor is a page of
+    // the workspace over the game, and the sheet steps aside for it where
+    // it used to be taken down and rebuilt. Mutation: the pill's page takes
+    // the sheet down.
+    @Test fun `the sheet's Anki pill opens the card's editor over the game and the sheet steps aside for it`() {
+        com.playtranslate.ui.makeAnkiReadyForTest(ctx as android.app.Application)
+        capture()
+        val sheet = sheet()
+        com.playtranslate.ui.CaptureResultOverlay::class.java
+            .getDeclaredMethod("bindResult", TranslationResult::class.java)
+            .apply { isAccessible = true }.invoke(sheet, result())
+        settle()
+        val pill = com.playtranslate.ui.CaptureResultOverlay::class.java.getDeclaredField("ankiPill")
+            .apply { isAccessible = true }.get(sheet) as android.view.View
+
+        pill.performClick()
+        settle()
+
+        assertTrue(
+            "the sentence card's editor is the page up",
+            workspace()!!.topPageForTest() is com.playtranslate.ui.AnkiSentenceEditorPage,
+        )
+        assertSame(sheet, panel())
+        assertTrue(sheet.steppedAside)
+        closeWorkspaceByUser()
+        assertSame(sheet, panel())
+        assertFalse(sheet.steppedAside)
+    }
+
+    // Aside, the sheet is still the capture over the game, so what ends a
+    // capture that is showing ends it: one row of the table stands for all
+    // of them here, since they share the one path. Mutation: an ending
+    // spares a sheet that is aside.
+    @Test fun `a change of the game language ends a sheet that is aside, and the page's close brings nothing back`() {
+        capture()
+        pageOverSheet()
+
+        prefs.sourceLang = "es"
+        settle()
+
+        assertNull(panel())
+        workspace()?.let { closeWorkspaceByUser() }
+        assertNull(panel())
+    }
+
+    // Mutation: auto-translate starts under a page and the page's close
+    // puts the capture's sheet over the running session.
+    @Test fun `auto-translate starting ends a sheet that is aside`() {
+        capture()
+        pageOverSheet()
+
+        svc().startLive()
+        settle()
+
+        assertNull(panel())
+        workspace()?.let { closeWorkspaceByUser() }
+        assertNull(panel())
+        svc().stopLive()
+    }
+
+    // The sheet's boxes are the old layout's, aside as on the screen, and
+    // the page is laid out for it too: both go. Mutation: the sheet aside
+    // outlives the turn and comes back over a screen of another shape.
+    @Test fun `a turn of the display ends a sheet that is aside, with the page it stepped aside for`() {
+        controller().attach()
+        capture()
+        pageOverSheet()
+
+        ShadowDisplayManager.changeDisplay(Display.DEFAULT_DISPLAY, "+land")
+        settle()
+
+        assertNull("the page went with the turn", workspace())
+        assertNull("and the sheet aside", panel())
+    }
+
+    // A one-tap from the sheet's lens whose card type needs mapping opens
+    // the editor once its send is back, which can be after the sheet was
+    // closed. Mutations: the closed sheet is marked aside; the capture that
+    // is up now is the one stepped aside, or pays for it.
+    @Test fun `a page that opens late, for a sheet closed since, steps nothing aside`() {
+        capture()
+        val closed = sheet()
+        val late = closed.onStepAsideForPage!!
+        closeByUser()
+        capture()
+        val up = sheet()
+        assertTrue(controller().openWorkspace(Display.DEFAULT_DISPLAY) { BarePage() })
+
+        late()
+        settle()
+
+        assertFalse(closed.steppedAside)
+        assertSame(up, panel())
+        assertFalse(up.steppedAside)
+        assertNotNull("what the capture up took is still its own", record())
+    }
+
+    // The Ask section's "+": the saved-question editor is a page of the
+    // workspace, and the question written there is asked by the sheet that
+    // stepped aside, which hears the store while it is aside. Mutations: the
+    // sheet is taken down for the editor; aside, it no longer hears the
+    // store, and the question waits unasked.
+    @Test fun `a question saved in the editor while the sheet is aside is taken by that sheet`() {
+        capture()
+        val sheet = sheet()
+        com.playtranslate.ui.CaptureResultOverlay::class.java
+            .getDeclaredMethod("bindResult", TranslationResult::class.java)
+            .apply { isAccessible = true }.invoke(sheet, result())
+        settle()
+        val root = com.playtranslate.ui.CaptureResultOverlay::class.java.getDeclaredField("root")
+            .apply { isAccessible = true }.get(sheet) as android.view.ViewGroup
+        val plus = root.findWithDescription(ctx.getString(R.string.cd_ask_add_question))
+        assertNotNull("the Ask section's plus", plus)
+
+        plus!!.performClick()
+        settle()
+
+        assertSame("aside for the editor's page, not taken down", sheet, panel())
+        assertTrue(sheet.steppedAside)
+        val request = workspace()!!.topPageForTest().let { page ->
+            val edit = page.javaClass.getDeclaredField("request").apply { isAccessible = true }.get(page)
+                as com.playtranslate.ask.AskPresetEdit
+            edit.createRequest!!
+        }
+        // A question takes longer to write than a word's page is waited for.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
+        val written = com.playtranslate.ask.AskPresets.save(
+            ctx, prefs, id = null, title = "Nuance", question = "What is implied?", createRequest = request,
+        )
+        settle()
+
+        assertNull(
+            "the sheet's Ask section took the question written under its request: ${written.title}",
+            com.playtranslate.ask.AskPresets.takeCreated(request),
+        )
+        closeWorkspaceByUser()
+        assertSame(sheet, panel())
+    }
+
+    private fun android.view.View.findWithDescription(text: String): android.view.View? {
+        if (contentDescription?.toString() == text) return this
+        if (this is android.view.ViewGroup) {
+            for (i in 0 until childCount) getChildAt(i).findWithDescription(text)?.let { return it }
+        }
+        return null
+    }
+
+    private fun com.playtranslate.ui.OverlayWorkspace.topPageForTest(): com.playtranslate.ui.WorkspacePage {
+        val stack = com.playtranslate.ui.OverlayWorkspace::class.java.getDeclaredField("stack")
+            .apply { isAccessible = true }.get(this) as List<*>
+        val entry = stack.last()!!
+        return entry.javaClass.getDeclaredField("page").apply { isAccessible = true }.get(entry)
+            as com.playtranslate.ui.WorkspacePage
+    }
+
+    // ── the detail Activity: the sheet is stashed, and waited for ────────
+
+    // A workspace's close is no detail screen's Back: a sheet stashed for
+    // the Activity is that screen's to bring back. Mutation: any workspace
+    // the user closes shows a stashed sheet.
+    @Test fun `a workspace's close shows no sheet stashed for the detail screen`() {
+        capture()
+        controller().stashCaptureOverlayForReshow(Display.DEFAULT_DISPLAY, result(), CaptureService.DEFAULT_REGION)
+        settle()
+        assertTrue(controller().openWorkspace(Display.DEFAULT_DISPLAY) { BarePage() })
+        settle()
+
+        closeWorkspaceByUser()
+
+        assertNull(panel())
+    }
+
+    @Test fun `a sheet stashed for the detail screen still stays gone after its wait`() {
         capture()
         controller().stashCaptureOverlayForReshow(Display.DEFAULT_DISPLAY, result(), CaptureService.DEFAULT_REGION)
         settle()

@@ -510,7 +510,10 @@ class AnkiEditorPage(private val args: Bundle) : WorkspacePage {
             builder.showInParent(host.modalLayer)
         }
 
-        override fun dismiss() = host.dismiss()
+        // The card was sent: the editor goes, and what it was opened from
+        // comes back (the page beneath, or the surface that stepped aside
+        // for this workspace).
+        override fun dismiss() = host.finish(this@AnkiEditorPage)
     }
 }
 
@@ -789,7 +792,8 @@ class AnkiSentenceEditorPage(
             presentAlert = { it.showInParent(host.modalLayer) },
             onSuccess = {
                 shortfallRes?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() }
-                host.dismiss()
+                // The editor goes, and what it was opened from comes back.
+                host.finish(this)
             },
             onRestore = { sendButton?.setLoading(false) },
         )
@@ -832,8 +836,8 @@ class AnkiSentenceEditorPage(
  *  pages. The app's permission, and RECORD_AUDIO for the audio switch,
  *  leave the window through the parked trampoline; Download leaves the
  *  game for a store or a release page, so it closes the workspace first,
- *  programmatically: a sheet stashed under this page must not come back
- *  over the store. */
+ *  programmatically: a sheet that stepped aside for this page must not
+ *  come back over the store. */
 class AnkiSettingsPage : WorkspacePage {
 
     private var pageScope: CoroutineScope? = null

@@ -190,6 +190,57 @@ class SourceLensAnkiNotesTest {
         assertEquals("The one doing the eating.", review!!.extras!!.getAnkiNotes())
     }
 
+    // ── What took the screen, said to the lens's owner ────────────────────
+
+    // A capture sheet steps aside for a page of the workspace and comes
+    // back when it closes, a saved card included; for an Activity it is
+    // stashed (a word's detail) or closed (a card). Mutations: the editor's
+    // page is reported as a card's Activity, and the sheet goes for good;
+    // the detail's page is reported as its Activity, and the sheet is taken
+    // down and rebuilt; an Activity is reported as a page, and a sheet
+    // steps aside for a screen that never tells it to come back.
+    @Test
+    fun `a row's Anki button reports a page where the workspace presents`() {
+        val kinds = mutableListOf<SourceLensActions.LaunchKind>()
+        show(WorkspaceRoute.PushInto(pushingHost(mutableListOf())), launched = { kinds += it })
+
+        tap("猫", DefAction.TRAILING)
+
+        assertEquals(listOf(SourceLensActions.LaunchKind.Page), kinds)
+    }
+
+    @Test
+    fun `a row's open reports a page where the workspace presents`() {
+        val kinds = mutableListOf<SourceLensActions.LaunchKind>()
+        show(WorkspaceRoute.PushInto(pushingHost(mutableListOf())), launched = { kinds += it })
+
+        pastDebounce()
+        tap("猫", DefAction.OPEN)
+
+        assertEquals(listOf(SourceLensActions.LaunchKind.Page), kinds)
+    }
+
+    @Test
+    fun `a row's Anki button reports a card's Activity where no workspace presents`() {
+        val kinds = mutableListOf<SourceLensActions.LaunchKind>()
+        show(WorkspaceRoute.None, launched = { kinds += it })
+
+        tap("猫", DefAction.TRAILING)
+
+        assertEquals(listOf(SourceLensActions.LaunchKind.Anki), kinds)
+    }
+
+    @Test
+    fun `a row's open reports the detail's Activity where no workspace presents`() {
+        val kinds = mutableListOf<SourceLensActions.LaunchKind>()
+        show(WorkspaceRoute.None, launched = { kinds += it })
+
+        pastDebounce()
+        tap("猫", DefAction.OPEN)
+
+        assertEquals(listOf(SourceLensActions.LaunchKind.Detail), kinds)
+    }
+
     // ── The chosen Anki app not ready ─────────────────────────────────────
 
     // Mutations: the lens stays up beside the page; the host is told a
@@ -204,7 +255,7 @@ class SourceLensAnkiNotesTest {
         tap("猫", DefAction.TRAILING)
 
         assertEquals(true, pushed.single() is AnkiSettingsPage)
-        assertEquals(listOf(SourceLensActions.LaunchKind.AnkiSetup), kinds)
+        assertEquals(listOf(SourceLensActions.LaunchKind.Page), kinds)
         assertEquals("the lens stepped aside", false, lens.isInteractive)
         assertNull("no Activity beside the page", shadowOf(app as Application).nextStartedActivity)
     }

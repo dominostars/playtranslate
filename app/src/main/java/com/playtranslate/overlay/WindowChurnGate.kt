@@ -212,11 +212,7 @@ object WindowChurnGate {
         val defuseSeq = deliverySeqClock?.invoke() ?: SEQ_UNKNOWN
         val originalAlpha = params.alpha
         val originalFlags = params.flags
-        params.alpha = 0f
-        params.flags = (params.flags
-            or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) and
-            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH.inv()
+        params.makeInert()
         try {
             wm.updateViewLayout(view, params)
         } catch (_: Exception) {
@@ -454,4 +450,20 @@ object WindowChurnGate {
         else anchors.max()
 
     private const val TAG = "WindowChurnGate"
+}
+
+/**
+ * Take a window off the screen while its surface stays: alpha 0, so
+ * SurfaceFlinger stops compositing it, no touches, no focus and no
+ * outside-touch callbacks. What a removed window is until the gate destroys
+ * it ([WindowChurnGate.removeWindow]), and what a window hidden without
+ * being removed is until it is shown again ([OverlayHost.setWindowHidden]):
+ * one state, so one writer of it.
+ */
+internal fun WindowManager.LayoutParams.makeInert() {
+    alpha = 0f
+    flags = (flags
+        or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) and
+        WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH.inv()
 }

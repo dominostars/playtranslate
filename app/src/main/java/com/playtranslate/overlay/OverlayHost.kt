@@ -79,6 +79,13 @@ class OverlayHost(
          *  size, or the host places it. */
         val followsEnvironment: Boolean
             get() = pinned || placement is OverlayPlacement.Placed
+
+        /** The alpha this window comes back to, while it is hidden without
+         *  being removed ([setWindowHidden]); null while it is not. */
+        internal var hiddenAlpha: Float? = null
+
+        /** Hidden without being removed ([setWindowHidden]). */
+        val hidden: Boolean get() = hiddenAlpha != null
     }
 
     private val overlayWindows = mutableListOf<OverlayHandle>()
@@ -721,6 +728,63 @@ class OverlayHost(
     }
 
     /**
+     * Take the registered window of [view] off the screen without removing
+     * it, or put it back: for a surface that steps aside for another and
+     * comes back as it was (the capture sheet under a page of the floating
+     * workspace). Hidden, it is what a removed window is until the gate
+     * destroys it ([makeInert]): nothing composited, no touches, no keys,
+     * no outside-touch callbacks, and its surface kept. The surface is the
+     * point. Hiding the root view instead would release it, here beside the
+     * other surface's being created, which is what [WindowChurnGate] keeps
+     * apart; and a window left at its alpha, only untouchable, blocks the
+     * touches meant for another app's window under it on Android 12 and up
+     * (a permission prompt).
+     *
+     * Shown again, the window gets the alpha it had. Its flags are the
+     * caller's, which sets its own on the params before this call (the
+     * hide set three and cannot know what they were for).
+     *
+     * This is a third writer of a window's alpha beside a clean capture's
+     * blanking and the gate, so its place among them is settled here:
+     *  - a capture that starts while the window is hidden leaves it alone
+     *    ([prepareForCleanCapture] skips a window at alpha 0);
+     *  - a capture that blanked the window before it was hidden leaves it
+     *    hidden when it restores ([restoreAfterCapture]), and the alpha the
+     *    window comes back to is the one that capture found, not its blank;
+     *  - a window shown again while a capture of its display is in flight
+     *    stays blanked and comes back with that capture, as a window added
+     *    meanwhile does ([addOverlayWindow]);
+     *  - a window removed while hidden goes through the gate as one that
+     *    composited nothing.
+     * A view that is not registered, or already as asked: nothing.
+     */
+    fun setWindowHidden(view: View, hidden: Boolean) {
+        val handle = overlayWindows.firstOrNull { it.view === view } ?: return
+        if (handle.hidden == hidden) return
+        val params = handle.params
+        val inFlight = capturesInFlight[handle.displayId].orEmpty()
+        val blankedBy = inFlight.firstOrNull { capture -> capture.saved.any { it.handle === handle } }
+        if (hidden) {
+            handle.hiddenAlpha =
+                blankedBy?.saved?.first { it.handle === handle }?.originalAlpha ?: params.alpha
+            params.makeInert()
+        } else {
+            val back = checkNotNull(handle.hiddenAlpha)
+            handle.hiddenAlpha = null
+            val joins = blankedBy ?: inFlight.lastOrNull()
+            if (joins == null) {
+                params.alpha = back
+            } else if (blankedBy == null) {
+                joins.saved.add(SavedHandle(handle, back))
+            }
+        }
+        try {
+            handle.wm.updateViewLayout(view, params)
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
      * A window placed as [OverlayPlacement.Content] is up on [displayId]:
      * one of the surfaces the user works in over the game (a popover, the
      * word lens, the floating workspace, an alert, the capture sheet). Each
@@ -797,8 +861,10 @@ class OverlayHost(
      * it shoots.
      *
      * Skips handles already at alpha=0 — they belong to a concurrent in-flight
-     * capture that hasn't restored yet. Including them would let our restore
-     * re-show overlays another capture still needs hidden.
+     * capture that hasn't restored yet, or are hidden without being removed
+     * ([setWindowHidden]). Including them would let our restore re-show
+     * overlays another capture still needs hidden, or one that is to stay
+     * hidden.
      */
     fun prepareForCleanCapture(displayId: Int): OverlayState {
         // First what the blanking cannot reach: windows a registered view put
@@ -895,6 +961,14 @@ class OverlayHost(
             if (overlayWindows.none { it.view === saved.handle.view }) {
                 saved.handle.params.alpha = saved.originalAlpha
                 WindowChurnGate.correctSnapshotAlpha(saved.handle.view, saved.originalAlpha)
+                continue
+            }
+            // Hidden since this capture blanked it ([setWindowHidden]): it
+            // stays off the screen, and its own show gives it the alpha this
+            // capture found. Only the empty frame the blank asked of it is
+            // undone, or it would come back drawing nothing.
+            if (saved.handle.hidden) {
+                CompositorAck.show(saved.handle.view)
                 continue
             }
             saved.handle.params.alpha = saved.originalAlpha

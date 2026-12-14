@@ -96,6 +96,7 @@ class WorkspaceLookupPageTest {
         override fun push(page: WorkspacePage) { pushed += page }
         override fun pop() = Unit
         override fun dismiss() = Unit
+        override fun finish(page: WorkspacePage) = Unit
         override fun setTitle(title: CharSequence) { titles += title }
         override fun setHeaderView(view: View?) { header = view; headerWrites++ }
         override fun setImeMode(wantsIme: Boolean) = Unit

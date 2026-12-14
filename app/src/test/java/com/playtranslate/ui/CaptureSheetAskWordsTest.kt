@@ -1047,7 +1047,11 @@ class CaptureSheetAskWordsTest {
             }
             assertEquals("a double tap", "here", selected())
             assertTrue("the app's bar, at a double tap", bar()?.isShowing == true)
-            bar()?.finish()
+            // The bar is a window of its own: the sheet stepping aside for
+            // a page takes it down, or it would stay up over the page.
+            val up = bar()!!
+            o.stepAside()
+            assertFalse("the bar went with the sheet", up.isShowing)
         } finally {
             FullScreenKeyboard.on = false
         }
@@ -1443,28 +1447,200 @@ class CaptureSheetAskWordsTest {
         }
     }
 
-    // The Anki page as a workspace page, where a card was asked for: the
-    // sheet steps aside into the stash that waits for it. Mutations: the
-    // sheet treats it as a card's editor and goes for good; it takes the
-    // word page's stash, which expires.
-    @Test fun `told the Anki page took the screen as a page, the sheet hands its result to the set-up stash and no other`() {
+    // A page of the workspace took the screen (a word's page, a card's
+    // editor, the Anki page where a card was asked for): the sheet has its
+    // host step it aside, and hands its result to no stash. Mutations: the
+    // sheet treats a page as a card's Activity and goes for good; it takes
+    // the detail Activity's stash, which expires.
+    @Test fun `told a page of the workspace took the screen, the sheet asks to step aside and stashes nothing`() {
         val shown = result(text(2), text(2))
         val o = open(screen, shown, askHidden = true, wordsHidden = false) { sheet ->
-            sheet.onNavigateToDetail = { _, _ -> fail("a word page's stash") }
+            sheet.onNavigateToDetail = { _, _ -> fail("the detail Activity's stash") }
         }
-        val stashed = mutableListOf<TranslationResult>()
-        o.onNavigateToAnkiSetup = { r, _ -> stashed += r }
+        var asked = 0
+        o.onStepAsideForPage = { asked++ }
         val launched = CaptureResultOverlay::class.java
             .getDeclaredMethod("onWordPageLaunched", SourceLensActions.LaunchKind::class.java)
             .apply { isAccessible = true }
 
-        launched.invoke(o, SourceLensActions.LaunchKind.AnkiSetup)
+        launched.invoke(o, SourceLensActions.LaunchKind.Page)
 
-        assertEquals(listOf(shown), stashed)
+        assertEquals(1, asked)
 
-        // A card's editor is no set-up: the sheet is done with.
+        // A card's Activity is no page: the sheet is done with.
         launched.invoke(o, SourceLensActions.LaunchKind.Anki)
-        assertEquals("the editor stashes nothing", 1, stashed.size)
+        assertEquals("the Activity asks nothing", 1, asked)
+    }
+
+    // ── The sheet aside for a page of the workspace ──────────────────────
+
+    // Aside, the window is off the screen and takes no touch and no key,
+    // and stays so whatever the sheet asks of its focus meanwhile; back, it
+    // has what was asked last. Mutations: the window keeps its alpha; a
+    // focus policy applied while aside makes the hidden window take the
+    // keys; back, the window stays hidden, or comes back with no key focus.
+    @Test fun `aside, the sheet's window is off the screen and takes no key whatever is asked of it, and back it takes them again`() {
+        attachPad()
+        val o = open(screen, text(2), text(2)) { it.controllerNavEnabled = true }
+        assertTrue("a controller's keys are the sheet's", takesKeyFocus(windowParams(o)))
+
+        assertTrue(o.stepAside())
+
+        assertTrue(o.steppedAside)
+        val aside = windowParams(o)
+        assertEquals(0f, aside.alpha)
+        assertFalse(takesKeyFocus(aside))
+        assertTrue(aside.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+        // The sheet's one writer of its focus, run while it is aside.
+        CaptureResultOverlay::class.java.getDeclaredMethod("applyWindowFocusPolicy")
+            .apply { isAccessible = true }.invoke(o)
+        assertFalse("still no key of its own", takesKeyFocus(windowParams(o)))
+        assertEquals(0f, windowParams(o).alpha)
+
+        o.comeBack()
+
+        assertFalse(o.steppedAside)
+        val back = windowParams(o)
+        assertEquals(1f, back.alpha)
+        assertTrue("the controller's keys again", takesKeyFocus(back))
+        assertEquals(0, back.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        assertTrue("and outside touches", back.flags and WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH != 0)
+        assertTrue("nothing closed it", dismissals.isEmpty())
+        close(o)
+    }
+
+    // What the sheet has up outside itself would stay over the page, and
+    // what it has open inside would be there, stale, when it comes back.
+    // Mutations: the word lens stays up over the page; the popover is
+    // still open on the sheet that comes back; the source editor is.
+    @Test fun `stepping aside puts away the word lens, an open popover and the source editor`() {
+        giveLlm()
+        val o = open(screen, text(2), text(2), askHidden = false, wordsHidden = false)
+        val the = com.playtranslate.language.TokenSpan("The", "the")
+        val quick = com.playtranslate.language.TokenSpan("quick", "quick")
+        o.lookupsRenderer.render(
+            WordLookupsState.Analyzed(
+                tokenSpans = listOf(the, quick),
+                annotation = com.playtranslate.language.SentenceAnnotation(
+                    text(2), com.playtranslate.language.SourceLangId.EN, 0,
+                    listOf(
+                        com.playtranslate.language.AnnotatedSpan(0, 3, "The", lookupForm = "the", lookupHint = ""),
+                        com.playtranslate.language.AnnotatedSpan(4, 9, "quick", lookupForm = "quick", lookupHint = ""),
+                    ),
+                ),
+                phrases = emptyList(),
+            ),
+        )
+        settle()
+        val sourceLens: SourceTextLens = o.field("sourceLens")
+        sourceLens.onTapAtOffset(5)
+        val deadline = System.currentTimeMillis() + 3000
+        while (!sourceLens.isShowing && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertTrue("precondition: the lens came up over the word", sourceLens.isShowing)
+
+        o.stepAside()
+        settle()
+
+        assertFalse("the lens went", sourceLens.isShowing)
+        o.comeBack()
+
+        // A popover, then the source editor, each open as the sheet steps
+        // aside again.
+        tap(chips(o)[0])
+        answer("It is about a fox.")
+        tap(o.v(R.id.btnFontSizeAsk))
+        assertTrue("precondition: the Text size picker is open", o.popovers.isShowing)
+
+        o.stepAside()
+
+        assertFalse("the popover closed", o.popovers.isShowing)
+        o.comeBack()
+
+        CaptureResultOverlay::class.java.getDeclaredMethod("startInPlaceEdit")
+            .apply { isAccessible = true }.invoke(o)
+        settle()
+        assertEquals("precondition: the source editor is up", "SOURCE_EDIT", o.typingIn)
+
+        o.stepAside()
+
+        assertEquals("the editor closed", "NOTHING", o.typingIn)
+        close(o)
+    }
+
+    // Mutation: the Ask field keeps its focus under the page, and the
+    // sheet comes back typing, its pill hidden and its keyboard owed.
+    @Test fun `stepping aside ends typing in the Ask field`() {
+        giveLlm()
+        val o = open(screen, text(2), text(2))
+        o.askField.requestFocus()
+        settle()
+        assertEquals("ASK_QUESTION", o.typingIn)
+
+        o.stepAside()
+        settle()
+
+        assertEquals("NOTHING", o.typingIn)
+        o.comeBack()
+        assertEquals("NOTHING", o.typingIn)
+        close(o)
+    }
+
+    // A service the user picked is still translating: its failure would
+    // raise an alert over the page. Mutations: the run goes on under the
+    // page; it ends and leaves the translation drawn as still being made.
+    @Test fun `stepping aside ends a picked service's run and leaves the translation as it was`() {
+        giveLlm()
+        val shown = result(text(2), text(2))
+        val o = open(screen, shown)
+        o.chosenTranslation = { _, _, _ -> CompletableDeferred<ChosenServiceTranslation.Outcome>().await() }
+        CaptureResultOverlay::class.java
+            .getDeclaredMethod(
+                "retranslateWith",
+                com.playtranslate.translation.TranslationBackend::class.java, TranslationResult::class.java,
+            )
+            .apply { isAccessible = true }.invoke(o, llm, shown)
+        settle()
+        val translation = o.v(R.id.tvTranslation)
+        assertNotNull("a run is in flight", o.field<Any?>("pickRun"))
+        assertTrue("dimmed while it is translated again", translation.alpha < 1f)
+
+        o.stepAside()
+
+        assertNull(o.field<Any?>("pickRun"))
+        assertEquals("drawn as a translation that stands", 1f, translation.alpha)
+        assertTrue("no alert went up", otherWindows(o).isEmpty())
+        close(o)
+    }
+
+    // The user was closing it: the page takes the screen, the sheet goes,
+    // and it goes as a page's sheet does, which is what cancels the restart
+    // its own close would have made. Mutations: the sheet steps aside
+    // mid-exit and comes back after the page; it finishes as the user's
+    // close, and auto-translate restarts under the page.
+    @Test fun `a sheet on its way out goes for the page instead of stepping aside`() {
+        val o = open(screen, text(2), text(2))
+        o.animateOutAndDismiss()
+
+        assertFalse(o.stepAside())
+
+        assertFalse(o.steppedAside)
+        assertTrue(o.dismissed)
+        assertEquals(listOf(CaptureResultOverlay.DismissReason.PAGE), dismissals)
+    }
+
+    // Mutation: a sheet already gone is marked aside, and what holds it
+    // takes it for a sheet that can come back.
+    @Test fun `a dismissed sheet does not step aside, and coming back does nothing to it`() {
+        val o = open(screen, text(2), text(2))
+        close(o)
+
+        assertFalse(o.stepAside())
+        assertFalse(o.steppedAside)
+        o.comeBack()
+        assertFalse(o.steppedAside)
     }
 
     // Mutations: the sheet's sentence card leaves the Ask section's answer

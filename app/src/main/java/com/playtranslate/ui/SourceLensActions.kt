@@ -206,8 +206,9 @@ internal class SentenceDetailOpener(
     /** When true (the capture sheet), the Activity launch is tagged so
      *  [TranslationResultActivity] can signal a return back to the sheet. */
     private val tagDetailReturn: Boolean = false,
-    /** Fired after the detail was presented, page or Activity. */
-    private val onLaunched: () -> Unit = {},
+    /** Fired after the detail was presented: as a page of the floating
+     *  workspace ([asPage]), or as the Activity. */
+    private val onLaunched: (asPage: Boolean) -> Unit = {},
 ) {
     /** Open [cur]. [beforeLaunch] runs once the sentence cache has been
      *  snapshotted and before anything is presented: the lens dismisses
@@ -271,9 +272,9 @@ internal class SentenceDetailOpener(
             )
             val opened = route.present(cur.screenshotPath) { detailPage(args) }
             if (opened) {
-                // The capture sheet maps Detail to its stash-for-reshow, so a
-                // USER dismissal of the workspace brings the sheet back.
-                onLaunched()
+                // The capture sheet steps aside for the page, and comes back
+                // on the user's close of the workspace.
+                onLaunched(true)
                 return
             }
         }
@@ -294,7 +295,7 @@ internal class SentenceDetailOpener(
                 returnsToCaptureSheet = tagDetailReturn,
             ),
         )
-        onLaunched()
+        onLaunched(false)
     }
 }
 
@@ -458,9 +459,11 @@ class SourceLensActions(
     private val context: Context,
     private val displayId: Int,
     private val lens: MagnifierLens,
-    /** Fired after an action LAUNCHES an Activity, tagged with the [LaunchKind]. The
-     *  capture overlay dismisses its sheet for an Anki push but stashes-for-reshow on
-     *  an open-detail push; the drag flow leaves it a no-op (its lens IS the surface). */
+    /** Fired after an action put a page or an Activity in front of the user, with
+     *  what it was ([LaunchKind]). The capture overlay's sheet steps aside for a
+     *  page of the workspace, stashes itself for the detail Activity's Back and
+     *  closes for a card's Activity; the drag flow leaves it a no-op (its lens IS
+     *  the surface). */
     private val onLaunchedActivity: (LaunchKind) -> Unit = {},
     /** When true (the capture overlay), the open-detail launch is tagged so
      *  [TranslationResultActivity] can signal a return back to the overlay on back. */
@@ -491,24 +494,26 @@ class SourceLensActions(
     /** What an action put in front of the user, so the caller can react
      *  differently. */
     enum class LaunchKind {
-        /** The word's detail. */
+        /** A page of the floating workspace over the game: the word's
+         *  detail, its card editor, or the Anki page while the chosen Anki
+         *  app is not ready. The caller's surface is what the user comes
+         *  back to when the workspace is closed, a card saved included. */
+        Page,
+
+        /** The word's detail as an Activity, where the workspace cannot
+         *  open. */
         Detail,
 
-        /** The word's card editor, or the Anki page as an Activity: the
+        /** The word's card editor, or the Anki page, as an Activity: the
          *  user is done with this lookup either way. */
         Anki,
-
-        /** The Anki page as a workspace page, the chosen Anki app not
-         *  being ready: the card is still to be asked for, from the
-         *  caller's surface, once the page is closed. */
-        AnkiSetup,
     }
 
     /** The open-detail tap's path ([SentenceDetailOpener]), with this
      *  lens's route and page. */
     private val detailOpener = SentenceDetailOpener(
         context, displayId, route, detailPage, tagDetailReturn,
-        onLaunched = { onLaunchedActivity(LaunchKind.Detail) },
+        onLaunched = { asPage -> onLaunchedActivity(if (asPage) LaunchKind.Page else LaunchKind.Detail) },
     )
 
     init {
@@ -582,7 +587,7 @@ class SourceLensActions(
             // editor's place and by the editor's route. The lens's own
             // context reaches the Activity of an in-activity host.
             val asPage = showAnkiSetup(lens.rawCtx, route, displayId, cur.screenshotPath)
-            onLaunchedActivity(if (asPage) LaunchKind.AnkiSetup else LaunchKind.Anki)
+            onLaunchedActivity(if (asPage) LaunchKind.Page else LaunchKind.Anki)
             return
         }
         if (openAnkiEditorWorkspace(snap)) return
@@ -613,11 +618,9 @@ class SourceLensActions(
                     ),
                 )
             }
-        if (opened) {
-            // The capture sheet maps Anki to its dismiss — same as the
-            // activity launch it replaces.
-            onLaunchedActivity(LaunchKind.Anki)
-        }
+        // The capture sheet steps aside for the editor's page, and is what
+        // a saved card comes back to.
+        if (opened) onLaunchedActivity(LaunchKind.Page)
         return opened
     }
 

@@ -52,6 +52,7 @@ class WorkspaceSentencePageTest {
         override fun push(page: WorkspacePage) = Unit
         override fun pop() = Unit
         override fun dismiss() = Unit
+        override fun finish(page: WorkspacePage) = Unit
         override fun setTitle(title: CharSequence) = Unit
         override fun setHeaderView(view: View?) = Unit
         override fun setImeMode(wantsIme: Boolean) = Unit

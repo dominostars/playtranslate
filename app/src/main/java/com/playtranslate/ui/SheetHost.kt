@@ -52,6 +52,18 @@ interface SheetHost {
      *  focus policy after ([setFocusPolicy]). Activity hosting is a no-op —
      *  a launched activity naturally covers the host activity. */
     fun setParked(root: View, parked: Boolean) {}
+
+    /** Take the window off the screen without removing it, while another
+     *  surface has the screen and gives it back (the capture sheet under a
+     *  page of the floating workspace); or bring it back. Aside, it shows
+     *  nothing and takes no touch and no key, and a focus policy asked
+     *  meanwhile ([setFocusPolicy]) is only kept: coming back applies the
+     *  last one asked, so the caller re-applies nothing. Unlike [setParked]
+     *  the window keeps its surface ([OverlayHost.setWindowHidden] says why
+     *  that matters where another window goes up at the same moment).
+     *  Activity hosting is a no-op: no page takes the screen from a sheet
+     *  hosted in an activity. */
+    fun setAside(root: View, aside: Boolean) {}
 }
 
 /** The over-game host: a full-screen overlay window whose type is stamped by
@@ -73,6 +85,14 @@ class WindowSheetHost(
      *  attach-time read is the clean one. */
     private var gameHiddenBars: Int? = null
 
+    /** Off the screen for another surface ([setAside]). */
+    private var aside = false
+
+    /** The focus policy last asked ([attach], [setFocusPolicy]): what the
+     *  window has, or while [aside], what it gets when it comes back. */
+    private var wantsFocus = false
+    private var wantsIme = false
+
     override fun attach(root: View, screenW: Int, screenH: Int, focusable: Boolean) {
         // Read before our own window exists: once a focusable sheet holds the
         // bar control, the observable state is our request, not the game's.
@@ -88,6 +108,8 @@ class WindowSheetHost(
             y = 0
         }
         applyPolicy(lp, focusable = focusable, wantsIme = false)
+        wantsFocus = focusable
+        wantsIme = false
         params = lp
         // addOverlayWindow itself mirrors the bars onto an attach-time
         // focusable window; later flips re-arm from the latch below.
@@ -103,7 +125,21 @@ class WindowSheetHost(
 
     override fun setFocusPolicy(root: View, focusable: Boolean, wantsIme: Boolean) {
         val lp = params ?: return
-        if (focusable) {
+        wantsFocus = focusable
+        this.wantsIme = wantsIme
+        // Aside, the window takes no key whatever is asked: coming back
+        // applies it ([setAside]).
+        if (aside) return
+        writePolicy(root, lp)
+        try {
+            wm.updateViewLayout(root, lp)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** The policy last asked, written to [lp]; the caller sends it. */
+    private fun writePolicy(root: View, lp: WindowManager.LayoutParams) {
+        if (wantsFocus) {
             // Attach's read was unknowable (the metrics query failed): retry
             // now. Our own root is still non-focusable, so not the bar owner,
             // and the host reads the display's state, not any window of ours.
@@ -112,11 +148,7 @@ class WindowSheetHost(
             // when the focus grant makes this window the bar control target.
             OverlayHost.mirrorSystemBars(root, gameHiddenBars)
         }
-        applyPolicy(lp, focusable, wantsIme)
-        try {
-            wm.updateViewLayout(root, lp)
-        } catch (_: Exception) {
-        }
+        applyPolicy(lp, wantsFocus, wantsIme)
     }
 
     override fun beginKeySink(root: View): Boolean {
@@ -146,6 +178,20 @@ class WindowSheetHost(
         try {
             wm.updateViewLayout(root, lp)
         } catch (_: Exception) {
+        }
+    }
+
+    override fun setAside(root: View, aside: Boolean) {
+        val lp = params ?: return
+        if (this.aside == aside) return
+        this.aside = aside
+        if (aside) {
+            overlayHost.setWindowHidden(root, true)
+        } else {
+            // The window's own flags back on its params first: the show
+            // sends them with the alpha.
+            writePolicy(root, lp)
+            overlayHost.setWindowHidden(root, false)
         }
     }
 

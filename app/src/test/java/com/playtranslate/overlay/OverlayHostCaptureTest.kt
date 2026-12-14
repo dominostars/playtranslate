@@ -33,6 +33,11 @@ import java.time.Duration
  * frame stamped free of our overlays (Codex 2026-09-27: a translation-error
  * pill reported mid-capture could). Windows on other displays, and windows
  * added once the capture restored, go up as given.
+ *
+ * Last: a window hidden without being removed ([OverlayHost.setWindowHidden],
+ * the capture sheet aside under a page) is a third writer of a window's
+ * alpha, and each order it can meet a capture's blank and restore in ends
+ * with the window as its owner last asked.
  */
 @RunWith(RobolectricTestRunner::class)
 class OverlayHostCaptureTest {
@@ -369,5 +374,131 @@ class OverlayHostCaptureTest {
         val here = add()
         assertEquals(1f, here.alpha)
         host.restoreAfterCapture(capture)
+    }
+
+    // ── A window hidden without being removed ────────────────────────────
+
+    /** A window as a sheet has it: touchable, focusable, watching for
+     *  touches outside it. */
+    private fun sheetWindow(alpha: Float = 1f): Pair<View, WindowManager.LayoutParams> {
+        val view = View(ctx)
+        val params = WindowManager.LayoutParams(
+            100, 100, 0,
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, android.graphics.PixelFormat.TRANSLUCENT,
+        ).apply { this.alpha = alpha }
+        host.addOverlayWindow(view, wm, params, display, OverlayPlacement.Fixed)
+        return view to params
+    }
+
+    private fun WindowManager.LayoutParams.has(flag: Int) = flags and flag != 0
+
+    // Mutations: the window keeps its alpha; it stays touchable, focusable
+    // or still hears touches outside it; it comes back at full alpha.
+    @Test fun `a hidden window shows nothing and takes no touch, key or outside touch, and comes back at its own alpha`() {
+        val (view, params) = sheetWindow(alpha = 0.5f)
+
+        host.setWindowHidden(view, true)
+
+        assertEquals(0f, params.alpha)
+        assertTrue(params.has(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE))
+        assertTrue(params.has(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE))
+        assertFalse(params.has(WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH))
+
+        host.setWindowHidden(view, false)
+
+        assertEquals("the alpha it was hidden at", 0.5f, params.alpha)
+    }
+
+    // Mutation: a second hide takes the hidden alpha, 0, for the window's own.
+    @Test fun `hiding a window twice keeps the alpha it comes back to`() {
+        val (view, params) = sheetWindow(alpha = 0.5f)
+
+        host.setWindowHidden(view, true)
+        host.setWindowHidden(view, true)
+        host.setWindowHidden(view, false)
+
+        assertEquals(0.5f, params.alpha)
+    }
+
+    // hide, capture, restore, show. Mutations: the capture blanks the
+    // hidden window and its restore shows it; the capture waits on a report
+    // from it.
+    @Test fun `a capture that starts while a window is hidden leaves it alone`() {
+        val reports = reports()
+        val (view, params) = sheetWindow()
+        host.setWindowHidden(view, true)
+
+        val capture = host.prepareForCleanCapture(display)
+        assertFalse("nothing to blank", capture.blankedAnything)
+        assertTrue("no report asked of it", reports.asked.isEmpty())
+        host.restoreAfterCapture(capture)
+
+        assertEquals("still hidden", 0f, params.alpha)
+        host.setWindowHidden(view, false)
+        assertEquals(1f, params.alpha)
+    }
+
+    // capture, hide, restore, show. Mutations: the restore puts the hidden
+    // window back on the screen; the window comes back at the blank's
+    // alpha, 0; it comes back drawing nothing, the blank's empty frame
+    // never undone.
+    @Test fun `a window hidden while a capture has it blanked stays hidden at the restore, and comes back as the capture found it`() {
+        reports()
+        val (view, params) = sheetWindow(alpha = 0.5f)
+        val capture = host.prepareForCleanCapture(display)
+        assertEquals("blanked, and asked to draw nothing", 0f, view.transitionAlpha)
+
+        host.setWindowHidden(view, true)
+        host.restoreAfterCapture(capture)
+
+        assertEquals("the restore leaves it hidden", 0f, params.alpha)
+        assertEquals("but lets it draw again", 1f, view.transitionAlpha)
+        host.setWindowHidden(view, false)
+        assertEquals("the alpha the capture found, not its blank", 0.5f, params.alpha)
+    }
+
+    // hide, capture, show, restore. Mutations: the window is shown into the
+    // capture's frame; it is never shown, no restore knowing of it.
+    @Test fun `a window shown again during a capture stays out of its frame and comes back with it`() {
+        val (view, params) = sheetWindow(alpha = 0.5f)
+        host.setWindowHidden(view, true)
+        val capture = host.prepareForCleanCapture(display)
+
+        host.setWindowHidden(view, false)
+        assertEquals("kept out of the frame", 0f, params.alpha)
+
+        host.restoreAfterCapture(capture)
+        assertEquals(0.5f, params.alpha)
+    }
+
+    // capture, hide, show, restore. Mutation: the show does not know the
+    // capture already holds the window, and shows it into the frame.
+    @Test fun `a window hidden and shown again inside one capture comes back with it, once`() {
+        val (view, params) = sheetWindow()
+        val capture = host.prepareForCleanCapture(display)
+
+        host.setWindowHidden(view, true)
+        host.setWindowHidden(view, false)
+        assertEquals("the capture is still in flight", 0f, params.alpha)
+
+        host.restoreAfterCapture(capture)
+        assertEquals(1f, params.alpha)
+    }
+
+    // Mutation: a window removed while hidden counts as one that was
+    // showing, and a capture waits on a hide that produces no frame.
+    @Test fun `a window removed while hidden is no window a capture waits on`() {
+        val (view, _) = sheetWindow()
+        host.setWindowHidden(view, true)
+
+        host.removeOverlayWindow(view)
+
+        assertFalse(WindowChurnGate.hasUncompositedGhostOn(display))
+    }
+
+    // Mutation: hiding reaches for a window the host does not hold.
+    @Test fun `hiding a view that is no window of the host does nothing`() {
+        host.setWindowHidden(View(ctx), true)
+        host.setWindowHidden(View(ctx), false)
     }
 }

@@ -198,10 +198,14 @@ class OverlayUiController(
     /** The display of a capture into a detached window still on its way, or -1. */
     internal val windowCaptureDisplayIdForTest: Int get() = windowCapture?.displayId ?: -1
 
-    /** A capture result stashed when the overlay's word lens opened the in-app
-     *  detail screen, so a user-initiated back from that screen re-shows the panel.
-     *  Discarded by ANY teardown (new capture, menu, hideAll, destroy) and after
-     *  [reshowStalenessMs], so it never re-shows unexpectedly. */
+    /** A capture result stashed when the sheet's word lens or a Words row
+     *  opened the word's detail as an Activity (where the floating workspace
+     *  cannot open), so a user-initiated back from that screen shows a sheet
+     *  again, rebuilt from it. Discarded by ANY teardown (new capture, menu,
+     *  hideAll, destroy) and after [reshowStalenessMs], so it never re-shows
+     *  unexpectedly: an Activity left by Home or Recents says nothing, and
+     *  the clock is what bounds that. A page of the workspace stashes
+     *  nothing: the sheet itself steps aside for it ([stepSheetAside]). */
     private var pendingReshow: PendingReshow? = null
     /** Max age of a [pendingReshow] before a return is treated as too stale to re-show. */
     private val reshowStalenessMs = 30_000L
@@ -217,15 +221,6 @@ class OverlayUiController(
          *  it comes back with the result, shelved if it was. A question
          *  still in flight is not kept (its request ended with the sheet). */
         val askAnswer: com.playtranslate.ask.CarriedAnswer? = null,
-        /** Whether the stash is dropped after [reshowStalenessMs]. Not for
-         *  the saved-question editor's page: a question takes longer than
-         *  that to write, and the sheet it was opened from is what its
-         *  Save and its Cancel return to. */
-        val expires: Boolean = true,
-        /** The request of the Ask section's "+", when the page is the
-         *  saved-question editor for a new question: the sheet shown again
-         *  asks the question saved under it. */
-        val askCreateRequest: String? = null,
     )
 
     /** The floating workspace while showing (single-screen). Single instance —
@@ -3728,7 +3723,7 @@ class OverlayUiController(
      * reports it ([handleRegionSelection]); a hold's drag reads it.
      */
     private fun captureInDefinitions(displayId: Int): Boolean {
-        sheetCapture?.takeIf { it.displayId == displayId }?.sheet?.let { sheet ->
+        sheetOnShow?.takeIf { sheetCapture?.displayId == displayId }?.let { sheet ->
             if (sheet.overlayMode == OverlayMode.DEFINITIONS) animateOutCaptureResultOverlay()
             else sheet.applyOverlayModeOverride(OverlayMode.DEFINITIONS)
             return false
@@ -3747,7 +3742,7 @@ class OverlayUiController(
      *  with none up it captures [displayId], the primary game display.
      *  Called on the main thread via the active overlay UI. */
     fun toggleTapToLookupForDisplay(displayId: Int) {
-        val shownSheet = sheetCapture?.takeIf { it.sheet != null }
+        val shownSheet = sheetCapture?.takeIf { sheetOnShow != null }
         val target = when {
             shownSheet != null -> shownSheet.displayId
             captureWindow != null -> captureWindowDisplayId
@@ -3774,7 +3769,7 @@ class OverlayUiController(
      * and captures, same as the floating menu's Capture button.
      */
     fun toggleCaptureScreenForDisplay(displayId: Int) {
-        if (sheetCapture?.sheet != null) {
+        if (sheetOnShow != null) {
             animateOutCaptureResultOverlay()
             return
         }
@@ -4023,14 +4018,9 @@ class OverlayUiController(
             capture.geometry = launchGeometry
             val overlay = com.playtranslate.ui.CaptureResultOverlay(displayCtx, wm, displayId, overlayHost)
             overlay.onDismiss = { reason -> onCaptureSheetDismissed(overlay, reason) }
+            overlay.onStepAsideForPage = { stepSheetAside(capture) }
             overlay.onNavigateToDetail = { result, answer ->
                 stashCaptureOverlayForReshow(displayId, result, region, answer)
-            }
-            overlay.onNavigateToAskEditor = { result, answer, request ->
-                stashCaptureOverlayForAskEditor(displayId, result, region, answer, request)
-            }
-            overlay.onNavigateToAnkiSetup = { result, answer ->
-                stashCaptureOverlayForAnkiSetup(displayId, result, region, answer)
             }
             // Over-game sheet: B/dpad/stick drive it while a controller is attached.
             overlay.controllerNavEnabled = true
@@ -4196,16 +4186,53 @@ class OverlayUiController(
         if (now != built) endCaptures(CaptureTakeover.DISPLAY_TURN, setOf(changedDisplayId))
     }
 
+    /**
+     * A page of the floating workspace took the screen from [capture]'s
+     * sheet (a word's page, a card's editor, the Anki page, the
+     * saved-question editor): the sheet steps aside for it, alive
+     * ([com.playtranslate.ui.CaptureResultOverlay.stepAside]), and stays
+     * the capture over the game. So it comes back only as the capture it
+     * still is: whatever ends a capture that is showing ends it aside too,
+     * by the same paths ([endCaptures], a new capture, a turn of its
+     * display, its own session cancelled), and nothing is left to come
+     * back. The user's close of the workspace brings it back
+     * ([openWorkspace]); any other end of the workspace ends it
+     * ([dismissWorkspace]).
+     *
+     * Only with a workspace up: aside, a sheet has nothing but a workspace's
+     * end to bring it back or end it. A call that comes late, for a sheet
+     * gone since (a one-tap from its lens whose card type needed mapping
+     * opens the editor once its send is back), does nothing: the sheet
+     * itself says it did not step aside.
+     *
+     * A page takes the screen: the restart is forgone, and the sheet that
+     * comes back owes nothing. A sheet that was on its way out by the
+     * user's close goes for the page instead of stepping aside, and settles
+     * the same way ([onCaptureSheetDismissed]).
+     */
+    private fun stepSheetAside(capture: SheetCapture) {
+        if (workspace == null) return
+        if (capture.sheet?.stepAside() != true) return
+        payDebt(capture, CaptureDebt.NO_RESTART)
+    }
+
+    /** The capture's sheet, while it is on the screen: none while a capture
+     *  is on its way, and none while its sheet has stepped aside for a page
+     *  ([stepSheetAside]). What a press that toggles or switches "the sheet
+     *  that is up" reads: with the sheet aside under a page, such a press
+     *  starts a capture, which replaces it, as it did when a page's sheet
+     *  was taken down. */
+    private val sheetOnShow: com.playtranslate.ui.CaptureResultOverlay?
+        get() = sheetCapture?.sheet?.takeUnless { it.steppedAside }
+
     /** Stash the overlay's current result and tear the live panel down when its
-     *  word lens opens the in-app detail screen, so a user-initiated back from that
-     *  screen ([onCaptureDetailBackPressed]) can re-show the panel. */
+     *  word's detail opens as an Activity, so a user-initiated back from that
+     *  screen ([onCaptureDetailBackPressed]) can show a panel again. */
     fun stashCaptureOverlayForReshow(
         displayId: Int,
         result: com.playtranslate.model.TranslationResult,
         region: RegionEntry,
         askAnswer: com.playtranslate.ask.CarriedAnswer? = null,
-        expires: Boolean = true,
-        askCreateRequest: String? = null,
     ) {
         // A page takes the screen: the restart is forgone, and the sheet
         // that comes back on Back owes nothing.
@@ -4215,36 +4242,8 @@ class OverlayUiController(
         // After the capture's end, which drops any earlier one.
         pendingReshow = PendingReshow(
             displayId, result, region, android.os.SystemClock.elapsedRealtime(), askAnswer,
-            expires, askCreateRequest,
         )
     }
-
-    /** The stash for the Ask section's saved-question editor
-     *  ([com.playtranslate.ui.CaptureResultOverlay.onNavigateToAskEditor]):
-     *  as a word page's, but one that does not expire, carrying the request
-     *  of a new question for the sheet shown again to ask. */
-    private fun stashCaptureOverlayForAskEditor(
-        displayId: Int,
-        result: com.playtranslate.model.TranslationResult,
-        region: RegionEntry,
-        askAnswer: com.playtranslate.ask.CarriedAnswer?,
-        createRequest: String?,
-    ) = stashCaptureOverlayForReshow(
-        displayId, result, region, askAnswer, expires = false, askCreateRequest = createRequest,
-    )
-
-    /** The stash for the Anki page shown in a card editor's place
-     *  ([com.playtranslate.ui.CaptureResultOverlay.onNavigateToAnkiSetup]):
-     *  as a word page's, but one that does not expire. Allowing access and
-     *  picking a deck there takes longer than a look at a word, and the
-     *  user comes back to ask for the card they were after, from a game
-     *  whose text may have moved on by then. */
-    private fun stashCaptureOverlayForAnkiSetup(
-        displayId: Int,
-        result: com.playtranslate.model.TranslationResult,
-        region: RegionEntry,
-        askAnswer: com.playtranslate.ask.CarriedAnswer?,
-    ) = stashCaptureOverlayForReshow(displayId, result, region, askAnswer, expires = false)
 
     /** Called by [com.playtranslate.ui.TranslationResultActivity] when the user backs
      *  out of a detail screen opened from the capture overlay. Re-shows the panel only
@@ -4254,12 +4253,8 @@ class OverlayUiController(
         val pending = pendingReshow ?: return
         pendingReshow = null
         if (pending.displayId != displayId) return
-        if (pending.expires &&
-            android.os.SystemClock.elapsedRealtime() - pending.stashedAtMs > reshowStalenessMs
-        ) return
-        reshowCaptureOverlay(
-            displayId, pending.result, pending.region, pending.askAnswer, pending.askCreateRequest,
-        )
+        if (android.os.SystemClock.elapsedRealtime() - pending.stashedAtMs > reshowStalenessMs) return
+        reshowCaptureOverlay(displayId, pending.result, pending.region, pending.askAnswer)
     }
 
     /** Re-create the over-game panel and bind a stashed result (no re-capture). */
@@ -4268,7 +4263,6 @@ class OverlayUiController(
         result: com.playtranslate.model.TranslationResult,
         region: RegionEntry,
         askAnswer: com.playtranslate.ask.CarriedAnswer?,
-        askCreateRequest: String?,
     ) {
         endSheetCapture(sheetCapture)
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
@@ -4282,14 +4276,9 @@ class OverlayUiController(
         capture.geometry = DisplayGeometry(size.x, size.y, display.rotation)
         val overlay = com.playtranslate.ui.CaptureResultOverlay(displayCtx, wm, displayId, overlayHost)
         overlay.onDismiss = { reason -> onCaptureSheetDismissed(overlay, reason) }
+        overlay.onStepAsideForPage = { stepSheetAside(capture) }
         overlay.onNavigateToDetail = { r, answer ->
             stashCaptureOverlayForReshow(displayId, r, region, answer)
-        }
-        overlay.onNavigateToAskEditor = { r, answer, request ->
-            stashCaptureOverlayForAskEditor(displayId, r, region, answer, request)
-        }
-        overlay.onNavigateToAnkiSetup = { r, answer ->
-            stashCaptureOverlayForAnkiSetup(displayId, r, region, answer)
         }
         // Same controller-nav opt-in as the fresh-capture path, or the sheet
         // would come back keyless after a detail round-trip.
@@ -4303,7 +4292,7 @@ class OverlayUiController(
         val backdrop = result.screenshotPath?.let {
             runCatching { android.graphics.BitmapFactory.decodeFile(it) }.getOrNull()
         }
-        overlay.showWithResult(size.x, size.y, result, backdrop, askAnswer, askCreateRequest)
+        overlay.showWithResult(size.x, size.y, result, backdrop, askAnswer)
         backdrop?.recycle()
     }
 
@@ -4322,11 +4311,11 @@ class OverlayUiController(
      * wanted. Only the true coordinator posture (dual-screen AND the app
      * foregrounded on its own viewport) falls back to the Activity routes.
      *
-     * A USER dismissal of the workspace re-shows a stashed capture sheet via
-     * [onCaptureDetailBackPressed] (a no-op unless the opening flow stashed
-     * one). Programmatic teardown ([dismissWorkspace]) never re-shows: it
-     * clears the tracking field first, so the workspace's dismiss callback
-     * sees a mismatch and stands down.
+     * A USER dismissal of the workspace brings back the capture sheet that
+     * stepped aside for it ([stepSheetAside]; a no-op unless the opening
+     * flow had one step aside). Programmatic teardown ([dismissWorkspace])
+     * never does: it ends that sheet, and clears the tracking field first,
+     * so the workspace's dismiss callback sees a mismatch and stands down.
      */
     fun openWorkspace(
         displayId: Int,
@@ -4348,19 +4337,19 @@ class OverlayUiController(
                 workspace = null
                 workspaceDisplayId = -1
                 workspaceGeometry = null
-                onCaptureDetailBackPressed(displayId)
+                // The user closed it (X, a tap outside the card, Back on its
+                // first page, a card saved there): the sheet that stepped
+                // aside for it is on the screen again, the same sheet.
+                sheetCapture?.sheet?.comeBack()
             }
         }
         // The page went to its screen in the app (the header's open-in-full
         // button, 2026-12-01): the user is in the app now, on its own stack
-        // of screens, and Back there stays in the app. So a sheet waiting on
-        // this workspace's close is dropped, and the workspace goes as our
-        // own teardown, which shows no sheet again.
+        // of screens, and Back there stays in the app. So the workspace
+        // goes as our own teardown, which ends a sheet that stepped aside
+        // for it and shows none again.
         ws.onOpenedInApp = {
-            if (workspace === ws) {
-                pendingReshow = null
-                dismissWorkspace()
-            }
+            if (workspace === ws) dismissWorkspace()
         }
         workspace = ws
         workspaceDisplayId = displayId
@@ -4369,15 +4358,21 @@ class OverlayUiController(
         return true
     }
 
-    /** Programmatic workspace teardown (hideAll, display reconfiguration).
-     *  Clears the tracking field BEFORE dismissing so the workspace's
-     *  onDismiss sees a mismatch — no capture-sheet re-show fires from a
-     *  teardown the user didn't perform. Idempotent. */
+    /** Programmatic workspace teardown: every end of a workspace that is
+     *  not the user's own close of it (hideAll, a turn of its display, a
+     *  page that leaves for a screen of the app, another workspace taking
+     *  its place). Clears the tracking field BEFORE dismissing so the
+     *  workspace's onDismiss sees a mismatch, and ends a capture whose
+     *  sheet stepped aside for it ([stepSheetAside]): the user did not come
+     *  back from the page, so no sheet comes back, and none stays behind
+     *  out of sight. It owes nothing (the page settled what the capture
+     *  took). Idempotent. */
     fun dismissWorkspace() {
         val ws = workspace ?: return
         workspace = null
         workspaceDisplayId = -1
         workspaceGeometry = null
+        sheetCapture?.takeIf { it.sheet?.steppedAside == true }?.let { endSheetCapture(it) }
         ws.dismiss()
     }
 

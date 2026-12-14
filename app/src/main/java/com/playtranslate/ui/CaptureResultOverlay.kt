@@ -171,29 +171,22 @@ class CaptureResultOverlay(
      *  capture crop. */
     var captureRegion: RegionEntry? = null
 
-    /** Invoked when a page opened from this sheet takes the screen (a word's
-     *  detail, the sentence's Anki editor), carrying the currently-bound
-     *  result and the Ask section's finished answer about it, if any (shelved
-     *  or on show, as it was left), so the controller can stash both and
-     *  re-show this sheet with them when the user backs out of the page.
-     *  Null → the sheet just dismisses. */
+    /** Invoked when a page of the floating workspace took the screen from
+     *  this sheet (a word's page, a card's editor, the Anki page, the
+     *  saved-question editor): the host has the sheet step aside for it,
+     *  alive, and brings the same sheet back when the user closes the
+     *  workspace ([stepAside], [comeBack]). Null (a sheet hosted in an
+     *  activity, which no workspace page takes the screen from) → the sheet
+     *  just dismisses where its host has it dismiss for a launch. */
+    var onStepAsideForPage: (() -> Unit)? = null
+
+    /** Invoked when a word's detail took the screen as an Activity, where
+     *  the workspace cannot open: carries the currently-bound result and the
+     *  Ask section's finished answer about it, if any (shelved or on show,
+     *  as it was left), so the controller can stash both, take this sheet
+     *  down and show a sheet rebuilt from them when the user backs out of
+     *  that screen ([showWithResult]). Null → the sheet just dismisses. */
     var onNavigateToDetail: ((TranslationResult, CarriedAnswer?) -> Unit)? = null
-
-    /** Invoked when the Ask section's saved-question editor takes the
-     *  screen as a page of the floating workspace: what
-     *  [onNavigateToDetail] carries, and the request of the section's "+"
-     *  where the page is for a new question (null for an existing one), so
-     *  the sheet shown again when the page closes can ask the question
-     *  written there ([showWithResult]). Null → the sheet just dismisses. */
-    var onNavigateToAskEditor: ((TranslationResult, CarriedAnswer?, createRequest: String?) -> Unit)? = null
-
-    /** Invoked when the Anki page takes the screen as a page of the
-     *  floating workspace, in a card editor's place: the chosen Anki app
-     *  was not ready when a card was asked for ([showAnkiSetup]). What
-     *  [onNavigateToDetail] carries, for a stash that is kept until the
-     *  page closes however long that takes: the user comes back to ask for
-     *  the card again. Null → the sheet just dismisses. */
-    var onNavigateToAnkiSetup: ((TranslationResult, CarriedAnswer?) -> Unit)? = null
 
     // ── Host behavior overrides (in-app hosting, e.g. the camera tool) ────
     // Everything defaults to the over-game behavior; an in-app host swaps
@@ -312,9 +305,10 @@ class CaptureResultOverlay(
     /** The run of the result on show through a service the user picked
      *  ([retranslateWith]) and its job; null with none. Beside the result,
      *  never in it: [lastResult] stays whole while the run is in flight, so
-     *  a stash taken meanwhile (a page opened from the sheet) holds the
-     *  translation that was on show, not a half-made result. Whatever
-     *  replaces what is on show ends it ([endPick]). */
+     *  a stash taken meanwhile (the word's detail opened as an Activity)
+     *  holds the translation that was on show, not a half-made result.
+     *  Whatever replaces what is on show ends it ([endPick]), and so does
+     *  the sheet stepping aside for a page ([stepAside]). */
     private var pickRun: PickRun? = null
     private var pickJob: Job? = null
 
@@ -1584,7 +1578,9 @@ class CaptureResultOverlay(
 
     /** Re-show entry point for the controller's stash-and-rebind path: set up the
      *  window exactly like [show], then bind a previously-captured result directly
-     *  (no capture session) — used when the user backs out of the detail screen.
+     *  (no capture session) — used when the user backs out of the detail screen,
+     *  the Activity the word's detail is where the workspace cannot open (a page
+     *  of the workspace takes no sheet down: [stepAside]).
      *  The result comes back alone: its boxes belong to the frame, the screen and
      *  the capture they were made in, so the stash keeps none, and the sheet
      *  never comes back parked (a strip with nothing over the game). That
@@ -1592,7 +1588,7 @@ class CaptureResultOverlay(
      *  posture ([loadingPeekExpand]).
      *  [backdrop] re-supplies the clean capture for the frosted sheet fill — a
      *  re-show is a NEW overlay (the stash keeps no bitmap), so without it the
-     *  sheet returns frost-less from every detail / workspace round trip. */
+     *  sheet returns frost-less from the detail screen. */
     fun showWithResult(
         screenW: Int,
         screenH: Int,
@@ -1602,17 +1598,12 @@ class CaptureResultOverlay(
          *  took off the screen, to show again, or to keep out of sight if
          *  it was shelved there. */
         askAnswer: CarriedAnswer? = null,
-        /** The request of that sheet's "+", when the page was the
-         *  saved-question editor for a new question: the question saved
-         *  under it is asked here ([AskSectionBinder.resumeCreate]). */
-        askCreateRequest: String? = null,
     ) {
         show(screenW, screenH, backdrop)
         bindResult(result)
         askAnswer?.let {
             askSession.restore(askSentence(result.originalText, result.langContext), it.answer, it.shelved)
         }
-        askCreateRequest?.let { askBinder?.resumeCreate(it) }
         if (sliverMode) {
             expandFromSliver()
             loadingPeekExpand = true
@@ -1689,6 +1680,61 @@ class CaptureResultOverlay(
     private fun dismissForPage() {
         dismissReason = DismissReason.PAGE
         dismiss()
+    }
+
+    /** Off the screen for a page of the floating workspace, alive
+     *  ([stepAside]) until it comes back ([comeBack]) or is dismissed. */
+    var steppedAside = false
+        private set
+
+    /**
+     * A page of the floating workspace took the screen: the sheet steps
+     * aside for it, whole. Its window stays, off the screen and taking no
+     * touch and no key ([SheetHost.setAside]), and everything it holds goes
+     * on as it was: the capture it follows (a translation still on its way
+     * lands, and its boxes fill), the Ask section's question, its words,
+     * where it rests and where it is scrolled. So [comeBack] shows the same
+     * sheet, with nothing to carry over and nothing to rebuild.
+     *
+     * What is put away is what it has up outside itself or holds the
+     * keyboard with: the word lens, a popover, a text field's bar, typing in
+     * either field, and a service's run the user picked, whose failure
+     * would raise an alert over the page (the translation on show stays, as
+     * when any other result ends the run).
+     *
+     * Returns whether it stepped aside. A sheet already dismissed does not;
+     * nor does one on its way out by the user's own close, which goes at
+     * once as a sheet does for a page ([dismissForPage]): the page cancels
+     * the restart that close would have made, and no sheet comes back that
+     * the user was closing.
+     */
+    fun stepAside(): Boolean {
+        if (dismissed) return false
+        if (animatingOut) {
+            dismissForPage()
+            return false
+        }
+        dismissWordLens()
+        popovers.dismiss()
+        root.beforeCleanCapture()
+        if (typingIn == TypingIn.SOURCE_EDIT) cancelEdit()
+        askBinder?.clearFieldFocus()
+        pickRun?.let { run ->
+            endPick()
+            binder?.bindTargetReady(run.result)
+        }
+        steppedAside = true
+        sheetHost.setAside(root, true)
+        return true
+    }
+
+    /** The page the sheet stepped aside for is closed by the user: the
+     *  sheet is on the screen again, as it is now. A no-op for a sheet that
+     *  did not step aside, or that was dismissed meanwhile. */
+    fun comeBack() {
+        if (dismissed || !steppedAside) return
+        steppedAside = false
+        sheetHost.setAside(root, false)
     }
 
     /** The host tears the sheet down (a newer capture, a live start, its own
@@ -2823,14 +2869,15 @@ class CaptureResultOverlay(
         }
         SourceLensActions(
             ctx.applicationContext, displayId, lens,
-            // Anki review pushes a full screen → tear the sheet down. Open-detail
-            // stashes this result so the controller can re-show the sheet when the
-            // user backs out of the detail screen (falls back to dismiss when no
-            // controller / no bound result). In-activity hosts keep the sheet
-            // through launches instead — the launched screen stacks ON TOP of the
-            // hosting activity and the sheet restores on back
-            // (dismissOnActivityLaunch, same contract as the sentence-level Anki
-            // flow).
+            // A page of the workspace (the word's detail, its card editor, the
+            // Anki page): the sheet steps aside and comes back when the user
+            // closes it. Where the workspace cannot open, the detail Activity
+            // stashes this result so the controller can show a sheet again on
+            // that screen's Back, and a card's Activity tears the sheet down.
+            // In-activity hosts keep the sheet through launches instead — the
+            // launched screen stacks ON TOP of the hosting activity and the
+            // sheet restores on back (dismissOnActivityLaunch, same contract
+            // as the sentence-level Anki flow).
             onLaunchedActivity = ::onWordPageLaunched,
             tagDetailReturn = !wordLensInActivity,
             route = pageRoute(),
@@ -2871,19 +2918,19 @@ class CaptureResultOverlay(
         }
     }
 
-    /** What the sheet does once a word's page has been launched from it,
-     *  by the lens or by a Words row. */
+    /** What the sheet does once a word's page or its card has been put in
+     *  front of the user from it, by the lens or by a Words row. */
     private fun onWordPageLaunched(kind: SourceLensActions.LaunchKind) {
         when (kind) {
-            SourceLensActions.LaunchKind.Anki ->
-                if (dismissOnActivityLaunch) dismissForPage()
-            SourceLensActions.LaunchKind.AnkiSetup -> stepAsideForAnkiSetup()
+            SourceLensActions.LaunchKind.Page -> stepAsideForPage()
             SourceLensActions.LaunchKind.Detail -> {
                 val r = lastResult
                 val nav = onNavigateToDetail
                 if (r != null && nav != null) nav(r, finishedAnswer())
                 else if (dismissOnActivityLaunch) dismissForPage()
             }
+            SourceLensActions.LaunchKind.Anki ->
+                if (dismissOnActivityLaunch) dismissForPage()
         }
     }
 
@@ -2894,15 +2941,16 @@ class CaptureResultOverlay(
     private fun pageRoute(): WorkspaceRoute =
         if (wordLensInActivity) WorkspaceRoute.None else WorkspaceRoute.OpenNew(displayId)
 
-    /** The Anki page took the screen as a workspace page, where a card's
-     *  editor was asked for (by the pill, or by the lens of a word): the
-     *  sheet steps aside as for a word's page, and comes back when the page
-     *  closes, however long the user was there. */
-    private fun stepAsideForAnkiSetup() {
-        val r = lastResult
-        val nav = onNavigateToAnkiSetup
-        if (r != null && nav != null) nav(r, finishedAnswer())
-        else if (dismissOnActivityLaunch) dismissForPage()
+    /** A page of the floating workspace took the screen from this sheet (a
+     *  word's page, a card's editor, the Anki page, the saved-question
+     *  editor): the sheet steps aside for it, and is what the user comes
+     *  back to when the workspace is closed, a card saved there included,
+     *  however long that took. The host does it ([onStepAsideForPage]),
+     *  which knows the workspace and what this capture took from the game
+     *  screen. */
+    private fun stepAsideForPage() {
+        val aside = onStepAsideForPage
+        if (aside != null) aside() else if (dismissOnActivityLaunch) dismissForPage()
     }
 
     /** A Words row's tap: open that word's detail, by the path and with the
@@ -2917,7 +2965,11 @@ class CaptureResultOverlay(
             ctx.applicationContext, displayId,
             route = pageRoute(),
             tagDetailReturn = !wordLensInActivity,
-            onLaunched = { onWordPageLaunched(SourceLensActions.LaunchKind.Detail) },
+            onLaunched = { asPage ->
+                onWordPageLaunched(
+                    if (asPage) SourceLensActions.LaunchKind.Page else SourceLensActions.LaunchKind.Detail,
+                )
+            },
         ).open(
             LensActionContext(
                 word = row.displayWord,
@@ -3047,20 +3099,16 @@ class CaptureResultOverlay(
         val result = lastResult ?: return
         if (result.originalText.isBlank()) return
         // Single-screen: the editor opens as a floating-workspace page over
-        // the game (the sheet stashes-for-reshow, so a USER dismissal of the
-        // workspace, or a completed save, brings it back — the detail
-        // round-trip's semantics). The Activity fallback tears the sheet down
-        // under window hosting — it'd otherwise sit over the review; in-app
-        // hosting keeps it (the host activity goes behind the review and
-        // restores as left). While the chosen Anki app is not ready the Anki
-        // page comes in the editor's place, by the same route: [ctx] wraps
-        // an in-activity host's Activity, whose task that page is pushed on.
+        // the game, and the sheet steps aside for it: a saved card, or the
+        // user's close of the workspace, comes back to it. The Activity
+        // fallback tears the sheet down under window hosting — it'd
+        // otherwise sit over the review; in-app hosting keeps it (the host
+        // activity goes behind the review and restores as left). While the
+        // chosen Anki app is not ready the Anki page comes in the editor's
+        // place, by the same route: [ctx] wraps an in-activity host's
+        // Activity, whose task that page is pushed on.
         when (presentSentenceAnkiReview(ctx, displayId, pageRoute(), sentenceAnkiArgs(result))) {
-            SentenceAnkiShown.EDITOR_PAGE -> {
-                val nav = onNavigateToDetail
-                if (nav != null) nav(result, finishedAnswer()) else if (dismissOnActivityLaunch) dismissForPage()
-            }
-            SentenceAnkiShown.SETUP_PAGE -> stepAsideForAnkiSetup()
+            SentenceAnkiShown.EDITOR_PAGE, SentenceAnkiShown.SETUP_PAGE -> stepAsideForPage()
             SentenceAnkiShown.ACTIVITY -> if (dismissOnActivityLaunch) dismissForPage()
         }
     }
@@ -3360,23 +3408,22 @@ class CaptureResultOverlay(
 
     /** The Ask section's saved-question editor, from this sheet. Over a
      *  game it is a page of the floating workspace and the sheet steps
-     *  aside for it as for a word's page: the controller stashes the result
-     *  and shows the sheet again when the page closes, with the request of
-     *  a new question, which that sheet asks. In an activity, and where the
-     *  workspace is not available, it is the app's page: an in-activity
-     *  host's sheet stays behind it and asks a new question itself, and an
-     *  over-game sheet goes, like its other app pages. */
+     *  aside for it as for a word's page: it is this sheet that comes back
+     *  when the page closes, and its own section that asks a new question
+     *  the moment the editor saves it ([AskSectionBinder]'s listener, which
+     *  hears the store for as long as its card is in a window, on the
+     *  screen or aside). In an activity, and where the workspace is not
+     *  available, it is the app's page: an in-activity host's sheet stays
+     *  behind it and asks a new question itself, and an over-game sheet
+     *  goes, like its other app pages. */
     private fun openAskPresetEditor(request: AskPresetEdit) {
-        val result = lastResult
-        val inWorkspace = pageRoute().present(result?.screenshotPath) { AskPresetEditorPage(request) }
+        val inWorkspace = pageRoute().present(lastResult?.screenshotPath) { AskPresetEditorPage(request) }
         if (!inWorkspace) {
             openAskPresetEditor(alertTarget, request)
             if (dismissOnActivityLaunch) dismissForPage()
             return
         }
-        val nav = onNavigateToAskEditor
-        if (result != null && nav != null) nav(result, finishedAnswer(), request.createRequest)
-        else if (dismissOnActivityLaunch) dismissForPage()
+        stepAsideForPage()
     }
 
     // ── A service picked for the result on show ──────────────────────────

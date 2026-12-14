@@ -113,8 +113,20 @@ interface WorkspaceHost {
     /** Pop the top page; at depth 1 this dismisses the workspace. */
     fun pop()
 
-    /** Tear the whole workspace down (a flow completed). */
+    /** Tear the whole workspace down (a flow completed, and nothing under
+     *  it is to be seen again: a language picked). */
     fun dismiss()
+
+    /** [page] has done what it was opened for (a card editor saved its
+     *  card): it goes, and what was on show before it comes back. With a
+     *  page beneath, that page, as it was left; any page [page] pushed over
+     *  itself goes with it (a deck picker opened while the card was being
+     *  sent). As the first page, the workspace closes as on the user's own
+     *  close, so a surface that stepped aside for it comes back. The page
+     *  is named, not "the top one": a page that is no longer on the stack
+     *  (it has finished already and is on its way out) changes nothing, so
+     *  a second call can never take the page beneath with it. */
+    fun finish(page: WorkspacePage)
 
     /** Retitle the header for the topmost page (e.g. after a data load). */
     fun setTitle(title: CharSequence)
@@ -197,8 +209,9 @@ sealed interface WorkspaceRoute {
      *  instead (the permission trampolines, the results activity): a
      *  workspace page's surface must get out of the way — its overlay window
      *  would otherwise sit above the launched activity — and it must do so
-     *  PROGRAMMATICALLY, so no stashed capture sheet re-shows underneath
-     *  (the word page's trampoline precedent). No-op elsewhere. */
+     *  PROGRAMMATICALLY, so no capture sheet that stepped aside for it
+     *  comes back underneath (the word page's trampoline precedent). No-op
+     *  elsewhere. */
     fun prepareActivityLaunch() {}
 
     /** Activity-routed hosts (the camera, the image import): never the

@@ -439,6 +439,18 @@ class OverlayWorkspace(
         nav?.clearCursor()
     }
 
+    /** [WorkspaceHost.finish]. */
+    private fun finish(page: WorkspacePage) {
+        if (dismissed) return
+        val index = stack.indexOfFirst { it.page === page }
+        if (index < 0) return
+        // What the page pushed over itself goes at once; then the page
+        // leaves as Back takes it, which closes the workspace where it is
+        // the first page ([pop]).
+        while (stack.size - 1 > index) destroyEntry(stack.removeAt(stack.size - 1))
+        pop()
+    }
+
     private fun destroyEntry(entry: PageEntry) {
         pageContainer.removeView(entry.view)
         entry.page.onDestroy()
@@ -586,6 +598,7 @@ class OverlayWorkspace(
         override fun push(page: WorkspacePage) = this@OverlayWorkspace.push(page)
         override fun pop() = this@OverlayWorkspace.pop()
         override fun dismiss() = animateOutAndDismiss()
+        override fun finish(page: WorkspacePage) = this@OverlayWorkspace.finish(page)
 
         override fun setTitle(title: CharSequence) {
             titleView.text = title

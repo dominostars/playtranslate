@@ -34,7 +34,8 @@ import kotlin.math.roundToInt
  * contour. Both are CHILDREN of the sheet root, not windows of their own,
  * so their lifetime is structural: on screen exactly while the sheet is,
  * blanked and torn down with the sheet's window on every show, dismiss,
- * stash, reshow, key-sink linger and display reconfiguration, in the
+ * stash, reshow, key-sink linger and display reconfiguration, off the
+ * screen with it while it steps aside for a page, in the
  * over-game window host and the camera / image-import activity hosts alike,
  * and riding the sheet window's touchable exemption from the MediaProjection
  * obscuring-alpha clamp (a separate non-touchable window renders at ~0.79
