@@ -152,4 +152,46 @@ class CaptureLayerDefinitionsGeometryTest {
         assertTrue(layer.hasBoxes)
         assertEquals(30f, boxes()[0].angleDeg)
     }
+
+    // ── a page the card opened ───────────────────────────────────────────
+
+    /** A word's card is up, and its own action closes it for a page of the
+     *  floating workspace ([DragLookupController.onLaunching]). */
+    private fun cardGoesForAPage() {
+        layOut(1280, 720)
+        bind(1280, 720)
+        settle()
+        val words = layer.field<WordLookupSession>("words")
+        words.open(0)
+        val lookup = words.field<DragLookupController>("lookup")
+        lookup.onLaunching!!.invoke(true)
+        lookup.onSettled!!.invoke()
+        lookup.onLaunched!!.invoke(SourceLensActions.LaunchKind.Page)
+        lookup.onLaunching!!.invoke(false)
+    }
+
+    // The two-screen window has nothing that steps aside. Mutation: a host
+    // with no answer for a page keeps its boxes up over it.
+    @Test fun `a host with nothing to do for a page ends with its card`() {
+        var ended = 0
+        layer.onSessionEnded = { ended++ }
+
+        cardGoesForAPage()
+
+        assertEquals(1, ended)
+    }
+
+    // Mutation: the page never reaches the host, and it ends with its card.
+    @Test fun `a host that steps aside for a page is told, and its presentation goes on`() {
+        var ended = 0
+        var pages = 0
+        layer.onSessionEnded = { ended++ }
+        layer.onPageOpened = { pages++ }
+
+        cardGoesForAPage()
+
+        assertEquals(1, pages)
+        assertEquals(0, ended)
+        assertTrue("the words are still boxed", layer.hasBoxes)
+    }
 }

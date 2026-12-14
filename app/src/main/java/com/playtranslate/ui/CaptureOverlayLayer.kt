@@ -114,6 +114,13 @@ internal class CaptureOverlayLayer(
      *  user would ([WordLookupSession]'s class doc). */
     var onSessionEnded: (() -> Unit)? = null
 
+    /** The Definitions card opened a page of the floating workspace and
+     *  went for it: the host steps aside for the page and keeps the
+     *  presentation ([WordLookupSession]'s onPageOpened). Null (the
+     *  two-screen window) ends the presentation with the card, as
+     *  [onSessionEnded] does for any other end of the card's own. */
+    var onPageOpened: (() -> Unit)? = null
+
     /** L1 or R1 on a Definitions card that holds the controller, with the
      *  side it points to: the host steps its mode pill
      *  ([WordLookupSession]'s onShoulderKey). Null (the two-screen window)
@@ -413,6 +420,7 @@ internal class CaptureOverlayLayer(
             scope = scope,
             tokenize = { text -> tokenizeLine(text, src) },
             onEnded = { onSessionEnded?.invoke() },
+            onPageOpened = { onPageOpened?.let { it(); true } ?: false },
             onBoxesSettled = { has -> onBoxesSettled?.invoke(has) },
             onShoulderKey = onShoulderKey,
         ).also { words = it }

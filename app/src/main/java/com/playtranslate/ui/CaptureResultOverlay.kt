@@ -929,10 +929,14 @@ class CaptureResultOverlay(
         // the panel while it is parked.
         root.addView(layer, FrameLayout.LayoutParams(MATCH, MATCH))
         layer.onTextChanged = { placeSliverHint() }
-        // A Definitions card that ended by its own means (a page it opened,
-        // a lost window) ends the sheet as the user would: the boxes never
-        // sit over what the card opened.
+        // A Definitions card that ended by its own means (an Activity it
+        // opened, a lost window) ends the sheet as the user would: the boxes
+        // never sit over what the card opened.
         layer.onSessionEnded = { if (!dismissed && !animatingOut) animateOutAndDismiss() }
+        // A page of the workspace it opened is the one end the sheet stays
+        // for: it steps aside, its boxes with it, and is what the user
+        // comes back to when the workspace is closed.
+        layer.onPageOpened = { stepAsideForPage() }
         // L1 / R1 on a Definitions card that holds the controller step the
         // mode pill as on the sheet; the card goes with Definitions.
         layer.onShoulderKey = { toRight -> stepOverlayMode(toRight) }

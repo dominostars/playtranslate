@@ -77,6 +77,21 @@ class DragLookupController(
      *  later when the user closes the popup. */
     var onSettled: (() -> Unit)? = null
 
+    /** An action of the lens is closing it to put a page or an Activity in
+     *  front of the user (true), and has returned (false):
+     *  [SourceLensActions]' bracket. [onSettled] fires inside it, the lens
+     *  going first, and [onLaunched] after that when something was put up.
+     *  For an owner whose presentation ends with its card
+     *  ([WordLookupSession]); the drag flow sets neither, its lens being
+     *  the whole surface. */
+    var onLaunching: ((Boolean) -> Unit)? = null
+
+    /** What an action of the lens put in front of the user
+     *  ([SourceLensActions.LaunchKind]). A held one-tap's editor, opened
+     *  late for a card type that needs mapping, reports here outside
+     *  [onLaunching]'s bracket. */
+    var onLaunched: ((SourceLensActions.LaunchKind) -> Unit)? = null
+
     /** Fires when the lens comes up at the finger after the drag's clean
      *  screenshot ([revealLensAfterCapture]), with the finger's screen
      *  position. The floating icon brings its own drag visuals up on this
@@ -166,6 +181,8 @@ class DragLookupController(
      *  this controller's live word/entry/sentence/screenshot at tap time. */
     private val lensActions = SourceLensActions(
         context, displayId, magnifier,
+        onLaunchedActivity = { onLaunched?.invoke(it) },
+        onLaunching = { onLaunching?.invoke(it) },
         route = route,
         // The drag flow's detail is the Sentence/word lookup page: over the
         // game, nothing else shows the sentence the word came from (the
@@ -1342,6 +1359,8 @@ class DragLookupController(
      *  torn down (Codex adversarial review). */
     fun destroy() {
         onSettled = null
+        onLaunching = null
+        onLaunched = null
         dragInProgress = false
         lensRevealed = false
         ocrJob?.cancel()

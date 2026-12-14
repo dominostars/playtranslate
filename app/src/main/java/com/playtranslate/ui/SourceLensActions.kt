@@ -462,9 +462,21 @@ class SourceLensActions(
     /** Fired after an action put a page or an Activity in front of the user, with
      *  what it was ([LaunchKind]). The capture overlay's sheet steps aside for a
      *  page of the workspace, stashes itself for the detail Activity's Back and
-     *  closes for a card's Activity; the drag flow leaves it a no-op (its lens IS
-     *  the surface). */
+     *  closes for a card's Activity; the drag flow hands it to its owner
+     *  ([DragLookupController.onLaunched]): the Definitions card's host steps
+     *  aside for a page, and the floating icon's lens leaves it unset (its lens
+     *  IS the surface). */
     private val onLaunchedActivity: (LaunchKind) -> Unit = {},
+    /** Brackets an action that closes the lens to put a page or an Activity
+     *  in front of the user (the open tap, a link's, the Anki button's tap):
+     *  true as the action starts, false once it has returned, with
+     *  [onLaunchedActivity] fired in between when it put something up. The
+     *  lens goes before what replaces it is up, so an owner for whom the
+     *  lens's going is an event of its own (the Definitions card, whose end
+     *  ends its presentation: [WordLookupSession]) holds that event inside
+     *  the bracket until it knows what took the screen. A held one-tap is
+     *  outside it: it puts nothing up. */
+    private val onLaunching: (Boolean) -> Unit = {},
     /** When true (the capture overlay), the open-detail launch is tagged so
      *  [TranslationResultActivity] can signal a return back to the overlay on back. */
     private val tagDetailReturn: Boolean = false,
@@ -570,10 +582,24 @@ class SourceLensActions(
         val target: CardTarget?,
     )
 
-    private fun openSentenceInApp(cur: LensActionContext) =
-        detailOpener.open(cur, beforeLaunch = { lens.dismiss() })
+    /** [action] closes the lens for a page or an Activity: [onLaunching]
+     *  around it, the closing bracket whatever it did. */
+    private inline fun launching(action: () -> Unit) {
+        onLaunching(true)
+        try {
+            action()
+        } finally {
+            onLaunching(false)
+        }
+    }
 
-    private fun openAnkiReviewForLens(cur: LensActionContext) {
+    private fun openSentenceInApp(cur: LensActionContext) = launching {
+        detailOpener.open(cur, beforeLaunch = { lens.dismiss() })
+    }
+
+    private fun openAnkiReviewForLens(cur: LensActionContext) = launching { openAnkiReview(cur) }
+
+    private fun openAnkiReview(cur: LensActionContext) {
         val word = cur.word ?: return
         val ready = AnkiManager(context).isReady
         // Read before the lens goes: its dismissal puts the row's state away.

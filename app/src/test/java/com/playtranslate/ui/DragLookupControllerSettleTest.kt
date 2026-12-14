@@ -122,6 +122,42 @@ class DragLookupControllerSettleTest {
 
     private fun idle(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
 
+    // The Definitions card's owner ends with its card, and holds that end
+    // for what the card's action puts up ([WordLookupSession]): the card's
+    // going has to fall inside the action's bracket, and the report after
+    // it. The Anki app is not set up here, so the card's Anki button puts
+    // the Anki page up, by a route that takes a page. Mutations: the
+    // bracket never reaches the lens's owner; nor the report; the card's
+    // end is reported outside the bracket.
+    @Test fun `the card's Anki button reports its bracket, the card's end inside it, then the page`() {
+        val pages = java.lang.reflect.Proxy.newProxyInstance(
+            WorkspaceHost::class.java.classLoader, arrayOf(WorkspaceHost::class.java),
+        ) { _, _, _ -> null } as WorkspaceHost
+        val card = MagnifierLens(ctx, wm, Display.DEFAULT_DISPLAY, host)
+        val owner = DragLookupController(
+            context = ctx,
+            displayId = Display.DEFAULT_DISPLAY,
+            popup = WordLookupPopup(ctx, wm, Display.DEFAULT_DISPLAY, host),
+            magnifier = card,
+            overlayHost = host,
+            route = WorkspaceRoute.PushInto(pages),
+        )
+        val events = mutableListOf<String>()
+        owner.onLaunching = { events += if (it) "starts" else "returned" }
+        owner.onSettled = { events += "card gone" }
+        owner.onLaunched = { events += "put up $it" }
+        // The word the card is up for, as a lookup leaves it.
+        DragLookupController::class.java.getDeclaredField("lastWord")
+            .apply { isAccessible = true }.set(owner, "hello")
+        val screen = geometry()
+        assertTrue(card.show(150, 300, screen.width, screen.height, anchorHeight = 30))
+        assertTrue(card.makeInteractive())
+
+        card.onAnkiTap!!.invoke(null)
+
+        assertEquals(listOf("starts", "card gone", "put up Page", "returned"), events)
+    }
+
     @Test fun `a release before the lens exists settles once`() {
         startDragBeforeCapture()
 

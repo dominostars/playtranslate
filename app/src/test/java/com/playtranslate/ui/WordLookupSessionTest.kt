@@ -70,6 +70,11 @@ class WordLookupSessionTest {
     private val view = WordBoxesView(overlayThemedContext(ctx))
     private var ended = 0
     private val settled = mutableListOf<Boolean>()
+
+    /** Whether the host keeps the presentation through a page the card
+     *  opened, and how often it was asked. */
+    private var keepsForPage = false
+    private var pagesOpened = 0
     private var tokenizer: suspend (String) -> List<TokenSpan> = { text ->
         text.split(' ').filter { it.isNotEmpty() }.map { TokenSpan(it, it) }
     }
@@ -90,6 +95,7 @@ class WordLookupSessionTest {
             tokenize = { tokenizer(it) },
             onEnded = { ended++ },
             onBoxesSettled = { settled += it },
+            onPageOpened = { pagesOpened++; keepsForPage },
         )
     }
 
@@ -563,6 +569,113 @@ class WordLookupSessionTest {
         // touch outside its window.
         lookup().onSettled!!.invoke()
 
+        assertEquals(1, ended)
+    }
+
+    // The card's own action closes it before what it opens is up
+    // ([DragLookupController.onLaunching]'s bracket): its end waits there.
+
+    /** The card's action closes it and puts [kind] up, or nothing with
+     *  null, as the lens's actions report it. */
+    private fun cardLaunches(kind: SourceLensActions.LaunchKind?) {
+        lookup().onLaunching!!.invoke(true)
+        lookup().onSettled!!.invoke()
+        assertEquals("nothing ends before the action says what it put up", 0, ended)
+        kind?.let { lookup().onLaunched!!.invoke(it) }
+        lookup().onLaunching!!.invoke(false)
+    }
+
+    // Mutations: the presentation ends as the card goes, before the page
+    // is up; it ends at the action's return, the page kept or not; the
+    // card's word stays selected, and the boxes come back with one outline.
+    @Test fun `a card that goes for a page its host steps aside for leaves the presentation up, no word selected`() {
+        keepsForPage = true
+        load(helloWorld)
+        session.onTapAt(150f, 315f)
+
+        cardLaunches(SourceLensActions.LaunchKind.Page)
+
+        assertEquals(1, pagesOpened)
+        assertEquals("the presentation goes on", 0, ended)
+        assertNull(selected())
+        assertEquals("every word is outlined again", listOf("hello", "world"), outlined())
+        assertTrue("and takes the next tap", session.onTapAt(270f, 315f))
+        assertEquals(1, selected())
+    }
+
+    // Mutation: a page ends nothing whoever hosts the card, and a host
+    // that does not step aside is left with its boxes over the page.
+    @Test fun `a page its host does not step aside for ends the presentation`() {
+        load(helloWorld)
+        session.onTapAt(150f, 315f)
+
+        cardLaunches(SourceLensActions.LaunchKind.Page)
+
+        assertEquals(1, pagesOpened)
+        assertEquals(1, ended)
+    }
+
+    // Mutations: an Activity is taken for a page, and the host is asked to
+    // step aside for a screen that never brings it back; the end held for
+    // the launch is dropped, and the boxes stay over the Activity.
+    @Test fun `a card that goes for an Activity ends the presentation, whatever the host does for a page`() {
+        keepsForPage = true
+        load(helloWorld)
+        session.onTapAt(150f, 315f)
+
+        cardLaunches(SourceLensActions.LaunchKind.Anki)
+
+        assertEquals("no page was opened", 0, pagesOpened)
+        assertEquals(1, ended)
+        // The end is no longer held: a page reported later (a held
+        // one-tap's editor) is not taken for this card's.
+        lookup().onLaunched!!.invoke(SourceLensActions.LaunchKind.Page)
+        assertEquals(0, pagesOpened)
+    }
+
+    // Mutation: an action that closed the card and put nothing up leaves
+    // the presentation up with a word selected and no card.
+    @Test fun `a card closed by an action that put nothing up ends the presentation`() {
+        keepsForPage = true
+        load(helloWorld)
+        session.onTapAt(150f, 315f)
+
+        cardLaunches(null)
+
+        assertEquals(1, ended)
+    }
+
+    // An action that returns with the card still up (a row with no
+    // sentence to open). Mutations: its return ends the presentation; the
+    // bracket stays open, and the card's next end by its own means is held
+    // for ever.
+    @Test fun `an action that leaves the card up ends nothing, and the card's own end after it still ends the presentation`() {
+        load(helloWorld)
+        session.onTapAt(150f, 315f)
+
+        lookup().onLaunching!!.invoke(true)
+        lookup().onLaunching!!.invoke(false)
+
+        assertEquals(0, ended)
+        assertEquals(0, selected())
+        lookup().onSettled!!.invoke()
+        assertEquals(1, ended)
+    }
+
+    // A held one-tap's editor, opened late for a card type that needs
+    // mapping: the card went long before, outside any bracket. Mutation:
+    // the late page is taken for this card's, and the host steps aside
+    // for it with a presentation that has already ended.
+    @Test fun `a page reported with no end held is not the card's`() {
+        keepsForPage = true
+        load(helloWorld)
+        session.onTapAt(150f, 315f)
+        lookup().onSettled!!.invoke()
+        assertEquals(1, ended)
+
+        lookup().onLaunched!!.invoke(SourceLensActions.LaunchKind.Page)
+
+        assertEquals(0, pagesOpened)
         assertEquals(1, ended)
     }
 

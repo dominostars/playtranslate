@@ -125,10 +125,12 @@ class SourceLensAnkiNotesTest {
         route: WorkspaceRoute,
         eat: LensActionContext = context("食べる", eatEntry),
         launched: (SourceLensActions.LaunchKind) -> Unit = {},
+        launching: (Boolean) -> Unit = {},
     ) {
         SourceLensActions(
             app, Display.DEFAULT_DISPLAY, lens,
             onLaunchedActivity = launched,
+            onLaunching = launching,
             route = route,
             currentSecondary = { i -> if (i == 0) eat else null },
         ) { context("猫", catEntry) }
@@ -239,6 +241,68 @@ class SourceLensAnkiNotesTest {
         tap("猫", DefAction.OPEN)
 
         assertEquals(listOf(SourceLensActions.LaunchKind.Detail), kinds)
+    }
+
+    // ── The bracket around an action that closes the lens ────────────────
+    //
+    // The lens goes before what replaces it is up, so an owner whose
+    // presentation ends with its lens (the Definitions card's) reads the
+    // bracket: the lens's going, and the report of what was put up, both
+    // fall inside it.
+
+    /** The lens's events in order: the bracket, and the report with
+     *  whether the lens was still up when it came. */
+    private fun bracketed(route: WorkspaceRoute): MutableList<String> {
+        val events = mutableListOf<String>()
+        show(
+            route,
+            launched = { events += "put up $it, lens up ${lens.isInteractive}" },
+            launching = { events += if (it) "starts, lens up ${lens.isInteractive}" else "returned" },
+        )
+        return events
+    }
+
+    // Mutations: the Anki button's action is not bracketed; the bracket
+    // closes before the report; it opens after the lens has gone.
+    @Test
+    fun `a row's Anki button closes the lens and reports its page inside the bracket`() {
+        val events = bracketed(WorkspaceRoute.PushInto(pushingHost(mutableListOf())))
+
+        tap("猫", DefAction.TRAILING)
+
+        assertEquals(listOf("starts, lens up true", "put up Page, lens up false", "returned"), events)
+    }
+
+    // Mutation: the open tap's action is not bracketed.
+    @Test
+    fun `a row's open closes the lens and reports its page inside the bracket`() {
+        val events = bracketed(WorkspaceRoute.PushInto(pushingHost(mutableListOf())))
+
+        pastDebounce()
+        tap("猫", DefAction.OPEN)
+
+        assertEquals(listOf("starts, lens up true", "put up Page, lens up false", "returned"), events)
+    }
+
+    // Mutation: an Activity's launch leaves the bracket open, and its
+    // owner's presentation never ends.
+    @Test
+    fun `a card's Activity a row's Anki button launches is reported inside the bracket too`() {
+        val events = bracketed(WorkspaceRoute.None)
+
+        tap("猫", DefAction.TRAILING)
+
+        assertEquals(listOf("starts, lens up true", "put up Anki, lens up false", "returned"), events)
+    }
+
+    @Test
+    fun `the detail's Activity a row's open launches is reported inside the bracket too`() {
+        val events = bracketed(WorkspaceRoute.None)
+
+        pastDebounce()
+        tap("猫", DefAction.OPEN)
+
+        assertEquals(listOf("starts, lens up true", "put up Detail, lens up false", "returned"), events)
     }
 
     // ── The chosen Anki app not ready ─────────────────────────────────────

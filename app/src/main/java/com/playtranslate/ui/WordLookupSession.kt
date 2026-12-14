@@ -40,11 +40,16 @@ import kotlinx.coroutines.withContext
  * closes it, A on another word moves the card there, and Back with a card
  * up closes the card ([onBack] true); with none Back is the host's.
  *
- * A card that ends by its own means (it opened a page, an Activity, a touch
- * outside its window, a lost window) ends the presentation with it
- * ([onEnded]): the host closes as the user would, so the boxes never sit
- * over what the card opened (a page it opened has already cancelled the
- * host's restart through the lens's own rule). Main thread only.
+ * A card that ends by its own means (it opened an Activity, a touch outside
+ * its window, a lost window) ends the presentation with it ([onEnded]): the
+ * host closes as the user would, so the boxes never sit over what the card
+ * opened (what it opened has already cancelled the host's restart through
+ * the lens's own rule). The one such end a host may keep the presentation
+ * through is a page of the floating workspace the card opened
+ * ([onPageOpened]): the host steps aside for the page, boxes and all, and
+ * no word is selected when it is back. The card goes before its page is
+ * up, so its end waits inside the action that closed it for what the
+ * action puts up ([DragLookupController.onLaunching]). Main thread only.
  */
 internal class WordLookupSession(
     /** The card's lens and its controller, built for this host: over the
@@ -58,6 +63,11 @@ internal class WordLookupSession(
     private val tokenize: suspend (String) -> List<TokenSpan>,
     private val onEnded: () -> Unit,
     private val onBoxesSettled: (hasBoxes: Boolean) -> Unit,
+    /** The card opened a page of the floating workspace, and went for it.
+     *  True when the host keeps the presentation, having stepped aside for
+     *  the page (the capture sheet over a game); false, the default, ends
+     *  it as any other end of the card's own does. */
+    private val onPageOpened: () -> Boolean = { false },
     /** L1 or R1 on a card that holds the controller, with the side it
      *  points to: the host's mode pill steps ([MagnifierLens.onShoulderKey])
      *  out of Definitions, which releases this session, its card with it.
@@ -73,6 +83,15 @@ internal class WordLookupSession(
     private var boxes: List<TapLookupGeometry.WordBox> = emptyList()
     private var job: Job? = null
     private var closed = false
+
+    /** An action of the card is closing it to put a page or an Activity up
+     *  ([DragLookupController.onLaunching]). */
+    private var launching = false
+
+    /** The card went inside that action with its word still selected: what
+     *  the presentation does waits for what the action puts up
+     *  ([onLaunched]), and for its return at the latest. */
+    private var endHeld = false
 
     /** No boxes have settled yet: the first [load] has not come (its host
      *  boxes the words once it has a size) or a tokenization is in flight.
@@ -112,6 +131,8 @@ internal class WordLookupSession(
         magnifier.onBackKey = { closeCard() }
         magnifier.onShoulderKey = onShoulderKey
         lookup.onSettled = { onCardGone() }
+        lookup.onLaunching = { starting -> onLaunching(starting) }
+        lookup.onLaunched = { kind -> onLaunched(kind) }
     }
 
     /** Box every token of [lines] (screen coordinates), the frame they were
@@ -268,10 +289,41 @@ internal class WordLookupSession(
     }
 
     /** The card ended. With the selection still set it ended by its own
-     *  means, and the presentation ends too. */
+     *  means, and the presentation ends too; an end inside an action of the
+     *  card's that is putting something up waits for what that is. */
     private fun onCardGone() {
         if (closed || selected == null) return
+        if (launching) {
+            endHeld = true
+            return
+        }
         onEnded()
+    }
+
+    /** An action that closes the card for a page or an Activity starts, or
+     *  has returned. Returned with the card's end still held, nothing the
+     *  host keeps the presentation through took the screen (an Activity, a
+     *  page no host steps aside for, nothing at all): it ends. */
+    private fun onLaunching(starting: Boolean) {
+        launching = starting
+        if (starting || !endHeld) return
+        endHeld = false
+        onEnded()
+    }
+
+    /** The card's action put [kind] up. A page of the workspace the card
+     *  went for is the host's to keep the presentation through
+     *  ([onPageOpened]): the card's word is no longer selected, and the
+     *  boxes are as they were for when the host is back. Anything else is
+     *  left to the action's return. A report with no end held (a held
+     *  one-tap's late editor, the card long gone) is not this card's. A
+     *  released session hears neither this nor the bracket: its release
+     *  clears them ([DragLookupController.destroy]). */
+    private fun onLaunched(kind: SourceLensActions.LaunchKind) {
+        if (!endHeld || kind != SourceLensActions.LaunchKind.Page) return
+        if (!onPageOpened()) return
+        endHeld = false
+        deselect()
     }
 
     /** Back: a card up, or on its way, closes (true); with none, the

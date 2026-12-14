@@ -818,6 +818,59 @@ class CaptureDefinitionsRoutingTest {
         assertEquals(listOf(CaptureResultOverlay.DismissReason.USER), dismissals)
     }
 
+    /** The card's own action closes it and puts [kind] up, as the lens's
+     *  actions report it ([DragLookupController.onLaunching]). */
+    private fun cardLaunches(o: CaptureResultOverlay, kind: SourceLensActions.LaunchKind) {
+        val lookup = words(o).field<DragLookupController>("lookup")
+        lookup.onLaunching!!.invoke(true)
+        lookup.onSettled!!.invoke()
+        lookup.onLaunched!!.invoke(kind)
+        lookup.onLaunching!!.invoke(false)
+        idleLong()
+    }
+
+    // The request this serves: a card saved from a word's card over a game
+    // returns to the boxes it was opened from. Mutations: the sheet closes
+    // as the card goes for its page; it stays up over the page; it comes
+    // back with the card's word still lit, or without its words.
+    @Test fun `a card that goes for a page of the workspace steps the sheet aside, and it comes back parked with its words and none selected`() {
+        val o = create(override = OverlayMode.DEFINITIONS)
+        // The host's part: it steps the sheet aside under its workspace.
+        o.onStepAsideForPage = { o.stepAside() }
+        bind(o, top)
+        tap(o, 70f, 110f)
+        assertEquals(0, selected(o))
+
+        cardLaunches(o, SourceLensActions.LaunchKind.Page)
+
+        assertTrue("nothing closed it", dismissals.isEmpty())
+        assertTrue("it is aside under the page", o.steppedAside)
+        assertNull("no word is selected", selected(o))
+
+        o.comeBack()
+        idleLong()
+
+        assertTrue(dismissals.isEmpty())
+        assertTrue("parked as it was", parked(o))
+        assertTrue("its words are there", layerOf(o).wordAt(70f, 110f))
+        tap(o, 190f, 110f)
+        assertEquals("and take the next tap", 1, selected(o))
+    }
+
+    // Mutation: an Activity the card opened is taken for a page, and the
+    // sheet waits aside for a screen that never brings it back.
+    @Test fun `a card that goes for an Activity closes the sheet as the user would`() {
+        val o = create(override = OverlayMode.DEFINITIONS)
+        o.onStepAsideForPage = { o.stepAside() }
+        bind(o, top)
+        tap(o, 70f, 110f)
+
+        cardLaunches(o, SourceLensActions.LaunchKind.Anki)
+
+        assertFalse(o.steppedAside)
+        assertEquals(listOf(CaptureResultOverlay.DismissReason.USER), dismissals)
+    }
+
     // ── the parked strip beside the read text ────────────────────────────
     // Text the capture read on the bottom edge shrinks the strip to the
     // widest stretch beside it, wherever on the edge it is, and whatever
