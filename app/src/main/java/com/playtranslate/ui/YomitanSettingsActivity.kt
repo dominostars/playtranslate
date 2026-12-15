@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -24,6 +25,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.playtranslate.Prefs
 import com.playtranslate.R
 import com.playtranslate.language.LanguagePackDownloader
+import com.playtranslate.language.SourceLangId
 import com.playtranslate.themeColor
 import com.playtranslate.yomitan.GroupedNames
 import com.playtranslate.yomitan.RecommendedYomitanDictionaries
@@ -41,6 +43,33 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+/**
+ * The header over [category]'s section while [source] is the source language.
+ *
+ * The two character sections are named for the word page's group their
+ * dictionaries fill: "Hanzi" while the source language is Chinese (either
+ * script), "Kanji" under every other language. A section holds every imported
+ * dictionary of its kind whatever language it was written for, and many
+ * declare none, so the name follows the source language and never a
+ * dictionary: a kanji dictionary imported beside a hanzi one stands under the
+ * same header.
+ */
+@StringRes
+internal fun yomitanCategoryTitle(category: YomitanCategory, source: SourceLangId): Int {
+    val chinese = source.packId == SourceLangId.ZH
+    return when (category) {
+        YomitanCategory.TERMS -> R.string.yomitan_category_terms
+        YomitanCategory.KANJI ->
+            if (chinese) R.string.word_detail_group_hanzi else R.string.yomitan_category_kanji
+        YomitanCategory.FREQUENCY -> R.string.yomitan_category_frequency
+        YomitanCategory.KANJI_FREQUENCY ->
+            if (chinese) R.string.yomitan_category_hanzi_frequency
+            else R.string.yomitan_category_kanji_frequency
+        YomitanCategory.PITCH_ACCENT -> R.string.yomitan_category_pitch_accent
+        YomitanCategory.PRONUNCIATION -> R.string.yomitan_category_pronunciation
+    }
+}
 
 /**
  * Yomitan dictionary manager (Settings → Language learning → Yomitan).
@@ -402,7 +431,8 @@ class YomitanSettingsActivity : SettingsSubPageActivity() {
 
             val section = inflater.inflate(R.layout.yomitan_section_card, sectionsContainer, false)
             section.findViewById<View>(R.id.yomitanSectionHeader)
-                .findViewById<TextView>(R.id.tvGroupTitle).text = getString(categoryTitle(category))
+                .findViewById<TextView>(R.id.tvGroupTitle).text =
+                getString(yomitanCategoryTitle(category, prefs.sourceLangId))
 
             val recycler = section.findViewById<RecyclerView>(R.id.rvYomitanSection)
             recycler.layoutManager = LinearLayoutManager(this)
@@ -509,15 +539,6 @@ class YomitanSettingsActivity : SettingsSubPageActivity() {
                 )
             }
         }
-    }
-
-    private fun categoryTitle(category: YomitanCategory): Int = when (category) {
-        YomitanCategory.TERMS -> R.string.yomitan_category_terms
-        YomitanCategory.KANJI -> R.string.yomitan_category_kanji
-        YomitanCategory.FREQUENCY -> R.string.yomitan_category_frequency
-        YomitanCategory.KANJI_FREQUENCY -> R.string.yomitan_category_kanji_frequency
-        YomitanCategory.PITCH_ACCENT -> R.string.yomitan_category_pitch_accent
-        YomitanCategory.PRONUNCIATION -> R.string.yomitan_category_pronunciation
     }
 
     // ── Drag-to-reorder (RegionPickerSheet idiom) ───────────────────────

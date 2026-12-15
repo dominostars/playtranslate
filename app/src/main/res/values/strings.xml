@@ -607,7 +607,10 @@
     <!-- Group header for the per-kanji breakdown group (Japanese). -->
     <string name="word_detail_group_kanji">Kanji</string>
 
-    <!-- Group header for the per-hanzi breakdown group (Chinese). -->
+    <!-- Group header for the per-hanzi breakdown group (Chinese). Also the
+         Yomitan page's group header above imported character dictionaries
+         while the source language is Chinese (yomitan_category_kanji under
+         every other). -->
     <string name="word_detail_group_hanzi">Hanzi</string>
 
     <!-- Group header for the Tatoeba example-sentences group. -->
@@ -4421,12 +4424,18 @@
     <string name="yomitan_import_action">Import dictionary</string>
     <!-- Group header above imported term dictionaries on the Yomitan page. -->
     <string name="yomitan_category_terms">Terms</string>
-    <!-- Group header above imported kanji dictionaries on the Yomitan page. -->
+    <!-- Group header above imported kanji dictionaries on the Yomitan page.
+         While the source language is Chinese the header is
+         word_detail_group_hanzi. -->
     <string name="yomitan_category_kanji">Kanji</string>
     <!-- Group header above imported word-frequency dictionaries on the Yomitan page. -->
     <string name="yomitan_category_frequency">Frequency</string>
     <!-- Group header above imported kanji-frequency dictionaries on the Yomitan page. -->
     <string name="yomitan_category_kanji_frequency">Kanji Frequency</string>
+    <!-- The same header while the source language is Chinese: the dictionaries
+         under it give how common each Chinese character (hanzi) is. Use the
+         word of word_detail_group_hanzi for the character. -->
+    <string name="yomitan_category_hanzi_frequency">Hanzi Frequency</string>
     <!-- Group header above imported pitch-accent dictionaries on the Yomitan page. -->
     <string name="yomitan_category_pitch_accent">Pitch Accent</string>
     <!-- Group header above imported IPA-pronunciation dictionaries on the Yomitan page. -->
