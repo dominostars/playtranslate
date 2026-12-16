@@ -437,6 +437,10 @@ internal class DetachedPage(
             SourceLensActions(
                 appCtx, displayId, lens,
                 route = WorkspaceRoute.OpenNew(displayId),
+                // The page's Ask answer, for the word's page to hand on to
+                // the screen it opens in the app, as a Words row's page
+                // reads it from the model ([openWordPage]).
+                sentenceAnswer = { vm.ask.carried() },
                 currentSecondary = if (secondaries.isEmpty()) null else { i ->
                     secondaries.getOrNull(i)?.let { context(it) }
                 },

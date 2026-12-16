@@ -2912,6 +2912,9 @@ class CaptureResultOverlay(
             onLaunchedActivity = ::onWordPageLaunched,
             tagDetailReturn = !wordLensInActivity,
             route = pageRoute(),
+            // The Ask section's answer, for the word's page to hand on to
+            // the screen it opens in the app: this sheet is gone by then.
+            sentenceAnswer = ::finishedAnswer,
             // Secondary-section drill-in (containing phrase, member words
             // or alternative entries): same open-sentence route, with the
             // secondary unit as the word context.
@@ -2970,7 +2973,15 @@ class CaptureResultOverlay(
      *  over the game, or never for an in-activity host, whose pages are
      *  Activity launches. */
     private fun pageRoute(): WorkspaceRoute =
-        if (wordLensInActivity) WorkspaceRoute.None else WorkspaceRoute.OpenNew(displayId)
+        pageRouteForTest
+            ?: if (wordLensInActivity) WorkspaceRoute.None else WorkspaceRoute.OpenNew(displayId)
+
+    /** A test's own route to a page: the real one opens a workspace through
+     *  the overlay controller, which a test of the sheet alone does not
+     *  have, so without this a test could see only the Activity launch a
+     *  page falls back to. Null outside tests. */
+    @androidx.annotation.VisibleForTesting
+    internal var pageRouteForTest: WorkspaceRoute? = null
 
     /** A page of the floating workspace took the screen from this sheet (a
      *  word's page, a card's editor, the Anki page, the saved-question
@@ -2996,6 +3007,7 @@ class CaptureResultOverlay(
             ctx.applicationContext, displayId,
             route = pageRoute(),
             tagDetailReturn = !wordLensInActivity,
+            sentenceAnswer = ::finishedAnswer,
             onLaunched = { asPage ->
                 onWordPageLaunched(
                     if (asPage) SourceLensActions.LaunchKind.Page else SourceLensActions.LaunchKind.Detail,

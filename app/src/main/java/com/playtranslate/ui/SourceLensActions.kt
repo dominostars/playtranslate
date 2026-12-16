@@ -9,6 +9,7 @@ import com.playtranslate.AnkiManager
 import com.playtranslate.PlayTranslateApplication
 import com.playtranslate.Prefs
 import com.playtranslate.R
+import com.playtranslate.ask.CarriedAnswer
 import com.playtranslate.ask.Explanation
 import com.playtranslate.capture.CaptureBackendResolver
 import com.playtranslate.model.DictionaryEntry
@@ -206,6 +207,13 @@ internal class SentenceDetailOpener(
     /** When true (the capture sheet), the Activity launch is tagged so
      *  [TranslationResultActivity] can signal a return back to the sheet. */
     private val tagDetailReturn: Boolean = false,
+    /** The finished answer the opening surface's Ask section holds about
+     *  the sentence it opens words from, read at the open
+     *  ([SentenceContext.asked]): the page it presents hands it on to the
+     *  screen it opens in the app. The default is a surface with no Ask
+     *  section of its own (the drag lens), or one whose page reads a live
+     *  model instead ([TranslationResultViewModel.sentenceContext]). */
+    private val sentenceAnswer: () -> CarriedAnswer? = { null },
     /** Fired after the detail was presented: as a page of the floating
      *  workspace ([asPage]), or as the Activity. */
     private val onLaunched: (asPage: Boolean) -> Unit = {},
@@ -237,6 +245,10 @@ internal class SentenceDetailOpener(
         // (results + surfaces + enrichment) — snapshotted here for the same
         // stomp reason as the fields above.
         val wordsPayload = if (route !is WorkspaceRoute.None) LastSentenceCache.snapshotFor(sentence) else null
+        // The opener's Ask answer about the sentence, as it stands at the
+        // tap: a question still out has none, and its answer does not join
+        // the page later.
+        val asked = sentenceAnswer()
         CaptureBackendResolver.activeOverlayUi?.cancelLivePauseObligation()
         beforeLaunch()
         // Single-screen: the detail page opens in the floating workspace over
@@ -257,6 +269,7 @@ internal class SentenceDetailOpener(
                 surfaceForms = wordsPayload?.surfaces,
                 wordEnrichment = wordsPayload?.enrichment,
                 screenText = cur.sentenceScreenText,
+                asked = asked,
             ).explaining(pageCardTarget(cur.surface, lookupForm, cur.lookupReading), cur.explanation)
             val args = LensDetailArgs(
                 word = word,
@@ -279,6 +292,9 @@ internal class SentenceDetailOpener(
             }
         }
         route.prepareActivityLaunch()
+        // The Ask answer does not go with this launch: the surface the
+        // screen was opened from is what its Back returns to, holding its
+        // own answer, and a second one here could come to differ from it.
         launchSentenceDetail(
             context, displayId,
             SentenceDetailLaunch(
@@ -356,6 +372,12 @@ internal class SentenceDetailLaunch(
     /** The side of the Sentence/Word switcher the screen opens on; null
      *  opens on the saved one ([Prefs.lookupPreferredView]). */
     val initialView: LookupView? = null,
+    /** The finished answer the Ask section held about [sentence] where the
+     *  screen is opened from, for the screen's own Ask section to show in
+     *  its place ([SentenceContext.asked]); null with none. Only a launch
+     *  whose opener closes as it opens hands one on (a page opened in the
+     *  app): a screen that returns to its opener leaves the answer there. */
+    val askAnswer: CarriedAnswer? = null,
 )
 
 /**
@@ -403,6 +425,9 @@ internal fun sentenceDetailIntent(context: Context, displayId: Int, launch: Sent
         launch.initialView?.let {
             putExtra(TranslationResultActivity.EXTRA_DRAG_INITIAL_VIEW, it.name)
         }
+        putExtras(
+            Bundle().apply { putAskAnswer(TranslationResultActivity.EXTRA_ASK_ANSWER, launch.askAnswer) },
+        )
         launch.cached.translation?.let {
             putExtra(TranslationResultActivity.EXTRA_DRAG_SENTENCE_TRANSLATION, it)
         }
@@ -492,6 +517,10 @@ class SourceLensActions(
      *  a page's own lens drills into a nested word). The floating-icon drag
      *  flow substitutes its Sentence/word lookup page. */
     private val detailPage: (LensDetailArgs) -> WorkspacePage = { WorkspaceWordDetailPage(it) },
+    /** The finished answer the host's Ask section holds about the sentence
+     *  the lens reads words from, for the page the open tap presents
+     *  ([SentenceDetailOpener]'s sentenceAnswer). */
+    private val sentenceAnswer: () -> CarriedAnswer? = { null },
     /** Context for the lens's split-body SECONDARY sections by index — the
      *  containing phrase (space-delimited surfaces) or a fused expression's
      *  member words (JA) — same sentence/screenshot as [current], with the
@@ -524,7 +553,7 @@ class SourceLensActions(
     /** The open-detail tap's path ([SentenceDetailOpener]), with this
      *  lens's route and page. */
     private val detailOpener = SentenceDetailOpener(
-        context, displayId, route, detailPage, tagDetailReturn,
+        context, displayId, route, detailPage, tagDetailReturn, sentenceAnswer,
         onLaunched = { asPage -> onLaunchedActivity(if (asPage) LaunchKind.Page else LaunchKind.Detail) },
     )
 

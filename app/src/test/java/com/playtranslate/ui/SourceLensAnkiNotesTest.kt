@@ -8,7 +8,10 @@ import android.os.Looper
 import android.view.Display
 import androidx.test.core.app.ApplicationProvider
 import com.playtranslate.R
+import com.playtranslate.ask.AskQuestion
 import com.playtranslate.ask.AskSentence
+import com.playtranslate.ask.AskState
+import com.playtranslate.ask.CarriedAnswer
 import com.playtranslate.ask.Explanation
 import com.playtranslate.ask.WordInSentence
 import com.playtranslate.model.DictionaryEntry
@@ -126,12 +129,14 @@ class SourceLensAnkiNotesTest {
         eat: LensActionContext = context("食べる", eatEntry),
         launched: (SourceLensActions.LaunchKind) -> Unit = {},
         launching: (Boolean) -> Unit = {},
+        sentenceAnswer: () -> CarriedAnswer? = { null },
     ) {
         SourceLensActions(
             app, Display.DEFAULT_DISPLAY, lens,
             onLaunchedActivity = launched,
             onLaunching = launching,
             route = route,
+            sentenceAnswer = sentenceAnswer,
             currentSecondary = { i -> if (i == 0) eat else null },
         ) { context("猫", catEntry) }
         val dm = controller.get().resources.displayMetrics
@@ -609,6 +614,59 @@ class SourceLensAnkiNotesTest {
         val context = (pushed.single() as WorkspaceWordDetailPage).sentenceContext()!!
         assertEquals(sentence.text, context.original)
         assertEquals(screen, context.screenText)
+    }
+
+    // ── The host's Ask answer about the sentence ─────────────────────────
+
+    private val asked = CarriedAnswer(
+        AskState.Answered(AskQuestion.Custom("Why が?"), "It marks the subject.", "Test LLM"), shelved = true,
+    )
+
+    // The page hands it on to the screen it opens in the app. Mutations:
+    // the opener takes no answer from its host; it drops the shelving; it
+    // reads the host again later, when the host may hold another, or none.
+    @Test
+    fun `the page a row's open tap presents holds its host's Ask answer about the sentence, as it stood at the tap`() {
+        val pushed = mutableListOf<WorkspacePage>()
+        var held: CarriedAnswer? = asked
+        show(WorkspaceRoute.PushInto(pushingHost(pushed)), sentenceAnswer = { held })
+
+        pastDebounce()
+        tap("食べる", DefAction.OPEN)
+        held = null
+
+        val context = (pushed.single() as WorkspaceWordDetailPage).sentenceContext()!!
+        assertEquals(sentence.text, context.original)
+        assertEquals(asked, context.asked)
+    }
+
+    // A host whose Ask section holds no finished answer: nothing asked, or
+    // a question still out.
+    @Test
+    fun `a host with no Ask answer opens a page with none`() {
+        val pushed = mutableListOf<WorkspacePage>()
+        show(WorkspaceRoute.PushInto(pushingHost(pushed)))
+
+        pastDebounce()
+        tap("食べる", DefAction.OPEN)
+
+        assertNull((pushed.single() as WorkspaceWordDetailPage).sentenceContext()!!.asked)
+    }
+
+    // The screen opened where the workspace cannot present returns to the
+    // surface it was opened from, which keeps its own answer. Mutation: the
+    // answer is copied onto that screen too, where the two could come to
+    // differ.
+    @Test
+    fun `the results screen a row's open tap launches by itself is handed no Ask answer`() {
+        show(WorkspaceRoute.None, sentenceAnswer = { asked })
+
+        pastDebounce()
+        tap("食べる", DefAction.OPEN)
+
+        val launched = shadowOf(app as Application).nextStartedActivity
+        assertEquals(TranslationResultActivity::class.java.name, launched?.component?.className)
+        assertNull(launched?.extras?.getAskAnswer(TranslationResultActivity.EXTRA_ASK_ANSWER))
     }
 
     @Test

@@ -4,6 +4,10 @@ import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.playtranslate.Prefs
+import com.playtranslate.ask.AskQuestion
+import com.playtranslate.ask.AskSentence
+import com.playtranslate.ask.AskState
+import com.playtranslate.ask.CarriedAnswer
 import com.playtranslate.language.SourceLangId
 import com.playtranslate.language.SourceLanguageProfiles
 import com.playtranslate.model.PendingTranslation
@@ -468,5 +472,78 @@ class SentenceTranslationFlowTest {
         vm.updateOriginalText("こんばんは。", ctx)
         idle()
         assertNull(ready().screenText)
+    }
+
+    // ── The Ask answer the opener already holds ──────────────────────────
+
+    private fun carried(shelved: Boolean = false) = CarriedAnswer(
+        AskState.Answered(AskQuestion.Custom("Why は?"), "It marks the topic.", "Test LLM"), shelved,
+    )
+
+    /** The sentence the page's render binds the Ask session to for the
+     *  result on show ([TranslationResultContent.render]): a session about
+     *  this very sentence keeps its answer through that render, and one
+     *  about anything else loses it. */
+    private fun sentenceOnShow(): AskSentence = ready().let { askSentence(it.originalText, it.langContext) }
+
+    private fun assertOnShowWith(answer: CarriedAnswer, how: String) {
+        assertEquals("$how: the session holds the answer as it was left", answer, vm.ask.carried())
+        assertEquals("$how: about the sentence the render binds", sentenceOnShow(), vm.ask.sentence)
+    }
+
+    // The three ways a sentence goes on show. Mutations: the answer is not
+    // handed to the model's session; the shelving is dropped; the session
+    // is given the answer about the text under another pair than the
+    // result's (the Chinese target, whose answers are keyed by script).
+    @Test
+    fun `a sentence shown with the opener's Ask answer has it in the session, about the result's own sentence`() {
+        val cached = FakeBackend()
+        flow(cached).show("こんにちは", null, null, SentenceTranslationFlow.Cached("Hello", "Lens"), carried())
+        idle()
+        assertOnShowWith(carried(), "a translation the opener holds")
+
+        prefs.hideTranslationSection = true
+        flow(FakeBackend()).show("こんばんは", null, null, asked = carried(shelved = true))
+        idle()
+        assertNotNull("precondition: deferred", ready().pendingTranslation)
+        assertOnShowWith(carried(shelved = true), "a hidden translation")
+        prefs.hideTranslationSection = false
+
+        val b = FakeBackend()
+        val gate = b.gate()
+        flow(b).show("さようなら", null, null, asked = carried())
+        assertTrue("precondition: still translating", vm.result.value is ResultState.Translating)
+        assertEquals(
+            "over the placeholder, about the sentence its render binds",
+            askSentence("さようなら", prefs.langContext()), vm.ask.sentence,
+        )
+        assertEquals(carried(), vm.ask.carried())
+        gate.complete(SentenceTranslationFlow.Outcome("Goodbye", null, "DeepL"))
+        idle()
+        assertOnShowWith(carried(), "a translation that lands")
+
+        prefs.setTarget("zh", com.playtranslate.language.ChineseScriptVariant.TRADITIONAL)
+        flow(FakeBackend()).show("おはよう", null, null, SentenceTranslationFlow.Cached("早安", "Lens"), carried())
+        idle()
+        assertOnShowWith(carried(), "a Chinese target")
+    }
+
+    // The service connecting again shows the sentence again while it is on
+    // show, with no answer to hand over. Mutations: a show with none ends
+    // the question in hand; it leaves a session with nothing asked bound
+    // to the sentence.
+    @Test
+    fun `a sentence shown with no answer leaves the session as it is`() {
+        val f = flow(FakeBackend())
+        f.show("こんにちは", null, null, SentenceTranslationFlow.Cached("Hello", "Lens"))
+        idle()
+        assertNull("nothing bound by the flow itself", vm.ask.sentence)
+        assertEquals(AskState.Idle, vm.ask.state.value)
+
+        f.show("こんにちは", null, null, SentenceTranslationFlow.Cached("Hello", "Lens"), carried(shelved = true))
+        idle()
+        f.show("こんにちは", null, null, SentenceTranslationFlow.Cached("Hello", "Lens"))
+        idle()
+        assertOnShowWith(carried(shelved = true), "shown again")
     }
 }

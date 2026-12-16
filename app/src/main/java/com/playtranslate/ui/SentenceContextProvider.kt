@@ -1,5 +1,6 @@
 package com.playtranslate.ui
 
+import com.playtranslate.ask.CarriedAnswer
 import com.playtranslate.ask.Explanation
 
 /**
@@ -55,6 +56,16 @@ data class SentenceContext(
      *  own [original]: whoever puts a context together for another text
      *  (a result whose source was edited) leaves it out. */
     val screenText: String? = null,
+    /** The finished answer the Ask section held about [original] where the
+     *  context was made, shelved or on show as it stood there
+     *  ([CarriedAnswer]); null with none, or with a question still out. A
+     *  word's page hands it to the screen it opens in the app
+     *  ([WorkspaceWordDetailPage.appScreen]), which shows the sentence with
+     *  its Ask section; a card reads none of it (a sentence card's note is
+     *  built where the card is opened, [sentenceCardNote]). Like
+     *  [explanations], it is an answer about [original] and travels only
+     *  with it. */
+    val asked: CarriedAnswer? = null,
 )
 
 /**

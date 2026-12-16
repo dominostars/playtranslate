@@ -18,6 +18,9 @@ import com.playtranslate.CaptureService
 import com.playtranslate.MainActivity
 import com.playtranslate.Prefs
 import com.playtranslate.R
+import com.playtranslate.ask.AskQuestion
+import com.playtranslate.ask.AskState
+import com.playtranslate.ask.CarriedAnswer
 import com.playtranslate.ask.Explanation
 import com.playtranslate.language.SourceLangId
 import com.playtranslate.overlay.OverlayHost
@@ -222,6 +225,178 @@ class WorkspaceOpenInAppTest {
             WorkspaceWordDetailPage("弾く", "ひく", sentenceContext = { SentenceContext(null, null, null) })
                 .appScreen(app, Display.DEFAULT_DISPLAY),
         )
+    }
+
+    // ── The Ask section's answer about the sentence ──────────────────────
+
+    private val marks = AskState.Answered(AskQuestion.Custom("Why 一番?"), "It says which of them.", "Claude")
+
+    private fun Intent.askAnswer(): CarriedAnswer? =
+        extras?.getAskAnswer(TranslationResultActivity.EXTRA_ASK_ANSWER)
+
+    // The page's sentence comes from whoever opened it: the capture sheet's
+    // snapshot, or a results model read live. Mutations: the page leaves
+    // its sentence's answer behind; it hands on one the user had put out of
+    // sight as on show; a word opened from inside the page loses it.
+    @Test
+    fun `a word's page hands the screen the Ask answer its sentence holds, shelved as it was, and none where it holds none`() {
+        fun page(asked: CarriedAnswer?) = WorkspaceWordDetailPage(
+            word = "弾く", reading = "ひく", surface = "弾けた", lookupForm = "弾く", lookupReading = "ひく",
+            sentenceContext = {
+                SentenceContext(original = sentence, translation = null, wordResults = null, asked = asked)
+            },
+        )
+
+        assertEquals(CarriedAnswer(marks, shelved = false), open(page(CarriedAnswer(marks))).askAnswer())
+        assertEquals(
+            CarriedAnswer(marks, shelved = true),
+            open(page(CarriedAnswer(marks, shelved = true))).askAnswer(),
+        )
+        assertNull(open(page(null)).askAnswer())
+        assertEquals(
+            "a word opened from inside the page is in the same sentence",
+            CarriedAnswer(marks, shelved = false),
+            open(page(CarriedAnswer(marks)).nested("一番", "いちばん", null, "一番", "いちばん")).askAnswer(),
+        )
+    }
+
+    /** A tab of the lookup page that draws nothing: the tabs' own pages
+     *  are not what these tests are about. */
+    private class BlankTab : WorkspacePage {
+        override fun title(ctx: Context): CharSequence = ""
+        override fun onCreateView(ctx: Context, parent: android.view.ViewGroup, host: WorkspaceHost): View =
+            FrameLayout(ctx)
+    }
+
+    // The Sentence tab's Ask section lives in the model both tabs share.
+    // Mutations: the page hands over nothing of the model's; it hands the
+    // answer over only while the Sentence tab is the one on show; it hands
+    // over a question that has no answer yet.
+    @Test
+    fun `the lookup page hands the screen the answer of its Sentence tab's Ask section, whichever tab shows, and none without a finished one`() {
+        Prefs(app).lookupPreferredView = LookupView.WORD
+        var model: TranslationResultViewModel? = null
+        val page = WorkspaceLookupPage(
+            lensArgs(),
+            wordPage = { model = it; BlankTab() },
+            sentencePage = { model = it; BlankTab() },
+        )
+        shown(page)
+        val vm = model ?: error("the page built no tab")
+        assertEquals("precondition: the word's tab shows", LookupView.WORD, page.selected)
+        assertNull("nothing asked", open(page).askAnswer())
+
+        // As the Sentence tab's render leaves the session once its sentence
+        // is on show and a question about it was answered.
+        val about = askSentence(sentence, Prefs(app).langContext())
+        vm.ask.restore(about, marks)
+        assertEquals(CarriedAnswer(marks, shelved = false), open(page).askAnswer())
+        vm.ask.shelve(true)
+        assertEquals(CarriedAnswer(marks, shelved = true), open(page).askAnswer())
+
+        // A question still out is no answer to hand over.
+        vm.ask.ask(AskQuestion.Custom("And うまく?"))
+        assertFalse("precondition: no finished answer", vm.ask.state.value is AskState.Answered)
+        assertNull(open(page).askAnswer())
+    }
+
+    /** The screen's service connects: the moment it puts its sentence on
+     *  show. No test here has the service, so the function its connection
+     *  calls for a sentence launch stands in for it. */
+    private fun serviceConnects(controller: ActivityController<TranslationResultActivity>) {
+        val screen = controller.get()
+        TranslationResultActivity::class.java.getDeclaredMethod("handleSentenceMode", String::class.java)
+            .apply { isAccessible = true }
+            .invoke(screen, screen.intent.getStringExtra(TranslationResultActivity.EXTRA_SENTENCE_TEXT))
+        settle()
+    }
+
+    // The screen itself, on a word page's launch. It shows a status until
+    // its service connects, on every build, and a status ends whatever the
+    // Ask section holds. Mutations: the answer is given to the model as
+    // the screen is made, and is gone before its sentence shows; only a
+    // screen built for the first time takes it, so one built again before
+    // its service ever connected opens with none; a screen built again
+    // with the answer on show comes back without it, or with it on show
+    // where the user had put it out of sight; the launch's answer is given
+    // again on a later build or a later connection, over one the user put
+    // away; an answer about an edit of the sentence comes back beside the
+    // launch's sentence.
+    @Test
+    fun `the results screen opened with an Ask answer shows it with its sentence, keeps it as the user left it through being built again, and is given the launch's once`() {
+        shadowOf(app).declareComponentUnbindable(ComponentName(app, CaptureService::class.java))
+        // A translation the launch hands over, so no service is asked.
+        LastSentenceCache.setFromTranslationResult(sentence, "I played it best", "DeepL", null, null, null, null)
+        val page = WorkspaceWordDetailPage(
+            word = "弾く", reading = "ひく", surface = "弾けた", lookupForm = "弾く", lookupReading = "ひく",
+            sentenceContext = {
+                SentenceContext(original = sentence, translation = null, wordResults = null, asked = CarriedAnswer(marks))
+            },
+        )
+        val controller = Robolectric.buildActivity(TranslationResultActivity::class.java, open(page)).setup()
+        settle()
+        fun model() = androidx.lifecycle.ViewModelProvider(controller.get())[TranslationResultViewModel::class.java]
+        fun drawn(): String = controller.get().findViewById<View>(R.id.resultFragmentContainer)
+            .findViewById<TextView>(R.id.tvAskBody).text.toString()
+        assertEquals("precondition: a status, and nothing asked", AskState.Idle, model().ask.state.value)
+
+        // Built again before its service ever connected: no sentence has
+        // been on show, and the model is still owed the answer.
+        controller.recreate()
+        settle()
+        serviceConnects(controller)
+
+        assertEquals(marks, model().ask.state.value)
+        assertEquals("drawn in the Sentence side's Ask section", marks.text, drawn())
+
+        // Built again with the answer on show (a rotation): the status the
+        // new screen opens on ends it, and it is back with the sentence.
+        controller.recreate()
+        settle()
+        assertEquals("precondition: the status ended it", AskState.Idle, model().ask.state.value)
+        serviceConnects(controller)
+        assertEquals(CarriedAnswer(marks, shelved = false), model().ask.carried())
+        assertEquals(marks.text, drawn())
+
+        // Out of sight when the screen is built again, it comes back out
+        // of sight.
+        model().ask.shelve(true)
+        controller.recreate()
+        settle()
+        serviceConnects(controller)
+        assertEquals(CarriedAnswer(marks, shelved = true), model().ask.carried())
+        model().ask.shelve(false)
+
+        // The user puts it away. The screen is built again, and its
+        // service connects to the new one.
+        model().ask.close()
+        controller.recreate()
+        settle()
+        serviceConnects(controller)
+        assertEquals("not brought back by a later build", AskState.Idle, model().ask.state.value)
+
+        serviceConnects(controller)
+        assertEquals("nor by the service connecting again", AskState.Idle, model().ask.state.value)
+
+        // The sentence is edited here and a question about the edit is
+        // answered. A screen built again comes back on its launch's
+        // sentence, which that answer is not about.
+        val edited = "一番うまく歌えた"
+        model().updateOriginalText(edited, app)
+        settle()
+        val aboutTheEdit = AskState.Answered(AskQuestion.Custom("Why 歌えた?"), "It is the potential form.", "Claude")
+        model().ask.restore(askSentence(edited, Prefs(app).langContext()), aboutTheEdit)
+        settle()
+        assertEquals("precondition: on show over the edit", aboutTheEdit, model().ask.state.value)
+        controller.recreate()
+        settle()
+        serviceConnects(controller)
+        assertEquals(
+            "precondition: back on the launch's sentence",
+            sentence, (model().result.value as ResultState.Ready).result.originalText,
+        )
+        assertEquals(AskState.Idle, model().ask.state.value)
+        controller.pause().stop().destroy()
     }
 
     // Mutation: the tag is written whatever the launch says.

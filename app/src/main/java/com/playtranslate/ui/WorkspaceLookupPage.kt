@@ -92,7 +92,9 @@ class WorkspaceLookupPage internal constructor(
      *  and words go with it where the sentence cache still holds them,
      *  read as the lens's own open in the app reads them
      *  ([cachedSentence]), and so does the answer the opener held about
-     *  the word. */
+     *  the word. The finished answer of the Sentence tab's Ask section
+     *  goes too, whichever tab is on show, read from the model both tabs
+     *  share ([TranslationResultViewModel.sentenceContext]). */
     override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? = {
         val launch =
             SentenceDetailLaunch(
@@ -108,6 +110,7 @@ class WorkspaceLookupPage internal constructor(
                     pageCardTarget(args.surface, args.lookupForm, args.lookupReading),
                 ],
                 cached = cachedSentence(args.sentence, args.sentenceContext.screenText),
+                askAnswer = vm?.sentenceContext(args.sentenceContext)?.asked,
             )
         InAppStack.open(ctx, sentenceDetailIntent(ctx.applicationContext, displayId, launch))
     }

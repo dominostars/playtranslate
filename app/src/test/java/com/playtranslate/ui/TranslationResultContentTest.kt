@@ -22,6 +22,7 @@ import com.playtranslate.audio.FakeSpeech
 import com.playtranslate.ask.AskPresetEdit
 import com.playtranslate.ask.AskQuestion
 import com.playtranslate.ask.AskState
+import com.playtranslate.ask.CarriedAnswer
 import com.playtranslate.ask.Explanation
 import com.playtranslate.language.AnnotatedSpan
 import com.playtranslate.language.InflectionTag
@@ -559,6 +560,43 @@ class TranslationResultContentTest {
         idle()
         assertEquals("no result on show ends it", AskState.Idle, vm.ask.state.value)
         assertNull(vm.ask.sentence)
+    }
+
+    // The app's results screen opened on a sentence with the answer its
+    // opener held: the screen shows a status until its service is bound,
+    // then the sentence goes on show through the shared flow, the answer
+    // with it. Mutations: the answer is handed to the session when the
+    // screen is made, before the status, whose render ends it; the flow
+    // hands it over about another sentence than the render binds.
+    @Test
+    fun `an answer handed over with its sentence is on show once the sentence is, after the status the screen opened on`() {
+        content.render(ResultState.Status("Translating", showHint = false))
+        idle()
+        assertNull("precondition: a status has no sentence", vm.ask.sentence)
+        val flow = SentenceTranslationFlow(app, vm, scope, backend = { null })
+
+        flow.show(
+            "猫が食べる。", null, null, SentenceTranslationFlow.Cached("The cat eats.", "Lens"),
+            CarriedAnswer(answered("It marks the subject."), shelved = false),
+        )
+        content.render(vm.result.value)
+        idle()
+
+        assertEquals(answered("It marks the subject."), vm.ask.state.value)
+        assertEquals("It marks the subject.", text(R.id.tvAskBody))
+        assertEquals(View.VISIBLE, view(R.id.askAnswer).visibility)
+        assertEquals(View.GONE, view(R.id.askIdle).visibility)
+
+        // One the user had put out of sight arrives out of sight, and stays
+        // so through the render.
+        flow.show(
+            "犬が走る。", null, null, SentenceTranslationFlow.Cached("The dog runs.", "Lens"),
+            CarriedAnswer(answered("Runs."), shelved = true),
+        )
+        content.render(vm.result.value)
+        idle()
+
+        assertEquals(CarriedAnswer(answered("Runs."), shelved = true), vm.ask.carried())
     }
 
     // Mutations: the page's Ask host shows no alert; opens no services page.

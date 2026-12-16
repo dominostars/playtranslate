@@ -3,6 +3,7 @@ package com.playtranslate.ui
 import android.content.Context
 import com.playtranslate.CaptureService
 import com.playtranslate.Prefs
+import com.playtranslate.ask.CarriedAnswer
 import com.playtranslate.language.SourceLangId
 import com.playtranslate.language.SourceLanguageProfiles
 import com.playtranslate.model.PendingTranslation
@@ -173,8 +174,28 @@ class SentenceTranslationFlow(
      * ([TranslationResult.screenText]), which is where the deferred
      * completion, a service picked for the result and a card made from it
      * read it. Every caller says which: there is no default.
+     *
+     * [asked] is a finished Ask answer about [sentence] that the opener
+     * already holds, as [cached] is a translation it already holds: the
+     * model's Ask session takes it up ([com.playtranslate.ask.AskSession.restore])
+     * before the sentence is put on show, about the sentence under this
+     * show's own pair, which is the sentence the page's render then binds
+     * the session to, so the answer stands. Here and not earlier: a page
+     * showing a status has no sentence, and its render ends whatever the
+     * session holds. Null leaves the session as it is: a sentence shown
+     * again while it is on show (the service connecting again) keeps the
+     * answer, or the lack of one, the user left there. A screen built
+     * again is not that case: its status has ended the answer by the time
+     * it shows the sentence, so it hands back here the one its model held
+     * ([TranslationResultActivity]).
      */
-    fun show(sentence: String, screenshotPath: String?, screenText: String?, cached: Cached? = null) {
+    fun show(
+        sentence: String,
+        screenshotPath: String?,
+        screenText: String?,
+        cached: Cached? = null,
+        asked: CarriedAnswer? = null,
+    ) {
         this.sentence = sentence
         val generation = ++showGeneration
         val segments = TextSegments.ofText(sentence)
@@ -184,6 +205,7 @@ class SentenceTranslationFlow(
         val langContext = prefs.langContext()
         val historyEligible = prefs.translationHistoryEnabled
         val contextEligible = prefs.llmContextEnabled
+        asked?.let { vm.ask.restore(askSentence(sentence, langContext), it.answer, it.shelved) }
 
         if (cached != null) {
             vm.displayResult(

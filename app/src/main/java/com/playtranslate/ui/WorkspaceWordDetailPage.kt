@@ -105,7 +105,9 @@ class WorkspaceWordDetailPage(
      *  a link in a definition): no screen of the app shows a word by
      *  itself. The sentence's translation and words go where the sentence
      *  cache still holds them, and the answer about this word that the
-     *  page's sentence holds. */
+     *  page's sentence holds, and the Ask section's answer about the
+     *  sentence itself where its context holds one
+     *  ([SentenceContext.asked]), for the screen's Sentence side. */
     override fun appScreen(ctx: Context, displayId: Int): (() -> Unit)? {
         // One read, at the ask: the header asks again at the tap, so the
         // launch is of the sentence as it stands then (the context is live
@@ -126,6 +128,7 @@ class WorkspaceWordDetailPage(
                     explanation = context.explanations[pageCardTarget(surface, lookupForm, lookupReading)],
                     cached = cachedSentence(sentence, context.screenText),
                     initialView = LookupView.WORD,
+                    askAnswer = context.asked,
                 )
             InAppStack.open(ctx, sentenceDetailIntent(ctx.applicationContext, displayId, launch))
         }

@@ -1340,6 +1340,103 @@ class CaptureSheetAskWordsTest {
         assertFalse(o.dismissed)
     }
 
+    // ── The Ask answer, for the screen a word's page opens in the app ───
+
+    /** A route that hands the sheet's pages to [pushed], standing in for
+     *  the floating workspace, which a test of the sheet alone has none of
+     *  ([CaptureResultOverlay.pageRouteForTest]). */
+    private fun pagesInto(pushed: MutableList<WorkspacePage>): WorkspaceRoute = WorkspaceRoute.PushInto(
+        java.lang.reflect.Proxy.newProxyInstance(
+            WorkspaceHost::class.java.classLoader, arrayOf(WorkspaceHost::class.java),
+        ) { _, method, args ->
+            if (method.name == "push") pushed += args[0] as WorkspacePage
+            null
+        } as WorkspaceHost,
+    )
+
+    private fun askedOn(page: WorkspacePage): CarriedAnswer? =
+        (page as WorkspaceWordDetailPage).sentenceContext()!!.asked
+
+    // The sheet is gone by the time the page is opened in the app, so the
+    // page holds the answer from its open. Mutations: a Words row's opener
+    // is handed no answer of the sheet's; one the eye hid goes on as on
+    // show; a question still out is handed on as an answer.
+    @Test fun `a word's page opened from a Words row holds the sheet's Ask answer, shelved as the eye left it, and none while the question is out`() {
+        val pushed = mutableListOf<WorkspacePage>()
+        val o = open(screen, result(text(2), text(2)), askHidden = false, wordsHidden = false) {
+            it.pageRouteForTest = pagesInto(pushed)
+            // The sheet stays, aside, as under a real page.
+            it.onStepAsideForPage = {}
+        }
+        giveLlm()
+        showRows(o, words)
+        tap(chips(o)[0])
+        answer("It is about a fox.")
+        val answered = o.askSession.state.value as AskState.Answered
+
+        o.wordRows.tapForTest(0, DefAction.OPEN)
+        settle()
+        assertEquals(1, pushed.size)
+        assertEquals(CarriedAnswer(answered, shelved = false), askedOn(pushed[0]))
+
+        tap(o.v(R.id.btnToggleAsk))
+        assertEquals("precondition: hidden", View.GONE, o.v(R.id.cardAsk).visibility)
+        o.wordRows.tapForTest(1, DefAction.OPEN)
+        settle()
+        assertEquals(2, pushed.size)
+        assertEquals(CarriedAnswer(answered, shelved = true), askedOn(pushed[1]))
+
+        tap(o.v(R.id.btnToggleAsk))
+        tap(o.v(R.id.btnAskClose))
+        tap(chips(o)[0])
+        assertTrue("precondition: a question in flight", o.askSession.state.value is AskState.Asking)
+        o.wordRows.tapForTest(0, DefAction.OPEN)
+        settle()
+        assertEquals(3, pushed.size)
+        assertNull(askedOn(pushed[2]))
+    }
+
+    // The other way to a word's page: a tap on the text, then the lens's
+    // open. Mutation: the lens's opener is handed no answer of the sheet's.
+    @Test fun `a word's page opened from the sheet's lens holds the sheet's Ask answer`() {
+        val pushed = mutableListOf<WorkspacePage>()
+        val o = open(screen, result(text(2), text(2)), askHidden = false, wordsHidden = false) {
+            it.pageRouteForTest = pagesInto(pushed)
+            it.onStepAsideForPage = {}
+        }
+        giveLlm()
+        tap(chips(o)[0])
+        answer("It is about a fox.")
+        val answered = o.askSession.state.value as AskState.Answered
+        o.lookupsRenderer.render(
+            WordLookupsState.Analyzed(
+                tokenSpans = listOf(com.playtranslate.language.TokenSpan("quick", "quick")),
+                annotation = com.playtranslate.language.SentenceAnnotation(
+                    text(2), com.playtranslate.language.SourceLangId.EN, 0,
+                    listOf(com.playtranslate.language.AnnotatedSpan(4, 9, "quick", lookupForm = "quick", lookupHint = "")),
+                ),
+                phrases = emptyList(),
+            ),
+        )
+        settle()
+        val sourceLens: SourceTextLens = o.field("sourceLens")
+        sourceLens.onTapAtOffset(5)
+        val deadline = System.currentTimeMillis() + 3000
+        while (!sourceLens.isShowing && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertTrue("precondition: the lens came up over the word", sourceLens.isShowing)
+        val lens: MagnifierLens = sourceLens.field("lens")
+        val row = lens.shownRowsForTest().filterIsInstance<DefRow.Word>().first()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(400))
+
+        lens.tapRowForTest(row.id, DefAction.OPEN)
+        settle()
+
+        assertEquals(CarriedAnswer(answered, shelved = false), askedOn(pushed.single()))
+    }
+
     // ── Words on the sheet ──────────────────────────────────────────────
 
     @Test fun `a Words row's tap opens the word's page by the sheet's route, the host's hand-off when it has one, else the sheet closes`() {

@@ -1,11 +1,15 @@
 package com.playtranslate.ui
 
 import android.os.Bundle
+import com.playtranslate.ask.AskPreset
 import com.playtranslate.ask.AskQuestion
 import com.playtranslate.ask.AskState
+import com.playtranslate.ask.CarriedAnswer
+import com.playtranslate.ask.Explanation
 import com.playtranslate.language.SourceLangId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -96,6 +100,61 @@ class AnkiExplainedNotesTest {
         assertEquals("a".repeat(max - 1) + "…", ankiNoteCapped(pairAtTheCut))
         val pairBeforeTheCut = "a".repeat(max - 2) + "😀" + "tail"
         assertEquals("a".repeat(max - 2) + "😀" + "…", ankiNoteCapped(pairBeforeTheCut))
+    }
+
+    // The Ask section's answer on its way to the screen that shows its
+    // sentence next. The questions are the test's own: nothing here is the
+    // wording of one the app ships. Mutations: leave the shelving, or the
+    // cut, out of the bundle; hand back a saved question as typed words, or
+    // without its identity or its wording; a typed one as a saved one;
+    // write the text uncut.
+    @Test
+    fun `an Ask answer round-trips through a bundle whole, a saved question's or a typed one's, shelved or on show`() {
+        val saved = AskQuestion.Preset(AskPreset("user-7", "Tone", "How formal is this?"))
+        val typed = AskQuestion.Custom("Why が?")
+        for (question in listOf(saved, typed)) {
+            for (shelved in listOf(false, true)) {
+                for (cut in listOf(false, true)) {
+                    val carried = CarriedAnswer(
+                        AskState.Answered(question, "It marks the subject.\nSecond line.", "Test LLM", cut),
+                        shelved,
+                    )
+                    val bundle = Bundle().apply { putAskAnswer("ask", carried) }
+                    assertEquals("$question shelved=$shelved cut=$cut", carried, bundle.getAskAnswer("ask"))
+                }
+            }
+        }
+
+        val long = CarriedAnswer(AskState.Answered(typed, "a".repeat(ANKI_NOTE_MAX_CHARS) + "tail", "Test LLM"))
+        assertEquals(
+            "held to the most an answer rides at, as a word's is",
+            "a".repeat(ANKI_NOTE_MAX_CHARS) + "…",
+            Bundle().apply { putAskAnswer("ask", long) }.getAskAnswer("ask")?.answer?.text,
+        )
+    }
+
+    // Mutations: write keys for no answer; write a word's answer as the
+    // sentence's; read an answer out of a bundle that holds none.
+    @Test
+    fun `no Ask answer writes nothing, nor does a word's, and a bundle with none hands none back`() {
+        assertNull(Bundle().getAskAnswer("ask"))
+        val none = Bundle().apply { putAskAnswer("ask", null) }
+        assertFalse(none.keySet().iterator().hasNext())
+        assertNull(none.getAskAnswer("ask"))
+
+        // A word row's question is not the Ask section's: its answer
+        // travels as the word's explanation, under the word's own key.
+        val aboutAWord = CarriedAnswer(
+            AskState.Answered(AskQuestion.Word("猫", "ねこ", emptyList(), "猫"), "The one eating.", "Test LLM"),
+        )
+        val word = Bundle().apply { putAskAnswer("ask", aboutAWord) }
+        assertFalse(word.keySet().iterator().hasNext())
+        assertNull(word.getAskAnswer("ask"))
+
+        // The word's explanation under another key is no Ask answer.
+        val explained = Bundle().apply { putExplanation("word", Explanation("The one eating.", "Test LLM")) }
+        assertNull(explained.getAskAnswer("ask"))
+        assertNull("nor is one under its own key, which has no question", explained.getAskAnswer("word"))
     }
 
     // Mutation: a blank write leaves an earlier note in the bundle.

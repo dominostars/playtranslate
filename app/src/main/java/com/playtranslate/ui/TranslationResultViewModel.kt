@@ -589,11 +589,24 @@ class TranslationResultViewModel(scope: CoroutineScope) : ViewModel(scope) {
      * asked about ([explanationsAbout]): while the result's text is still
      * [fallback]'s they ride along, and once it is another, as after an
      * edit of the sentence, the context carries none.
+     *
+     * The Ask section's answer ([SentenceContext.asked]) is this model's
+     * own while its page has a sentence on show, which is while [ask] is
+     * bound to one (the page's render binds it, a placeholder still
+     * waiting for its translation included, since a question can be asked
+     * and answered over one): the finished answer the session holds now
+     * ([AskSession.carried]), and nothing where it holds none, so an
+     * answer the user put away here is not brought back from [fallback].
+     * Only as an answer about this context's own text: the session's
+     * sentence is the one on show, which can be another than [fallback]'s
+     * while an edit of it is still being translated. With no sentence on
+     * show, [fallback]'s stands in, as its sentence does.
      */
     fun sentenceContext(fallback: SentenceContext?): SentenceContext {
         val ready = _result.value as? ResultState.Ready
         val settledRows = (lookups.state.value as? WordLookupsState.Settled)?.rows
         val original = ready?.result?.originalText ?: fallback?.original
+        val asking = ask.sentence
         return SentenceContext(
             original = original,
             translation = ready?.result?.translatedText ?: fallback?.translation,
@@ -603,6 +616,7 @@ class TranslationResultViewModel(scope: CoroutineScope) : ViewModel(scope) {
             pending = ready?.result?.pendingTranslation,
             explanations = fallback?.explanationsAbout(original).orEmpty(),
             screenText = if (ready != null) ready.result.screenText else fallback?.screenText,
+            asked = if (asking != null) ask.carried()?.takeIf { asking.text == original } else fallback?.asked,
         )
     }
 }

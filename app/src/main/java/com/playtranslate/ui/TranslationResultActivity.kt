@@ -26,6 +26,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.playtranslate.CaptureService
 import com.playtranslate.applyEdgeToEdge
+import com.playtranslate.ask.AskSentence
+import com.playtranslate.ask.CarriedAnswer
 import com.playtranslate.ask.Explanation
 import com.playtranslate.capture.CaptureBackendResolver
 import com.playtranslate.OverlayMode
@@ -132,6 +134,29 @@ class TranslationResultActivity :
      *  the word tabs. Kept in the screen's saved state
      *  ([STATE_LOOKUP_VIEW]), so a screen built again comes back on it. */
     private var shownLookupView: LookupView? = null
+
+    /** Whether the Ask answer the launch handed this screen
+     *  ([EXTRA_ASK_ANSWER]) has been given to the model, which happens as
+     *  its sentence is first put on show ([handleSentenceMode]). It is
+     *  given once: that path runs again when the service connects again
+     *  and on every screen built again, by when the answer is the user's
+     *  to have put away or asked over, and the launch's must not come
+     *  back in its place. Kept in the screen's saved state
+     *  ([STATE_ASK_ANSWER_TAKEN]) and not read off "this is a first
+     *  build": a screen built again before its service ever connected has
+     *  shown no sentence yet, and still owes its model the answer. */
+    private var askAnswerTaken = false
+
+    /** The finished Ask answer the model held as this screen was built,
+     *  with the sentence it is about; null with none (a first build, an
+     *  answer put away, a question still out). A screen built again shows
+     *  a status until its service connects, and a status ends whatever the
+     *  Ask section holds, so the answer is held here over the status and
+     *  goes back on show with the sentence ([handleSentenceMode]), which
+     *  drops it here. Only beside the sentence it was asked about: the
+     *  screen comes back on its launch's sentence, and an answer about an
+     *  edit of it made here is no answer about that one. */
+    private var heldAnswer: Pair<AskSentence, CarriedAnswer>? = null
 
     /** The sentence mode's translation: the shared deliberate-sentence flow
      *  over [vm]. A History row tap pins the attach to EXACTLY that row
@@ -337,6 +362,9 @@ class TranslationResultActivity :
         setupEditOverlay()
 
         if (isDragWordMode) setupDragWordTabs(savedInstanceState)
+        askAnswerTaken = savedInstanceState?.getBoolean(STATE_ASK_ANSWER_TAKEN) == true
+        // Before the status below, which ends it.
+        heldAnswer = vm.ask.sentence?.let { about -> vm.ask.carried()?.let { about to it } }
 
         val hasSentence = intent.hasExtra(EXTRA_SENTENCE_TEXT)
         vm.showStatus(getString(
@@ -352,6 +380,7 @@ class TranslationResultActivity :
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         shownLookupView?.let { outState.putString(STATE_LOOKUP_VIEW, it.name) }
+        outState.putBoolean(STATE_ASK_ANSWER_TAKEN, askAnswerTaken)
     }
 
     /** Signals the capture overlay's controller to re-show on a user-initiated
@@ -571,8 +600,18 @@ class TranslationResultActivity :
                     intent.getStringExtra(EXTRA_DRAG_SENTENCE_TRANSLATION_SOURCE)?.takeIf { it.isNotEmpty() },
                 )
             }
+        // The Ask answer that goes on show with the sentence: the opener's
+        // the first time, and on a screen built again the one its model
+        // held, where that is about this sentence.
+        val asked = if (!askAnswerTaken) {
+            intent.extras?.getAskAnswer(EXTRA_ASK_ANSWER)
+        } else {
+            heldAnswer?.takeIf { it.first == askSentence(sentenceText, Prefs(this).langContext()) }?.second
+        }
+        askAnswerTaken = true
+        heldAnswer = null
         sentenceFlow.show(
-            sentenceText, screenshotPath, intent.getStringExtra(EXTRA_SENTENCE_SCREEN_TEXT), cached,
+            sentenceText, screenshotPath, intent.getStringExtra(EXTRA_SENTENCE_SCREEN_TEXT), cached, asked,
         )
     }
 
@@ -777,6 +816,21 @@ class TranslationResultActivity :
             fun named(name: String?) = LookupView.entries.firstOrNull { it.name == name }
             return named(shown) ?: named(requested) ?: saved
         }
+
+        /** The finished answer the opener's Ask section held about the
+         *  launch's sentence ([putAskAnswer]), which this screen's own Ask
+         *  section shows in its place: written by a page opened in the app,
+         *  which closes as it opens this screen
+         *  ([SentenceDetailLaunch.askAnswer]). Given to the model once
+         *  ([askAnswerTaken]); a screen built again brings back the answer
+         *  its model held, not this one ([heldAnswer]). */
+        const val EXTRA_ASK_ANSWER = "extra_ask_answer"
+
+        /** Saved state: whether the launch's Ask answer was given to the
+         *  model ([askAnswerTaken]). A screen brought back after the app
+         *  was ended has a new model and this still true, so it comes back
+         *  with no answer, as one asked on this screen is gone then too. */
+        private const val STATE_ASK_ANSWER_TAKEN = "state_ask_answer_taken"
         const val EXTRA_DRAG_SENTENCE_TRANSLATION = "extra_drag_sentence_translation"
         /** Display name of the backend that produced [EXTRA_DRAG_SENTENCE_TRANSLATION]
          *  in the lens. Surfaces as "Translated by …" below the cached translation
