@@ -1680,3 +1680,57 @@ None.
 - Nothing was seen on a device or heard through TalkBack.
 - The floating page's 16 sp bold header was not measured. The titles there are the same words that fit the 22 sp toolbar.
 - The toast widths and the measurements of the other wordings come from the width tool's fonts at 360 dp.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: `python3 <scratchpad>/mech_delta.py values-ru` -> "values-ru: 0 problems, 0 notes"; `python3 scripts/l10n_diff.py --all` -> "values-ru   missing=0  orphan=0  modified=0". The file parses as XML. Each of the three keys is in the file once and has English's neighbours (`anki_group_notes` / `anki_notes_hint`; `yomitan_category_kanji_frequency` / `yomitan_category_pitch_accent`; `word_detail_group_kanji` / `word_detail_mt_banner`). `git diff` of the file: 3 lines added (the two new keys, plus one blank line in the Yomitan block, which separates its keys that way; the Anki key sits unspaced like its Notes neighbours), 0 removed. `word_detail_group_hanzi` is untouched. No placeholder, `<xliff:g>`, markup or plural in the delta; no raw apostrophe or ASCII quote in any value of the file; no dash, no leading or trailing space, no line break in the three values. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+- **`anki_group_sentence` «Предложение».** Byte-identical to `anki_mode_sentence` «Предложение», as the English comment asks, so the Word side's header and the chip that opens the Sentence side name the same thing. The Word tab reads ОПРЕДЕЛЕНИЯ / ПРИМЕЧАНИЯ / ПРЕДЛОЖЕНИЕ / БОЛЬШЕ ПРИМЕРОВ / СНИМОК ЭКРАНА. It is singular because the group holds one sentence; the plural headers are plural where English is. «предложение» means "sentence" throughout the file (`card_words_in_sentence` «Слова в предложении», `anki_content_sentence` «Исходное предложение», «карточки предложений»), and next to the «Слово» / «Предложение» chips nobody reads it as "offer". I weighed «Исходное предложение», the field-source name: it would break the comment's same-word rule and add length for no gain, so I did not raise it. Render, from the code: `ankiGroupHeader` inflates `settings_group_header` (`Text.PT.GroupHeader`, 11 sp medium, `textAllCaps` in the UI language, no `maxLines`, full width). The group stays gone when the editor has no sentence.
+- **`yomitan_category_hanzi_frequency` «Частотность ханьцзы».** It uses the word of `word_detail_group_hanzi`, as the comment asks. It is lowercase mid-phrase and has the shape of `yomitan_category_kanji_frequency` «Частотность кандзи». «Частотность» is the file's frequency noun (`yomitan_category_frequency`, `anki_content_frequency*`). It stays distinct from the bare «Частотность» header two rows up.
+- **`word_detail_group_hanzi` «Ханьцзы» on the Yomitan page.** With a Chinese source the headers read СЛОВА / ХАНЬЦЗЫ / ЧАСТОТНОСТЬ / ЧАСТОТНОСТЬ ХАНЬЦЗЫ / ТОНАЛЬНОЕ УДАРЕНИЕ / ПРОИЗНОШЕНИЕ, and under any other source СЛОВА / КАНДЗИ / ЧАСТОТНОСТЬ / ЧАСТОТНОСТЬ КАНДЗИ / ..., so the two character headers switch as a pair, as in English (`yomitanCategoryTitle`). A kanji dictionary imported under a Chinese source stands under «Ханьцзы»; that is the design (the function's KDoc), and English does the same. The section header sets only the title, with no badge.
+- **`word_detail_group_hanzi` on the word page.** Unchanged: «ХАНЬЦЗЫ» with the `word_detail_chars_count` badge («2 символа»), sibling «КАНДЗИ» (`WordDetailBinder`, by detail type).
+- **«Ханьцзы» as the word, weighed.** It is the standard Palladius transcription of 汉字 used in Russian sinology, spelled correctly. Like English and most locales (Hanzi / هانزي / ฮั่นจื้อ), it pairs the loan with «Кандзи». I weighed «Иероглифы», which a lay reader knows better. It does not name the Chinese set: the file already uses «иероглиф» for Japanese characters (`misc_yojijukugo` «Идиома из 4 иероглифов»). It would also mean changing a reviewed key and the new key together, for a gain I cannot measure. I did not raise it.
+
+### Source-side notes
+
+- `yomitan_category_kanji_frequency`'s comment does not say that a Chinese source swaps it for `yomitan_category_hanzi_frequency`. Its sibling `yomitan_category_kanji` says the same thing about `word_detail_group_hanzi`. The next comment covers it for a translator who reads in order, so no translation is affected.
+
+### Russian appendix: case and casing
+
+- «ханьцзы» and «кандзи» are indeclinable loans, so the genitive after «Частотность» needs no ending, and no reader can parse «ханьцзы» as a plural of anything.
+- «Предложение» is a nominative neuter singular standing alone; nothing agrees with it.
+- `textAllCaps` in Russian maps each letter one to one (ПРЕДЛОЖЕНИЕ, ЧАСТОТНОСТЬ ХАНЬЦЗЫ, ХАНЬЦЗЫ); there is no Turkish-style casing trap. No placeholders in the delta.
+
+### Verdict (round 1)
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. All three values read on every screen the code puts them on. Not checked: nothing was seen on a device.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: a script given the folder name `values-ru` parsed the file as XML and compared its names with English's translatable names: 0 missing, 0 extra, no duplicate. Each of the three keys is in the file once, with no attributes. Every character of the three values is Cyrillic or a space: no Latin lookalike letter, no leading or trailing space, no quote, apostrophe, dash or line break. No placeholder, `<xliff:g>`, markup or plural is in scope. `git diff` of the file (read-only) shows 3 added lines (the two new keys and one blank line in the Yomitan block) and nothing removed. `word_detail_group_hanzi` is untouched. **No 🛑 issues.**
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **`anki_group_sentence` «Предложение».** From the code: `ankiGroupHeader` (`settings_group_header`, `Text.PT.GroupHeader`, `textAllCaps`, no `maxLines`), in a group that stays gone when the editor has no sentence. The Word side reads ОПРЕДЕЛЕНИЯ / ПРИМЕЧАНИЯ / ПРЕДЛОЖЕНИЕ / БОЛЬШЕ ПРИМЕРОВ / СНИМОК ЭКРАНА. It is byte-identical to `anki_mode_sentence`, so the header and the «Предложение» / «Слово» chip name the same thing. It is singular because the group holds one sentence. «предложение» is the file's word for a sentence (`anki_content_sentence` «Исходное предложение», «карточки предложений», `card_words_in_sentence`), and beside the chip nobody reads it as "offer".
+- **`anki_mode_sentence`'s extended comment.** «Предложение» works as the chip in all three toggles (`WordAnkiReviewBinder.kt:353`, `TranslationResultActivity.kt:475`, `WorkspaceLookupPage.kt:145`). It also works as the title of the workspace's Sentence page (`WorkspaceSentencePage.kt:69`), where a bare noun is the right title form. It equals `anki_group_sentence` byte for byte. No ru string quotes the chip or the page by name, so nothing else has to follow it.
+- **`yomitan_category_hanzi_frequency` «Частотность ханьцзы».** It has the shape of «Частотность кандзи» with only the character word swapped. That word is `word_detail_group_hanzi`'s, lowercase mid-phrase, as the comment asks. «Частотность» is the file's frequency noun (`yomitan_category_frequency`, `anki_content_frequency*`). «ханьцзы» is an indeclinable loan, so the genitive needs no ending.
+- **`yomitan_category_kanji_frequency`'s extended comment.** The ru twins differ only in the character word, the same pair as `yomitan_category_kanji` «Кандзи» / `word_detail_group_hanzi` «Ханьцзы». The new wording settles round 1's source-side note about this comment.
+- **`word_detail_group_hanzi` «Ханьцзы» on the Yomitan page.** With a Chinese source the headers read СЛОВА / ХАНЬЦЗЫ / ЧАСТОТНОСТЬ / ЧАСТОТНОСТЬ ХАНЬЦЗЫ / ТОНАЛЬНОЕ УДАРЕНИЕ / ПРОИЗНОШЕНИЕ. Under any other source КАНДЗИ and ЧАСТОТНОСТЬ КАНДЗИ stand in the same two places (`yomitanCategoryTitle`). The section header sets only its title. On the word page it is ХАНЬЦЗЫ with the count badge («2 символа»), and its sibling КАНДЗИ is picked by detail type (`WordDetailBinder.kt` ~1421).
+- **The word «Ханьцзы».** It is the correct Palladius transcription of 汉字, and it pairs with «Кандзи» the way English pairs Hanzi with Kanji. I weighed «Иероглифы», the everyday word. The file already uses «иероглиф» for Japanese characters (`misc_yojijukugo`), so it would not mark the Chinese set, and English chose the loan on purpose. I do not raise it.
+- **Terms.** I searched the file for кандзи, ханьцзы, иероглиф, частотн and предложени. There is no competing term, and no string quotes any of these headers.
+
+Compared with round 1: I agree with all of it, including its reasons for passing over «Иероглифы» and «Исходное предложение». I differ on nothing of substance. Its one source-side note no longer applies, because the English comment now names the twin.
+
+Not checked: nothing was seen on a device.
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0.

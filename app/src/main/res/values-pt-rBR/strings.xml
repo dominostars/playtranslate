@@ -610,6 +610,7 @@
 
     <string name="anki_group_definitions">Definições</string>
     <string name="anki_group_notes">Anotações</string>
+    <string name="anki_group_sentence">Frase</string>
     <string name="anki_notes_hint">Adicione uma anotação a este cartão</string>
     <string name="cd_anki_notes_clear">Limpar anotação</string>
 
@@ -1816,6 +1817,8 @@
     <string name="yomitan_category_frequency">Frequência</string>
 
     <string name="yomitan_category_kanji_frequency">Frequência de kanji</string>
+
+    <string name="yomitan_category_hanzi_frequency">Frequência de hanzi</string>
 
     <string name="yomitan_category_pitch_accent">Acento tonal</string>
 

@@ -1511,3 +1511,61 @@ All 57 values, by screen, each with its neighbours in the file:
 ### Disposition (round 2, 2026-12-08)
 
 The one optional finding of round 2 applied byte-exact: `fast_path_alert_message`, «quando o jogo abrir». Applied by the coordinator after the final review, at the developer's request, without a further review round. Afterwards the analyzer reads missing=0 orphan=0, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: a script given the folder name `values-pt-rBR` parsed the file as XML and found each of `anki_group_sentence`, `yomitan_category_hanzi_frequency` and `word_detail_group_hanzi` exactly once. None of the three has a placeholder, markup, an entity, a straight quote, an apostrophe, an em dash or a stray space, and neither does its English source. `l10n_diff.py --all` reads `values-pt-rBR missing=0 orphan=0 modified=0`. `git diff` on the locale file adds exactly two lines, each at English's place: `anki_group_sentence` after `anki_group_notes`, and `yomitan_category_hanzi_frequency` after `yomitan_category_kanji_frequency`. `word_detail_group_hanzi` is untouched, and nothing else in the file changed. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+- **`anki_group_sentence` «Frase».**
+  - It is byte-identical to `anki_mode_sentence` «Frase», as the comment asks. That word is also the Sentence side's chip (`WordAnkiReviewBinder.kt:353`) and the Sentence page's title (`WorkspaceSentencePage.kt:69`).
+  - The Word tab reads DEFINIÇÕES, ANOTAÇÕES, FRASE, MAIS EXEMPLOS, CAPTURA DE TELA. The header style (`Text.PT.GroupHeader`) sets `textAllCaps`, so the header shows in capitals, and FRASE has no accent to lose.
+  - «frase» is the file's one word for "sentence" (42 uses: «cartão de frase», «Palavras na frase», «Nesta frase»). «sentença» and «oração» appear nowhere.
+  - The header is a bare noun, like its neighbours. With «Mais exemplos» right below it, the sentence reads as the first example, as in English.
+- **`yomitan_category_hanzi_frequency` «Frequência de hanzi».**
+  - It is built exactly like its twin `yomitan_category_kanji_frequency` «Frequência de kanji». It uses the word of `word_detail_group_hanzi`, as the comment asks, written in lower case mid-phrase, as «kanji» is in the twin and in `misc_kanji_only` «Somente kanji».
+  - «hanzi» stays an invariable loanword with no plural -s, like «kanji».
+  - It stays distinct from the plain «Frequência» header above it, which is the header for word frequency.
+  - The header is `wrap_content` with no line limit (`settings_group_header.xml`). FREQUÊNCIA DE HANZI is the same length as the FREQUÊNCIA DE KANJI that already ships. I measured no widths.
+- **`word_detail_group_hanzi` «Hanzi», on both screens.**
+  - **New screen: the Yomitan page with a Chinese source.** `yomitanCategoryTitle` and the `YomitanCategory` order give TERMOS, HANZI, FREQUÊNCIA, FREQUÊNCIA DE HANZI, ACENTO TONAL, PRONÚNCIA. Under every other source language the page gives TERMOS, KANJI, FREQUÊNCIA, FREQUÊNCIA DE KANJI, and so on. The two pairs are parallel. «Hanzi» heads a list of character dictionaries the same way `yomitan_category_kanji` «Kanji» does.
+  - **Word page (`WordDetailBinder.kt:1421`).** It is the sibling of «Kanji», with the count badge from `word_detail_chars_count` («3 caracteres»).
+  - The file has no other pt term for Chinese characters (no «caracteres chineses», no «ideogramas») that the header could clash with.
+  - The capitalized «Hanzi» is the standalone-header form of «Kanji», and the lower-case «hanzi» is the mid-phrase form. Since every header is shown in capitals, the case in the file matters only for that consistency.
+
+### Source-side notes
+
+- The comment on `yomitan_category_kanji_frequency` does not point to its Chinese twin, while the comment on `yomitan_category_kanji` names `word_detail_group_hanzi`. This has no effect on pt, because the twin sits right below it with its own comment. Optional: add "While the source language is Chinese the header is yomitan_category_hanzi_frequency." to make the pair symmetric.
+
+### Brazilian Portuguese appendix
+
+- **BR vs EU:** no vocabulary at stake. «Frase» and «Frequência» are spelled the same in both, and «Frequência» uses the post-1990 spelling with no trema.
+- **Agreement and register:** three bare nouns, so there is no article, gender or você form to check.
+
+**Verdict: PASS** (0 🛑, 0 ❌, 0 ⚠️, 0 💬). Not checked: nothing was seen on a device, and no widths were measured.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: a script given the folder name `values-pt-rBR` parsed the locale file as XML and found no duplicate names, no name English lacks, no `translatable="false"` entry and no missing translatable key. `anki_group_sentence` «Frase», `yomitan_category_hanzi_frequency` «Frequência de hanzi» and `word_detail_group_hanzi` «Hanzi» each appear once. Like their English sources, none holds a placeholder, an `<xliff:g>` span, markup, a `\n`, a straight quote, an apostrophe, an em dash or a stray space. `l10n_diff.py --all` with the committed English file as `--english-base` reads `values-pt-rBR missing=0 orphan=0 modified=0`, so no English value changed since round 1; the English working-tree diff is the two comment extensions and nothing else. `git diff` on the locale file adds exactly the two new lines, at English's places (after `anki_group_notes`, after `yomitan_category_kanji_frequency`), and `word_detail_group_hanzi` is untouched. **No 🛑 issues.**
+
+Round-1 changes: round 1 proposed none, so none were applied. The three values are the ones round 1 quoted.
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **`anki_group_sentence` «Frase»** (`WordAnkiReviewBinder.kt:723`, through `ankiGroupHeader` into `settings_group_header`, whose `Text.PT.GroupHeader` style sets `textAllCaps`). The Word side reads DEFINIÇÕES, ANOTAÇÕES, FRASE, MAIS EXEMPLOS, CAPTURA DE TELA, all bare nouns, and «Mais exemplos» right below makes the one sentence read as the first example, as the comment says. It is byte-identical to `anki_mode_sentence` «Frase», the chip beside «Palavra» on the same editor, so the header and the chip that opens the Sentence side say the same word. «frase» is the file's only word for "sentence" («Frase de origem», «Frase traduzida», «Áudio da frase», «Palavras na frase», «Cartão de frase adicionado ao …»); «sentença» and «oração» appear nowhere.
+- **`yomitan_category_hanzi_frequency` «Frequência de hanzi»** (`YomitanSettingsActivity.kt:67`). It is built exactly like its twin «Frequência de kanji». The character word is the word of `word_detail_group_hanzi`, in lower case mid-phrase as «kanji» is in the twin, in `misc_kanji_only` «Somente kanji» and in the furigana `*_desc` strings («por kanji»). It stays apart from the plain «Frequência» (word frequency) above it. The header is `wrap_content` with no line limit, and it is the same length as the FREQUÊNCIA DE KANJI that already ships.
+- **`word_detail_group_hanzi` «Hanzi», on both screens.** On the Yomitan page with a Chinese source (`yomitanCategoryTitle`, set on the section header at about line 433) the headers read TERMOS, HANZI, FREQUÊNCIA, FREQUÊNCIA DE HANZI, ACENTO TONAL, PRONÚNCIA; under every other source they read TERMOS, KANJI, FREQUÊNCIA, FREQUÊNCIA DE KANJI, ACENTO TONAL, PRONÚNCIA. The two orders are parallel word for word, and «Hanzi» heads the list of character dictionaries the way `yomitan_category_kanji` «Kanji» does. On the word page (`WordDetailBinder.kt:1421`) it is the sibling of «Kanji», with the count badge «3 caracteres» from `word_detail_chars_count`. The file has no other term for Chinese characters («caracteres chineses», «ideogramas») that the header could clash with.
+- **The two extended English comments.** `anki_mode_sentence` now also calls itself the title of the workspace's Sentence page (`WorkspaceSentencePage.kt:69`) and the word of `anki_group_sentence`. «Frase» works as the title of a page that shows a sentence and its translation, as the chip in `TranslationResultActivity.kt:475` and `WorkspaceLookupPage.kt:145`, and it equals `anki_group_sentence`. `yomitan_category_kanji_frequency` now names `yomitan_category_hanzi_frequency` as its Chinese-source twin. «Frequência de kanji» and «Frequência de hanzi» differ only in the character word, which follows the `word_detail_group_kanji` / `word_detail_group_hanzi` pair. The locale agrees with both comments as written.
+- **pt-BR.** Three bare nouns, so no article, gender, plural or você form is at stake; «hanzi» stays an invariable loanword like «kanji». No BR-vs-EU vocabulary is involved, and «Frequência» has the post-1990 spelling.
+- **Round 1.** I agree with round 1 on all three keys and with its PASS, and found nothing it missed. Its one source-side note (the `yomitan_category_kanji_frequency` comment did not name its Chinese twin) is resolved by the extended comment. One small point of method: round 1 ran `l10n_diff.py` without `--english-base`, which always reads `modified=0`; with the committed English file as the baseline it still reads `modified=0`.
+
+**Verdict: PASS** (0 🛑, 0 ❌, 0 ⚠️, 0 💬). Not checked: nothing was seen on a device, and no widths were measured.

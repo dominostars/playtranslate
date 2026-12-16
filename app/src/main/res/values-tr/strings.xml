@@ -608,6 +608,7 @@
 
     <string name="anki_group_definitions">Tanımlar</string>
     <string name="anki_group_notes">Notlar</string>
+    <string name="anki_group_sentence">Cümle</string>
     <string name="anki_notes_hint">Bu karta bir not ekleyin</string>
     <string name="cd_anki_notes_clear">Notu temizle</string>
 
@@ -1854,6 +1855,7 @@
     <string name="yomitan_category_kanji">Kanji</string>
     <string name="yomitan_category_frequency">Sıklık</string>
     <string name="yomitan_category_kanji_frequency">Kanji Sıklığı</string>
+    <string name="yomitan_category_hanzi_frequency">Hanzi Sıklığı</string>
     <string name="yomitan_category_pitch_accent">Perde Vurgusu</string>
     <string name="yomitan_category_pronunciation">Telaffuz</string>
     <string name="yomitan_importing_title">Sözlük içe aktarılıyor</string>

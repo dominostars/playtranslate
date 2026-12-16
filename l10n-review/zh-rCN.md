@@ -1511,3 +1511,57 @@ A fresh read of all 57 values by screen, each with its English comment and its o
 ### Disposition (round 2, 2026-12-08)
 
 The one optional finding of round 2 applied byte-exact: `fast_path_alert_message` now opens 要解决音频录制问题, the opener zh-rHK already had. Applied by the coordinator after the final review, at the developer's request, without a further review round. Afterwards the analyzer reads missing=0 orphan=0, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: a script given the folder name `values-zh-rCN` reports 0 problems, 0 notes. The file parses as XML and each of the three names occurs exactly once. The two new keys sit between the same neighbours as in English (`anki_group_notes` / `anki_notes_hint`; `yomitan_category_kanji_frequency` / `yomitan_category_pitch_accent`). No value in the file has a raw apostrophe or ASCII quote. The three values have no placeholder, markup, em dash, line break or edge space; every character is in GB2312 and NFC, and there is no 您. `scripts/l10n_diff.py --all`: values-zh-rCN missing=0 orphan=0. `git diff` on the file: +3 lines (the two new keys and one blank line), -0 lines; `word_detail_group_hanzi` is untouched. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+Counts: 0 🛑, 0 ❌, 0 ⚠️, 0 💬.
+
+### Clean areas (checked, no findings)
+
+Each header was read where the code renders it, beside its on-screen neighbours. Nothing was seen on a device.
+
+- **`anki_group_sentence` 句子.** The comment asks for the word of `anki_mode_sentence`, and it is 句子 byte for byte: the word on the editor's mode chip (`WordAnkiReviewBinder.kt:353`, `TranslationResultActivity.kt:475`, `WorkspaceLookupPage.kt:145`) and the Sentence page's title (`WorkspaceSentencePage.kt:69`). The Word tab reads 释义 / 备注 / 句子 / 更多例句 / 截图, all short nouns of one form. 例句 was weighed, since it would pair with 更多例句 right below and the sentence goes on the card as its first example. The comment fixes the word, though, and 句子 keeps the captured sentence apart from the Tatoeba sentences the file calls 例句 (`anki_content_examples`, `word_detail_more_examples_loading`). 句子 is also the file's sentence word across Anki (句子卡片, 原文句子, 句子音频). The header style's textAllCaps does nothing to Han.
+- **`word_detail_group_hanzi` 汉字, on both screens.** On the word page (`WordDetailBinder.kt:1421`) it heads the per-character breakdown for a Chinese source, as before. Its sibling `word_detail_group_kanji` is also 汉字, which is right: Chinese calls Japanese kanji 汉字 too. On the Yomitan page (`yomitanCategoryTitle`, `YomitanSettingsActivity.kt:59`) it now heads the character-dictionary section under a Chinese source. It pairs with 词语 above it (words, then characters), and it also covers a kanji dictionary imported beside a hanzi one, which the code puts under the same header. Two characters, no width risk.
+- **`yomitan_category_hanzi_frequency` 汉字频率.** It uses 汉字, the word of `word_detail_group_hanzi`, as the comment asks, and it is byte-identical to `yomitan_category_kanji_frequency`. 字频 was weighed: it would mirror 词频 two headers up, but it drops the 汉字 the comment asks for and splits the pair with the Kanji twin. 汉字频率 is plain and clear, so changing it gains nothing.
+- **The Yomitan page under both sources.** Chinese source: 词语 / 汉字 / 词频 / 汉字频率 / 音高重音 / 发音. Any other source: the same six headers, byte for byte. English tells Kanji from Hanzi; Chinese has one word for both, so a zh-rCN user sees one page under either source. That is correct, not a lost distinction.
+
+### Source-side notes
+
+None. The three comments match the code: `yomitanCategoryTitle` picks `word_detail_group_hanzi` and `yomitan_category_hanzi_frequency` only while `source.packId == SourceLangId.ZH`, and the Word tab's order is the one the binder's comment gives (Definitions, Notes, Sentence, More examples, Screenshot).
+
+### Simplified Chinese appendix
+
+- **Script and spacing.** All three values are Han only, Simplified, with no Latin or digit run, so no Pangu space is owed and none is present.
+- **For zh-rHK.** Its file already has `anki_group_sentence` 句子 (= its `anki_mode_sentence`), `yomitan_category_hanzi_frequency` 漢字頻率 (= its `yomitan_category_kanji_frequency`) and `word_detail_group_hanzi` 漢字. Nothing to carry.
+
+### Verdict
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Nothing for the coordinator to decide.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: a script given the folder name `values-zh-rCN` (path built inside it) parses the file as XML with no duplicate names. Each of `anki_group_sentence`, `yomitan_category_hanzi_frequency` and `word_detail_group_hanzi` occurs exactly once, and the two new keys sit at English's anchors (`anki_group_notes` / `anki_notes_hint`; `yomitan_category_kanji_frequency` / `yomitan_category_pitch_accent`). None of the three English values or locale values has a placeholder, markup, quote, em dash or whitespace; the locale values are Han only and Simplified. `scripts/l10n_diff.py --all`: values-zh-rCN missing=0 orphan=0 modified=0. `git diff` on the file: +3 lines (the two keys and one blank line), -0; `word_detail_group_hanzi` is untouched. Round 1 had no findings, so nothing was applied and the file is as round 1 read it. **No 🛑 issues.**
+
+#### Findings
+
+None.
+
+Counts: 0 🛑, 0 ❌, 0 ⚠️, 0 💬.
+
+#### Checked
+
+My own read came first, then round 1's. Nothing was seen on a device.
+
+- **`anki_group_sentence` 句子.** Rendered by `ankiGroupHeader` (`WordAnkiReviewBinder.kt:723`), so the Word side reads 释义 / 备注 / 句子 / 更多例句 / 截图, five short nouns. It is byte-identical to `anki_mode_sentence`, the chip beside 单词 at the top of the same editor, as its comment requires. 例句 would echo 更多例句 below it, but the comment fixes the word, and 句子 is the file's sentence word across Anki (句子卡片, 原文句子, 句子音频). textAllCaps does nothing to Han.
+- **`yomitan_category_hanzi_frequency` 汉字频率.** It uses 汉字, the word of `word_detail_group_hanzi`, as its comment asks, and matches its Kanji twin byte for byte. Under a Chinese source the page reads 词语 / 汉字 / 词频 / 汉字频率 / 音高重音 / 发音 (`yomitanCategoryTitle`, `YomitanSettingsActivity.kt` ~59-75, applied at ~435). 字频 would mirror 词频, but it drops the asked-for 汉字 and splits the pair.
+- **`word_detail_group_hanzi` 汉字, both screens.** On the word page (`WordDetailBinder.kt:1421`) it reads 汉字 with the suffix 3 个字 (`word_detail_chars_count`). On the Yomitan page it heads the character section under 词语, and it also covers a kanji dictionary filed there. Chinese has one word for kanji and hanzi, so the zh-rCN page is the same under every source. That is correct.
+- **The two extended English comments.** `anki_mode_sentence` now also names the workspace's Sentence page title (`WorkspaceSentencePage.kt:69`) and the word of `anki_group_sentence`. 句子 works as that page's title, and the header uses the same word, so the locale agrees. `yomitan_category_kanji_frequency` now names `yomitan_category_hanzi_frequency` as its Chinese-source twin. Both are 汉字频率, so the twins agree.
+- **Round 1 (Delta review 2026-12-15).** I agree with its verdict and with each of its three key notes, including the 例句 and 字频 weighings. Its 例句 citations (`anki_content_examples`, `word_detail_more_examples_loading`) check out. One small difference: round 1 says 句子 keeps the captured sentence apart from the Tatoeba 例句. The English comment says this sentence goes on the card as its first example, so on the card it does sit among the examples. The case for 句子 rests on the comment's same-word rule and the chip match, and that case holds. Round 1's "Source-side notes: None" came before the two comments were extended. Read as written now, they still match the code and the locale.
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬.

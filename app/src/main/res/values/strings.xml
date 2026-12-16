@@ -1663,7 +1663,9 @@
          media-shortfall toasts above. -->
     <string name="anki_added_simplified">Added to <xliff:g id="brand_anki" example="Anki">Anki</xliff:g> (definitions simplified to fit)</string>
 
-    <!-- Mode chip on the Anki-card review sheet — sentence mode. -->
+    <!-- Mode chip on the Anki-card review sheet: sentence mode. Also the
+         title of the workspace's Sentence page (the page that shows a
+         sentence and its translation), and the word of anki_group_sentence. -->
     <string name="anki_mode_sentence">Sentence</string>
 
     <!-- Mode chip on the Anki-card review sheet — word mode. -->
@@ -4430,7 +4432,9 @@
     <string name="yomitan_category_kanji">Kanji</string>
     <!-- Group header above imported word-frequency dictionaries on the Yomitan page. -->
     <string name="yomitan_category_frequency">Frequency</string>
-    <!-- Group header above imported kanji-frequency dictionaries on the Yomitan page. -->
+    <!-- Group header above imported kanji-frequency dictionaries on the Yomitan page.
+         While the source language is Chinese the header is
+         yomitan_category_hanzi_frequency. -->
     <string name="yomitan_category_kanji_frequency">Kanji Frequency</string>
     <!-- The same header while the source language is Chinese: the dictionaries
          under it give how common each Chinese character (hanzi) is. Use the

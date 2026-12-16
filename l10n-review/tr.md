@@ -1615,3 +1615,64 @@ All 57 values, read by screen with their neighbours in the file.
 #### Verdict
 
 **PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. All 57 values are correct as they stand, both round-1 changes landed byte-exact, and nothing outside the delta changed. Not checked: nothing was seen on a device or heard through TalkBack. Widths are from Android's fonts at font scale 1 on a 360 dp phone. The floating-header room is arithmetic from the code, and the caps come from the code, not a render.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: `l10n_diff.py --all` -> `values-tr   missing=0  orphan=0  modified=0`. A scratch check (`mech_tr.py values-tr`) parsed the file as XML and found each of the three keys exactly once, no duplicate name in the file, no orphan, no missing translatable key, and no raw apostrophe in any string. The three values hold no placeholder, `<xliff:g>`, markup, escape, quote, em dash or edge space, and neither does English. `git diff` on the file: 2 insertions, 0 deletions, the two new keys, each between the same neighbours as in English (`anki_group_sentence` after `anki_group_notes`, before `anki_notes_hint`; `yomitan_category_hanzi_frequency` after `yomitan_category_kanji_frequency`, before `yomitan_category_pitch_accent`). `word_detail_group_hanzi` «Hanzi» is unchanged, as is its English text (only the comment changed). Nothing else in the file changed. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+**`anki_group_sentence` «Cümle»** (WordAnkiReviewBinder.kt:723, through `ankiGroupHeader`, AnkiUiHelper.kt:106).
+- Byte-identical to `anki_mode_sentence` «Cümle», the editor's mode chip (WordAnkiReviewBinder.kt:353, TranslationResultActivity.kt:475, WorkspaceLookupPage.kt:145) and the Sentence page's title (WorkspaceSentencePage.kt:69), as the English comment asks. It stands beside `anki_mode_word` «Sözcük».
+- The Word tab, top to bottom: «TANIMLAR», «NOTLAR», «CÜMLE», «DAHA FAZLA ÖRNEK», «EKRAN GÖRÜNTÜSÜ». A bare noun like its siblings. Singular, because the group holds one sentence, where «Tanımlar» and «Notlar» are lists; English draws the same line. «Cümle» then «Daha fazla örnek» reads as "Sentence" then "More examples" does.
+- Weighed and not raised: «Örnek cümle» would lead into «Daha fazla örnek» a little more smoothly, but it would no longer be the chip's word, which the comment fixes.
+
+**`yomitan_category_hanzi_frequency` «Hanzi Sıklığı»** (YomitanSettingsActivity.kt:66-68, set on the header at :433-435).
+- The character word is `word_detail_group_hanzi` «Hanzi», as the comment asks. Built exactly like its twin `yomitan_category_kanji_frequency` «Kanji Sıklığı»: an indefinite compound with the possessive on «sıklık», so no suffix touches the loanword and vowel harmony never comes up. «Sıklık» is the page's own frequency word (`yomitan_category_frequency`) and the file's (`anki_content_frequency*`). Title case like the page's other two-word headers («Kanji Sıklığı», «Perde Vurgusu»).
+- It says how common each character is, which is what the dictionaries under it give.
+
+**`word_detail_group_hanzi` «Hanzi» on both screens.**
+- Word page (WordDetailBinder.kt:1421, header at :1439): the per-character group of a Chinese word, sibling of `word_detail_group_kanji` «Kanji». Unchanged from the reviewed value.
+- Yomitan page, new (YomitanSettingsActivity.kt:63-64): with a Chinese source the headers read «MADDELER», «HANZİ», «SIKLIK», «HANZİ SIKLIĞI», «PERDE VURGUSU», «TELAFFUZ»; under any other source «KANJİ» and «KANJİ SIKLIĞI» take the second and fourth places. All six are distinct, and the two character headers share one word, as in English. A bare noun works as a section name over a dictionary list, as «Kanji» already does there.
+- Weighed and not raised: a native phrase such as «Çince karakterler». The file treats «kanji» as a loanword on both screens, as the parameters ask. A reader with a Chinese source knows the word, and the rows under the header show the characters. The frequency header would grow to «Çince karakter sıklığı» beside a two-word twin.
+- No other Turkish string names either header, so no cross-reference can break.
+
+**Casing and width.** All three render only through `Text.PT.GroupHeader` (textAllCaps in the UI language, styles.xml:283-288). `ankiGroupHeader`, `WordDetailBinder.addGroupHeader` and the Yomitan page all set the text as written. So the headers show «CÜMLE», «HANZİ» and «HANZİ SIKLIĞI». The written ı gives the dotless I in «SIKLIĞI» and the written i gives the dotted İ in «HANZİ», matching the existing «KANJİ» / «KANJİ SIKLIĞI». Nothing is pre-uppercased. The title is wrap_content in a full-width row, and «Hanzi Sıklığı» (13 characters) is shorter than English "Hanzi Frequency" (15), so there is no width risk. From the code, not rendered.
+
+### Source-side notes
+
+None.
+
+### Turkish appendix
+
+- **Suffix coverage.** No placeholder. The one suffix in the delta, the possessive in «Sıklığı», sits on the Turkish head noun, never on «Hanzi».
+- **Casing.** Each value is written in normal case with the right ı / i, and the caps come from the locale-aware style.
+- **Register.** Three nouns and no verb, so siz does not come up.
+
+### Verdict (round 1)
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. `anki_group_sentence` and `yomitan_category_hanzi_frequency` are correct as written, and `word_detail_group_hanzi` holds on the Yomitan page as well as on the word page. Not checked: nothing was seen on a device; the caps are from the code, not a render.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer, run again on the file as it stands: a scratch check (`mech.py values-tr`) parsed it as XML against English and found 0 missing translatable keys, 0 extras and no duplicate name. The three values (`anki_group_sentence` «Cümle», `yomitan_category_hanzi_frequency` «Hanzi Sıklığı», `word_detail_group_hanzi` «Hanzi») hold no placeholder, `<xliff:g>`, markup, raw quote or apostrophe, em dash or edge space, and neither does English. Each new key sits between the same neighbours as in English. `git diff` on the file is the same 2 insertions round 1 saw; nothing changed after round 1. **No 🛑 issues.**
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **`anki_group_sentence` «Cümle».** Byte-identical to `anki_mode_sentence` «Cümle», as its comment asks ("keep the two the same word"). «Cümle» is the file's one word for sentence (no «tümce» anywhere). On the Word side the headers read «TANIMLAR», «NOTLAR», «CÜMLE», «DAHA FAZLA ÖRNEK», «EKRAN GÖRÜNTÜSÜ» (`ankiGroupHeader` sets the text as written, `Text.PT.GroupHeader` is textAllCaps). Singular for one sentence, bare noun like its siblings.
+- **`yomitan_category_hanzi_frequency` «Hanzi Sıklığı».** Uses the word of `word_detail_group_hanzi`, as its comment asks. Built like its twin «Kanji Sıklığı»: indefinite compound, possessive on «sıklık» (k to ğ), no suffix on the loanword. «Sıklık» matches the page's `yomitan_category_frequency` and the `anki_content_frequency*` family. Caps: «HANZİ SIKLIĞI», correct ı and İ.
+- **`word_detail_group_hanzi` «Hanzi» on both screens.** Yomitan page with a Chinese source (`yomitanCategoryTitle`, YomitanSettingsActivity.kt:59-75, set at :433-435): «MADDELER», «HANZİ», «SIKLIK», «HANZİ SIKLIĞI», «PERDE VURGUSU», «TELAFFUZ», all distinct and parallel to the «KANJİ» / «KANJİ SIKLIĞI» set. Word page (WordDetailBinder.kt:1421, `addGroupHeader` as written): sibling of «Kanji», with the «%d karakter» badge.
+- **The two extended English comments.** `anki_mode_sentence` «Cümle» works as the chip beside «Sözcük», as the workspace Sentence page's title (WorkspaceSentencePage.kt:69), and equals `anki_group_sentence`. `yomitan_category_kanji_frequency` «Kanji Sıklığı» and its Chinese-source twin «Hanzi Sıklığı» differ only in the character word. Both comments hold as written now.
+- **Against round 1.** I agree with every point, including the two options it weighed and left out («Örnek cümle», which would break the same-word rule, and «Çince karakterler», which would break the Kanji/Hanzi parallel). One note on its reasoning: the parameters' loanword rule names only kana and kanji (`misc_kana_only` / `misc_kanji_only`). «Hanzi» is less common in Turkish than «kanji», but English uses the loanword too and the parallel with «Kanji» decides it. Same verdict.
+
+Not checked: nothing seen on a device; the caps come from the code, not a render.
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬.

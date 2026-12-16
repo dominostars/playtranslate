@@ -607,6 +607,7 @@
 
     <string name="anki_group_definitions">释义</string>
     <string name="anki_group_notes">备注</string>
+    <string name="anki_group_sentence">句子</string>
     <string name="anki_notes_hint">为这张卡片添加备注</string>
     <string name="cd_anki_notes_clear">清除备注</string>
 
@@ -1847,6 +1848,8 @@
     <string name="yomitan_category_frequency">词频</string>
 
     <string name="yomitan_category_kanji_frequency">汉字频率</string>
+
+    <string name="yomitan_category_hanzi_frequency">汉字频率</string>
 
     <string name="yomitan_category_pitch_accent">音高重音</string>
 

@@ -1603,3 +1603,49 @@ The four editor titles, the brief's main point. 질문 시스템 프롬프트 (1
 #### Verdict
 
 **PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Nothing for the developer to decide in this locale. Not checked: nothing was seen on a device or heard in TalkBack. Widths are the tool's 360 dp font measurements. Android's 허용 / 앱 권한 were checked against AOSP PermissionController, not against an OEM skin's Settings app.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: a scripted check of `values-ko` finds each of the three names exactly once, the file parses, there are no duplicate names, and none is missing or extra against the English translatable set. `git diff` of the file adds `anki_group_sentence` (between `anki_group_notes` and `anki_notes_hint`) and `yomitan_category_hanzi_frequency` (between `yomitan_category_kanji_frequency` and `yomitan_category_pitch_accent`), the same neighbours as in English, and changes nothing else. `word_detail_group_hanzi` is unchanged. The three values have no placeholder, `<xliff:g>`, markup, quote or apostrophe, no leading or trailing space, and are NFC Hangul with one ASCII space. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+- **`anki_group_sentence` 문장.** Read in `WordAnkiReviewBinder` (the group built through `ankiGroupHeader`, `settings_group_header`; textAllCaps does nothing to Hangul). It is byte-identical to `anki_mode_sentence` 문장, the chip on the editor's other side and the title of `WorkspaceSentencePage`, as the English comment asks. The Word tab reads 정의 / 메모 / 문장 / 더 많은 예문 / 스크린샷, plain nouns like their neighbours. 문장 above 더 많은 예문 follows English "Sentence" above "More examples": the header names the sentence the word was found in, and the list below adds more. It stays apart from 원문 (`anki_group_original`, the Sentence side's source text) and from 예문 (`anki_content_examples`).
+- **`word_detail_group_hanzi` 한자, on the word page and the Yomitan page.** Korean has one word for Chinese characters, 漢字 = 한자, whether Japanese kanji or Chinese hanzi, so the key equals `word_detail_group_kanji` and `yomitan_category_kanji`. The two never meet on one screen. `WordDetailBinder` picks one header from the first character detail, and `yomitanCategoryTitle` picks one of the pair from the source language. A Chinese learner reads 한자 as the characters of the Chinese text, and the Yomitan page under Chinese reads 용어 / 한자 / 빈도 / 한자 빈도 / 고저 악센트 / 발음, a natural list. A transliteration such as 한쯔 would be wrong, for the same reason the full review kept 한자 over 간지 for kanji.
+- **`yomitan_category_hanzi_frequency` 한자 빈도.** It uses the word of `word_detail_group_hanzi` for the character, as its comment asks, and is built like `yomitan_category_kanji_frequency` 한자 빈도. The spaced compound is correct 띄어쓰기, and it stays apart from the word-frequency header 빈도 two rows above it. It is identical to the kanji twin, which is correct here, because the code shows only one of the two.
+
+### Source-side notes
+
+None.
+
+### Korean appendix
+
+- **Particles:** none of the three values has a particle or placeholder.
+- **Register:** all three are bare noun headers, as every header on both screens is.
+- **The kanji/hanzi pair:** Korean writes both with the one word 한자, so the two pairs (`word_detail_group_kanji` / `_hanzi`, `yomitan_category_kanji_frequency` / `_hanzi_frequency`) hold identical values on purpose. The code never puts the two values of a pair on one screen.
+
+### Verdict
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Not checked: nothing was seen on a device.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: a script in my scratch folder takes the folder name `values-ko`. It parses both files and finds no duplicate names, no name missing or extra against the English translatable set, and no `translatable="false"` entry. `git diff` of the file has two inserted lines and nothing else: `anki_group_sentence` after `anki_group_notes` and `yomitan_category_hanzi_frequency` after `yomitan_category_kanji_frequency`, the same places as in English. `word_detail_group_hanzi`, `anki_mode_sentence` and `yomitan_category_kanji_frequency` are unchanged. The values 문장, 한자 빈도 and 한자 have no placeholder, `<xliff:g>`, markup, escape, quote, apostrophe or dash. They are precomposed Hangul syllables with no leading or trailing space, and the one space in 한자 빈도 is U+0020. **No 🛑 issues.**
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **`anki_group_sentence` 문장.** It is drawn by `ankiGroupHeader` (`settings_group_header`, `Text.PT.GroupHeader`, whose textAllCaps does nothing to Hangul) on the editor's Word side. The tab reads 정의 / 메모 / 문장 / 더 많은 예문 / 스크린샷, all bare nouns. It is the same word as the Sentence side's chip `anki_mode_sentence` 문장, as its comment asks. 문장 then 더 많은 예문 keeps English's "Sentence" then "More examples": one sentence, then more of them. The header stays apart from 원문 (`anki_group_original`) and 예문 (`anki_content_examples`). The locale's other sentence strings (원본 문장, 번역된 문장, 문장 카드, 문장 속 단어) use the same 문장.
+- **`word_detail_group_hanzi` 한자, on both screens.** Korean calls Japanese kanji and Chinese hanzi alike 한자 (漢字). The locale already uses 한자 for `word_detail_group_kanji`, `yomitan_category_kanji` and `misc_kanji_only` 한자 전용, and the full review rejected 간지 (line 190 of this file). On the word page `WordDetailBinder` shows one header, chosen from the first character detail. On the Yomitan page `yomitanCategoryTitle` picks the Hanzi or the Kanji key from the source language. So the identical pair never shares a screen. Under a Chinese source the page reads 용어 / 한자 / 빈도 / 한자 빈도 / 고저 악센트 / 발음, a natural list of headers.
+- **`yomitan_category_hanzi_frequency` 한자 빈도.** It uses the character word of `word_detail_group_hanzi`, as its comment asks, and is built like its kanji twin. 띄어쓰기 is correct, and it is clearly apart from the word-frequency header 빈도 two rows above.
+- **The two extended English comments.** `anki_mode_sentence` 문장 works as the chip beside 단어, as the title of `WorkspaceSentencePage` (whose sibling word page takes the word itself as its title), and as the word of `anki_group_sentence`, which holds the same bytes. `yomitan_category_kanji_frequency` 한자 빈도 matches its newly named Chinese-source twin `yomitan_category_hanzi_frequency` 한자 빈도. Identical values are correct here because the code shows only one of the two.
+- **Round 1.** I agree with every point of round 1's report and found no point to differ on. I checked its supporting claims and each one holds: 예문 is `anki_content_examples`, the 간지 ruling is in the full review, the Word tab order is as it says, and the neighbours in the diff are as it says.
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Not checked: nothing was seen on a device.

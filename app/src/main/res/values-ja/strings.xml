@@ -623,6 +623,7 @@
 
     <string name="anki_group_definitions">定義</string>
     <string name="anki_group_notes">メモ</string>
+    <string name="anki_group_sentence">文</string>
     <string name="anki_notes_hint">このカードにメモを追加</string>
     <string name="cd_anki_notes_clear">メモをクリア</string>
 
@@ -1881,6 +1882,8 @@
     <string name="yomitan_category_frequency">頻度</string>
 
     <string name="yomitan_category_kanji_frequency">漢字の頻度</string>
+
+    <string name="yomitan_category_hanzi_frequency">漢字の頻度</string>
 
     <string name="yomitan_category_pitch_accent">高低アクセント</string>
 

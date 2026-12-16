@@ -611,6 +611,7 @@
 
     <string name="anki_group_definitions">Definitionen</string>
     <string name="anki_group_notes">Anmerkungen</string>
+    <string name="anki_group_sentence">Satz</string>
     <string name="anki_notes_hint">Anmerkung zu dieser Karte hinzufügen</string>
     <string name="cd_anki_notes_clear">Anmerkung löschen</string>
 
@@ -1825,6 +1826,8 @@
     <string name="yomitan_category_frequency">Häufigkeit</string>
 
     <string name="yomitan_category_kanji_frequency">Kanji-Häufigkeit</string>
+
+    <string name="yomitan_category_hanzi_frequency">Hanzi-Häufigkeit</string>
 
     <string name="yomitan_category_pitch_accent">Tonhöhenakzent</string>
 

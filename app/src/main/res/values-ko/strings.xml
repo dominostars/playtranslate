@@ -608,6 +608,7 @@
 
     <string name="anki_group_definitions">정의</string>
     <string name="anki_group_notes">메모</string>
+    <string name="anki_group_sentence">문장</string>
     <string name="anki_notes_hint">이 카드에 메모 추가</string>
     <string name="cd_anki_notes_clear">메모 지우기</string>
 
@@ -1813,6 +1814,8 @@
     <string name="yomitan_category_frequency">빈도</string>
 
     <string name="yomitan_category_kanji_frequency">한자 빈도</string>
+
+    <string name="yomitan_category_hanzi_frequency">한자 빈도</string>
 
     <string name="yomitan_category_pitch_accent">고저 악센트</string>
 

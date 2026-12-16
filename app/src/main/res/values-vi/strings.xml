@@ -607,6 +607,7 @@
 
     <string name="anki_group_definitions">Định nghĩa</string>
     <string name="anki_group_notes">Chú thích</string>
+    <string name="anki_group_sentence">Câu</string>
     <string name="anki_notes_hint">Thêm chú thích cho thẻ này</string>
     <string name="cd_anki_notes_clear">Xóa chú thích</string>
 
@@ -1812,6 +1813,8 @@
     <string name="yomitan_category_frequency">Tần suất</string>
 
     <string name="yomitan_category_kanji_frequency">Tần suất Kanji</string>
+
+    <string name="yomitan_category_hanzi_frequency">Tần suất chữ Hán</string>
 
     <string name="yomitan_category_pitch_accent">Trọng âm cao độ</string>
 

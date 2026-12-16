@@ -1581,3 +1581,52 @@ Register: du throughout.
 - Nothing was seen on a device or heard through TalkBack.
 - Widths are the tool's and my own `Measure` runs (Roboto, 360 dp, font scale 1).
 - The German Android wording („Zulassen“, „App-Berechtigungen“) is from memory of AOSP, not read on a device.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: a script given `values-de` parses the file as XML and finds `anki_group_sentence`, `yomitan_category_hanzi_frequency` and `word_detail_group_hanzi` exactly once each. None of them is `translatable="false"` in English, neither side has a placeholder, and the three values hold no raw apostrophe or quote, no backslash, no entity, no edge space and no dash. Against HEAD the file adds exactly the two new names and removes none, and no name in it is missing from English. `git diff` (read-only) shows only the two inserted lines and one blank line after the Yomitan key, which matches that block's spacing. Each key sits where English puts it: after `anki_group_notes`, and after `yomitan_category_kanji_frequency`. `word_detail_group_hanzi` is unchanged. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+- `anki_group_sentence` „Satz“ is byte-equal to `anki_mode_sentence` „Satz“, as the comment asks. That is the Sentence-side chip beside „Wort“ (`WordAnkiReviewBinder.kt:353`) and the Sentence page's title (`WorkspaceSentencePage.kt:69`). I read it as the Word tab renders it (`WordAnkiReviewBinder.kt` ~695-725, where `Text.PT.GroupHeader` caps it in the UI locale): DEFINITIONEN, ANMERKUNGEN, SATZ, WEITERE BEISPIELE, SCREENSHOT. It is one noun among nouns, and „Weitere Beispiele“ under it follows naturally, since the sentence is the card's first example. It has no ß, so the caps are SATZ. „Ausgangssatz“ (`anki_content_sentence`) translates a different English string ("Source sentence") on the field-mapping page, so the two need not match.
+- `yomitan_category_hanzi_frequency` „Hanzi-Häufigkeit“ takes „Hanzi“ from `word_detail_group_hanzi`, as the comment asks. It is built exactly like `yomitan_category_kanji_frequency` „Kanji-Häufigkeit“, so the header's two forms differ only in the character word. The caps are HANZI-HÄUFIGKEIT.
+- `word_detail_group_hanzi` „Hanzi“ on the new screen: with a Chinese source the Yomitan page reads BEGRIFFE, HANZI, HÄUFIGKEIT, HANZI-HÄUFIGKEIT, TONHÖHENAKZENT, AUSSPRACHE (`yomitanCategoryTitle`, `YomitanSettingsActivity.kt` ~59-73, applied at ~433). Under any other source it reads KANJI and KANJI-HÄUFIGKEIT. „Hanzi“ works as a section header the same way „Kanji“ (`yomitan_category_kanji`) does, and the frequency header below repeats it. On the word page (`WordDetailBinder.kt:1421`) it is still the sibling of `word_detail_group_kanji` „Kanji“. The loanword is the right choice: it matches Kanji, which the glossary keeps as a loanword. The descriptive alternative „Schriftzeichen“ would break the Kanji/Hanzi pair and would sit close to „Zeichen“, the file's word for counted characters (the `char_count` plurals).
+- Register and typography: none of the three addresses the user. The nouns are capitalized, and there are no quotes or dashes.
+
+### Source-side notes
+
+- `yomitan_category_kanji_frequency`'s comment does not name its Chinese twin, although `yomitan_category_kanji`'s comment names `word_detail_group_hanzi`. Someone translating the Kanji frequency header on its own would not learn that the pair must stay parallel. The Hanzi key sits right under it in the file, so the risk is low. One clause would make the two comments match: "While the source language is Chinese the header is yomitan_category_hanzi_frequency."
+
+### German appendix
+
+- Compounds: „Hanzi-Häufigkeit“ hyphenates the loanword exactly as „Kanji-Häufigkeit“ does. The delta has no placeholder, so no case or article meets a runtime value.
+
+### Verdict
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Nothing outside the delta changed. Not checked:
+- Nothing was seen on a device.
+- No widths were measured. The longest value, HANZI-HÄUFIGKEIT, is 16 characters at 11 sp in a full-width header row.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: a script given `values-de` (it builds the path itself) parses both files as XML. Every translatable English name is in the locale, and the locale has no extra name. `anki_group_sentence`, `yomitan_category_hanzi_frequency` and `word_detail_group_hanzi` each occur once. None has a placeholder or an `<xliff:g>` on either side, and none of the three values holds a raw apostrophe, an em dash or an edge space. `git diff` (read-only) shows only the two inserted lines and one blank line after the Yomitan key. Each sits where English puts it: after `anki_group_notes`, and after `yomitan_category_kanji_frequency`. `word_detail_group_hanzi` is unchanged. **No 🛑 issues.**
+
+#### Findings
+
+None.
+
+#### Checked
+
+- `anki_group_sentence` „Satz“ is byte-equal to `anki_mode_sentence` „Satz“, as its comment asks. On the editor's Word side (`WordAnkiReviewBinder.kt` ~700-725, capped by `Text.PT.GroupHeader`) the headers read DEFINITIONEN, ANMERKUNGEN, SATZ, WEITERE BEISPIELE, SCREENSHOT. It is one noun among nouns, and „Weitere Beispiele“ under it reads as the examples after this one. The Sentence side's chip is „Satz“ beside „Wort“, so both sides name the sentence with the same word.
+- `yomitan_category_hanzi_frequency` „Hanzi-Häufigkeit“ takes „Hanzi“ from `word_detail_group_hanzi`, as its comment asks. It is built like „Kanji-Häufigkeit“, the same hyphenated loanword compound. In caps it is HANZI-HÄUFIGKEIT, 16 characters at 11 sp in a full-width header row (`settings_group_header`, included at match_parent, no badge), so it does not truncate.
+- `word_detail_group_hanzi` „Hanzi“: with a Chinese source the Yomitan page reads BEGRIFFE, HANZI, HÄUFIGKEIT, HANZI-HÄUFIGKEIT, TONHÖHENAKZENT, AUSSPRACHE. Under any other source it reads KANJI and KANJI-HÄUFIGKEIT, so the swap changes only the character word. On the word page (`WordDetailBinder.kt:1421`) it heads the breakdown beside the badge „3 Zeichen“ (`word_detail_chars_count`), as the sibling of „Kanji“. „Hanzi“ occurs only in these two keys, so the file uses one word for it.
+- The two extended English comments. `anki_mode_sentence`: „Satz“ fits all three uses the comment now lists. It is the chip beside „Wort“ (`WordAnkiReviewBinder.kt:353`, `TranslationResultActivity.kt:475`, `WorkspaceLookupPage.kt:145`), the Sentence page's title (`WorkspaceSentencePage.kt:69`), and the same word as `anki_group_sentence`. `yomitan_category_kanji_frequency`: „Kanji-Häufigkeit“ and its named twin „Hanzi-Häufigkeit“ are parallel. The new clause is the one round 1's source-side note asked for, so that note is now resolved.
+- Register and typography: none of the three addresses the user. The nouns are capitalized, and there are no quotes or dashes.
+
+Against round 1: I agree with all of it and found nothing it missed. I checked two of its claims in the files. `anki_content_sentence` „Ausgangssatz“ translates the different "Source sentence", so it need not match „Satz“. The Yomitan section header is the full-width `settings_group_header`.
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. Not checked: nothing was seen on a device, and no width was measured.

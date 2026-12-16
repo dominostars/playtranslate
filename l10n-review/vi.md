@@ -1190,3 +1190,49 @@ None.
 #### Verdict
 
 **PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. All three round-1 changes are in the file byte-exact and broke nothing around them. I would ship all 57 values as they stand. No new source-side notes; round 1's two still apply. Not checked: nothing was seen on a device; Android's Vietnamese name for an app's Permissions page («quyền ứng dụng») is from memory, as in round 1; font scales above 1 were not measured; my own scripted pass over the values was refused by the locale guard hook, so the byte-level checks rest on mech.py, widths.py, l10n_diff.py and my reading of the diff.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: `scripts/l10n_diff.py --all` -> `values-vi missing=0 orphan=0 modified=0`. `git diff --numstat` of the file: 3 insertions, 0 deletions. They are `anki_group_sentence` between `anki_group_notes` and `anki_notes_hint`, and `yomitan_category_hanzi_frequency` (with its blank line) between `yomitan_category_kanji_frequency` and `yomitan_category_pitch_accent`, both at English order. Nothing else changed, and `word_detail_group_hanzi` «Chữ Hán» is untouched. A script given `values-vi` parsed the file (1362 entries, no duplicate name, no name outside English's translatable set) and found each of the three keys exactly once: NFC, no raw apostrophe or quote, no placeholder, no markup, no em dash (English has none of these either). **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+- **`anki_group_sentence` «Câu».** Byte-identical to `anki_mode_sentence` «Câu», as the English comment asks. The Word side's header names the same sentence that the editor's Sentence chip (beside «Từ») and the floating Sentence page's title (`WorkspaceSentencePage.kt:69`) are for. Uppercased by `Text.PT.GroupHeader`, the tab reads «ĐỊNH NGHĨA», «CHÚ THÍCH», «CÂU», «THÊM VÍ DỤ», «ẢNH CHỤP MÀN HÌNH»: all bare nouns. «Câu» then «Thêm ví dụ» reads "the sentence, then more examples", which is what the card holds (the sentence is its first example). «câu» is the file's one word for sentence: `card_words_in_sentence` «Từ trong câu», `anki_content_sentence` «Câu nguồn», `word_explain_title` «Trong câu này», `anki_added_sentence_success` «thẻ câu». Above a sentence, bare «Câu» cannot be read as «câu hỏi» (question).
+- **`yomitan_category_hanzi_frequency` «Tần suất chữ Hán».** It takes «chữ Hán» from `word_detail_group_hanzi`, as the comment asks, and has the shape of its Japanese twin «Tần suất Kanji»: the head noun «Tần suất» (= `yomitan_category_frequency`) plus the character word. Under a Chinese source the page reads «TỪ VỰNG», «CHỮ HÁN», «TẦN SUẤT», «TẦN SUẤT CHỮ HÁN», «TRỌNG ÂM CAO ĐỘ», «PHÁT ÂM». Word frequency and character frequency stay apart, and the two character headers share one word. Lowercase «chữ» with capital «Hán» is standard Vietnamese spelling. The twin's capital «Kanji» is a casing difference nobody sees: all three surfaces render through `settings_group_header`, whose style is textAllCaps.
+- **`word_detail_group_hanzi` «Chữ Hán» on the Yomitan page.** The everyday Vietnamese term for Chinese characters («Hán tự» is the bookish one). Under «Từ vựng» it reads "words", then "characters", the split English draws with Terms and Hanzi. The section also holds any kanji dictionary imported beside a hanzi one (`yomitanCategoryTitle`'s doc); «Chữ Hán» covers kanji as well, so the header stays true in that case, a little more than English's "Hanzi" does. It never stands beside «Kanji»: the page picks one by source language. On the word page (`WordDetailBinder.kt:1421`) it is still right: «CHỮ HÁN» with the badge «3 ký tự», the Chinese sibling of «Kanji».
+- **Render.** The header style has no maxLines and no ellipsize, and the longest of the three, «TẦN SUẤT CHỮ HÁN», is one short line across the page; no width risk. Vietnamese uppercase keeps every mark (Â, Ầ, Ấ, Ữ, Á).
+
+### Source-side notes
+
+- `yomitan_category_kanji_frequency`'s comment does not name its Chinese twin, while `yomitan_category_kanji`'s comment names `word_detail_group_hanzi`. The new key sits right under it, so a sync sees it today. One clause ("While the source language is Chinese the header is yomitan_category_hanzi_frequency.") would make the pair match.
+
+### Vietnamese appendix
+
+- **Character words.** Japanese «Kanji» is the loanword the glossary asks for (as in `misc_kanji_only` «Chỉ kanji»); Chinese «Chữ Hán» is the native term. The file keeps that split in all three header pairs: `word_detail_group_kanji` / `word_detail_group_hanzi`, `yomitan_category_kanji` / `word_detail_group_hanzi`, `yomitan_category_kanji_frequency` / `yomitan_category_hanzi_frequency`.
+- **Grammar and register.** No placeholder in any of the three. Bare noun headers take no case or agreement in Vietnamese and need no pronoun.
+
+### Verdict
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. `anki_group_sentence` and `yomitan_category_hanzi_frequency` ship as written; `word_detail_group_hanzi` is right on the Yomitan page as on the word page. Not checked: nothing was seen on a device.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: round 1 had no findings, so nothing was applied, and `git diff` of the file is still 3 insertions, 0 deletions: `anki_group_sentence` after `anki_group_notes`, `yomitan_category_hanzi_frequency` after `yomitan_category_kanji_frequency`, both in English order. Both keys were present at the start and again just before this append. A script given `values-vi` parsed the file and found no duplicate name, no name missing from English and no `translatable="false"` entry. Each of the three keys occurs once and is NFC, with no edge whitespace, no format or odd-space character, and no placeholder, markup, quote, apostrophe or ampersand (English has none either). No string in the file fails NFC. **No 🛑 issues.**
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **`anki_group_sentence` «Câu».** Equal to `anki_mode_sentence` «Câu», as its comment asks ("keep the two the same word"). Through `ankiGroupHeader` and `Text.PT.GroupHeader` (textAllCaps) the Word side reads ĐỊNH NGHĨA, CHÚ THÍCH, CÂU, THÊM VÍ DỤ, ẢNH CHỤP MÀN HÌNH: five bare nouns. «Câu» then «Thêm ví dụ» matches the card, where the sentence is the first example. «câu» is the file's only word for sentence (`card_words_in_sentence`, `anki_content_sentence`, `anki_content_sentence_translation`). Above a sentence it cannot be read as the verb or as «câu hỏi».
+- **`yomitan_category_hanzi_frequency` «Tần suất chữ Hán».** It takes «chữ Hán» from `word_detail_group_hanzi`, as its comment asks. «chữ» is lowercase mid-phrase and «Hán» stays capital, which is standard spelling. It is built like its twin «Tần suất Kanji»: the head noun «Tần suất» (= `yomitan_category_frequency`, also the frequency word of `anki_content_frequency*`) plus the character word. With a Chinese source the page reads TỪ VỰNG, CHỮ HÁN, TẦN SUẤT, TẦN SUẤT CHỮ HÁN, TRỌNG ÂM CAO ĐỘ, PHÁT ÂM. The two character headers share one word, and word frequency stays apart from character frequency. The twin's capital K against this lowercase «chữ» cannot be seen under textAllCaps. The header is one short line, with no maxLines.
+- **`word_detail_group_hanzi` «Chữ Hán».** On the Yomitan page (`yomitanCategoryTitle`, either Chinese script) it is the everyday term for Chinese characters, after «Từ vựng». «chữ Hán» also covers the characters Japanese uses, so it stays true when a kanji dictionary is listed under it (the name follows the source language, not the dictionary). It never stands beside «Kanji», because the page picks one by source language. On the word page (`WordDetailBinder.kt:1421`) it is the sibling of «Kanji». Its badge is «3 ký tự», or «Dịch bằng máy · 3 ký tự» when the character meanings are machine translated, and both read right after CHỮ HÁN.
+- **The two extended English comments.** `anki_mode_sentence`: «Câu» works as the chip beside «Từ» (`WordAnkiReviewBinder.kt:353`), as the left half of the lookup toggles beside the word itself (`TranslationResultActivity.kt:475`, `WorkspaceLookupPage.kt:145`) and as the Sentence page's title (`WorkspaceSentencePage.kt:69`). It is also the word of `anki_group_sentence`. `yomitan_category_kanji_frequency`: «Tần suất Kanji» and «Tần suất chữ Hán» are a matched pair that differ only in the character word, the split the file also keeps between `word_detail_group_kanji` and `word_detail_group_hanzi`. This comment now names its twin, which settles round 1's one source-side note.
+- **Round 1.** I reached the same three judgments before reading it, and I agree with its PASS. One addition: its word-page badge «3 ký tự» shows only when no character meaning goes through MT. CC-CEDICT meanings are English, so a Vietnamese target usually gets the MT form. A source-side note outside this locale: the comment and `xliff:g` example of `word_detail_char_meanings_mt` say %1$s is a backend name ("DeepL"), but its one caller (`WordDetailBinder.kt:1436`) passes the character-count label. The vi value reads right either way.
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Not checked: nothing was seen on a device.

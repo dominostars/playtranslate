@@ -967,3 +967,52 @@ I read all 57 values by screen. Each was read against the English and its commen
 - Nothing was seen on a device.
 - The widths are `widths.py`'s font measurements on a 360 dp phone at font scale 1.
 - The AOSP wording was not fetched again; this section relies on round 1's fetch.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: `l10n_diff.py --all` -> `values-zh-rHK missing=0 orphan=0`. `git diff` on the locale file shows exactly two insertions, each at English's anchor: `anki_group_sentence` between `anki_group_notes` and `anki_notes_hint`, and `yomitan_category_hanzi_frequency` between `yomitan_category_kanji_frequency` and `yomitan_category_pitch_accent`. Nothing else moved, and `word_detail_group_hanzi` is unchanged (漢字). A script over the file found: each of the three names exactly once; 1362 names, no duplicates, none that English lacks; the file parses as XML; no unescaped quote or apostrophe in any value. The three values hold no placeholder, markup, quote, Latin letter or ASCII space, so no `<xliff:g>`, escape or Pangu spacing question arises. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+- **`anki_group_sentence` 句子.** Byte-identical to `anki_mode_sentence` 句子, the editor's Sentence-side chip (`WordAnkiReviewBinder.kt:353`) and the Sentence page's title (`WorkspaceSentencePage.kt:69`), as the English comment asks. The Word tab reads 釋義 / 備註 / 句子 / 更多例句 / 截圖 (`WordAnkiReviewBinder.kt:695-725`): five short nouns. 句子 followed by 更多例句 says "the sentence, then more example sentences", which matches the English, where the sentence is the card's first example. 句子 is the file's sentence word in every Anki key (句子卡片, 原文句子, 句子音訊). zh-rCN has the same two characters, so no conversion question.
+- **`yomitan_category_hanzi_frequency` 漢字頻率.** It takes `word_detail_group_hanzi`'s 漢字 for the character, as the comment asks. It is byte-identical to `yomitan_category_kanji_frequency`. That is right: Chinese has one word for kanji and hanzi, and `yomitanCategoryTitle` (`YomitanSettingsActivity.kt:58-72`) shows only one of the two keys, chosen by source language. Under a Chinese source the page reads 詞語 / 漢字 / 詞頻 / 漢字頻率 / 音高重音 / 發音.
+  - *Judged, not raised:* 詞頻 and 漢字頻率 are not the same shape; the parallel short form would be 字頻. The comment asks for the 漢字 word, and the reviewed `yomitan_category_kanji_frequency` is 漢字頻率, so this key follows both. Both headers are clear. Changing it would be a two-key change.
+- **`word_detail_group_hanzi` 漢字 on the new screen.** On the Yomitan page under a Chinese source it heads the imported character dictionaries. 漢字 is the standard Chinese word for Chinese characters, and it reads as "characters" beside 詞語 ("words") above it. `yomitan_category_kanji` is also 漢字, so in this locale the header is the same under every source language. That matches the code's rule that a kanji dictionary imported beside a hanzi one stands under the same header (`YomitanSettingsActivity.kt:50-57`). On the word page (`WordDetailBinder.kt:1421`) it still sits beside 釋義 / 變位 / 變格 / 詞形, as earlier reviews found. English needs two loanwords here; Chinese needs none.
+- **Width.** All three are two- to four-character headers in `settings_group_header` (`Text.PT.GroupHeader`, wrap_content). Nothing can clip, and textAllCaps does nothing to Han text.
+
+### Traditional Chinese (Hong Kong) appendix
+
+- **Against zh-rCN.** 句子 is identical. 汉字频率 → 漢字頻率 and 汉字 → 漢字 are glyph conversions only, and no word from the swap table is involved.
+- **Script.** 句 子 漢 字 頻 率 are all Traditional and in Big5. None of 啓 説 閲 裏 着 occurs. There is no Latin, so no spacing question.
+- **zh-TW and zh-MO readers** say 句子, 漢字 and 頻率 too. Nothing here is Hong Kong-only vocabulary.
+
+### Source-side notes
+
+- `values/strings.xml:4433`: the comment on `yomitan_category_kanji_frequency` does not say that the header becomes `yomitan_category_hanzi_frequency` under a Chinese source. The comment on `yomitan_category_kanji` (4427-4429) gives that note for its own swap. The next key's comment ("The same header while the source language is Chinese") covers it for a translator reading in order, so this is minor.
+
+### Verdict (round 1)
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Not checked: nothing was seen on a device.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: a script given the folder name `values-zh-rHK` parsed the file as XML and found 1362 names, no duplicates, none missing against English's translatable set and none that English lacks. Each of the three keys occurs once. None holds a placeholder, tag, quote, Latin letter or space, so there is no `<xliff:g>`, escape or Pangu spacing question. `git diff` on the locale file shows only the two insertions, at English's anchors and at the same places as in zh-rCN's diff. `word_detail_group_hanzi` is untouched (漢字). No 啓 説 閲 裏 着 爲 綫 户 anywhere in the file, and no “ ”. **No 🛑 issues.**
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **`anki_group_sentence` 句子.** It is the same word as `anki_mode_sentence` 句子, as its comment asks. That chip sits beside 詞語 (`WordAnkiReviewBinder.kt:353`, `TranslationResultActivity.kt:475`, `WorkspaceLookupPage.kt:145`). The header is built by `ankiGroupHeader` (`WordAnkiReviewBinder.kt:723`). The Word side reads 釋義 / 備註 / 句子 / 更多例句 / 截圖. 句子 then 更多例句 says the same as English, where the sentence is the card's first example. 句子 is the file's word in the other Anki keys too (句子卡片, 原文句子, 句子音訊). `Text.PT.GroupHeader`'s textAllCaps does nothing to Han text.
+- **`yomitan_category_hanzi_frequency` 漢字頻率.** It uses `word_detail_group_hanzi`'s 漢字, as its comment asks, and matches `yomitan_category_kanji_frequency`. `yomitanCategoryTitle` shows only one of the pair, chosen by source language. Under a Chinese source the page reads 詞語 / 漢字 / 詞頻 / 漢字頻率 / 音高重音 / 發音. 頻率 is the ordinary word in Hong Kong and Taiwan.
+- **`word_detail_group_hanzi` 漢字 on both screens.** On the Yomitan page it heads the character dictionaries and reads as "characters" beside 詞語. It is the same as `yomitan_category_kanji`, so the header does not change with the source language. That fits the code's rule that every character dictionary stands under one header (`YomitanSettingsActivity.kt:47-57`). On the word page (`WordDetailBinder.kt:1421`) it reads 漢字 with the suffix 3 個字, among 釋義 / 變位 / 變格 / 詞形.
+- **The two extended English comments.** `anki_mode_sentence` is now also the workspace Sentence page's title (`WorkspaceSentencePage.kt:69`) and the word of `anki_group_sentence`. 句子 fits as a page title for a sentence and its translation, and it is that word. `yomitan_category_kanji_frequency` now names its Chinese-source twin, and the twin is the same text, 漢字頻率. Both locale strings agree with the comments as written now.
+- **Against zh-rCN.** 句子 is the same. 汉字频率 → 漢字頻率 and 汉字 → 漢字 are glyph conversions only. No swap-table word is involved, and zh-TW and zh-MO readers use the same words.
+- **Round 1.** I agree with every point. That includes leaving 字頻 unraised: the comment asks for the 漢字 word, and the reviewed kanji key is 漢字頻率. One update: round 1's source-side note (that `yomitan_category_kanji_frequency`'s comment did not name its twin) is now dealt with. The comment, at `values/strings.xml:4435-4438`, names `yomitan_category_hanzi_frequency`.
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Not checked: nothing was seen on a device.

@@ -567,6 +567,7 @@
 
     <string name="anki_group_definitions">คำจำกัดความ</string>
     <string name="anki_group_notes">หมายเหตุ</string>
+    <string name="anki_group_sentence">ประโยค</string>
     <string name="anki_notes_hint">เพิ่มหมายเหตุให้การ์ดนี้</string>
     <string name="cd_anki_notes_clear">ล้างหมายเหตุ</string>
 
@@ -1747,6 +1748,8 @@
     <string name="yomitan_category_frequency">ความถี่</string>
 
     <string name="yomitan_category_kanji_frequency">ความถี่คันจิ</string>
+
+    <string name="yomitan_category_hanzi_frequency">ความถี่ฮั่นจื้อ</string>
 
     <string name="yomitan_category_pitch_accent">การเน้นระดับเสียง</string>
 

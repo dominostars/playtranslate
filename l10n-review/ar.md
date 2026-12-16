@@ -1750,3 +1750,63 @@ Read by screen, with the English comments, the code named below and each value's
 #### Verdict
 
 **PASS.** 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Round 1's fix landed byte-exact and broke nothing near it. I read all 57 values by screen, and I would ship them as they are. Not checked: rendering on a device (the widths come from the tool's font measurement), and the exact Arabic buttons of Android's runtime permission prompt.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: `scripts/l10n_diff.py`, run from a scratch script that builds the `values-ar` path, reports `missing=0 orphan=0 modified=0` ("in sync"), and the file parses as XML. `anki_group_sentence`, `yomitan_category_hanzi_frequency` and `word_detail_group_hanzi` are each present exactly once, between the same neighbours as in English (`anki_group_notes` / `anki_notes_hint`, `yomitan_category_kanji_frequency` / `yomitan_category_pitch_accent`, `word_detail_group_kanji` / `word_detail_mt_banner`). `git diff` of the locale file (read only) holds the two new lines and one blank separator line, nothing else; `word_detail_group_hanzi` is unchanged. None of the three values holds a placeholder, markup, quote, apostrophe, dash, line break, leading or trailing space, bidi control, NBSP, zero-width character or tatweel. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+**`anki_group_sentence` «الجملة»** (`WordAnkiReviewBinder.kt:723`, built by `ankiGroupHeader`).
+- The Word tab reads «التعريفات» / «الملاحظات» / «الجملة» / «المزيد من الأمثلة» / «لقطة الشاشة». Every group header in the editor takes the article (also «النص الأصلي», «الترجمة»), so «الجملة» matches them.
+- The comment asks for the word of `anki_mode_sentence` «جملة». It is the same word. Only the article differs, and that follows the file's split between bare chip labels («جملة» / «كلمة», which are also the Sentence page's title) and headers with the article. A user who sees the header «الجملة» on the Word side and the chip «جملة» beside «كلمة» reads them as one thing.
+- «الجملة» is also the file's sentence word in the Anki content sources (`anki_content_sentence` «الجملة المصدر», `anki_added_sentence_success` «بطاقة الجملة»). Above «المزيد من الأمثلة» it reads as the sentence the word came with. English also leaves that to the order of the headers.
+- The header style's textAllCaps does nothing to Arabic script.
+
+**`yomitan_category_hanzi_frequency` «تكرار الهانزي»** (`YomitanSettingsActivity.kt`, `yomitanCategoryTitle`).
+- It is its twin `yomitan_category_kanji_frequency` «تكرار الكانجي» with only the character word swapped: the same «تكرار» as `yomitan_category_frequency` «التكرار», and the same construct with the article on the second noun.
+- It uses `word_detail_group_hanzi`'s word, as the comment asks. «هانزي» takes the article inside the construct exactly as «كانجي» does in «تكرار الكانجي».
+- «تكرار الهانزي» (how common each character is) and «التكرار» (word frequency) stay apart in the one list, as «تكرار الكانجي» and «التكرار» already do.
+
+**`word_detail_group_hanzi` «هانزي», on the word page and on the Yomitan page.**
+- Word page (`WordDetailBinder.kt:1421`): unchanged, and it parallels `word_detail_group_kanji` «كانجي».
+- Yomitan page with a Chinese source: the headers read «المفردات» / «هانزي» / «التكرار» / «تكرار الهانزي» / «النبرة الصوتية» / «النطق». Under any other source they read «المفردات» / «كانجي» / «التكرار» / «تكرار الكانجي» / «النبرة الصوتية» / «النطق». «هانزي» stands where the reviewed `yomitan_category_kanji` «كانجي» stands, in the same bare form, so the second and fourth headers keep one shape under both sources.
+- The bare form among headers that take the article («المفردات», «التكرار») is older than this delta: «كانجي» already does it in this slot. Adding the article to «هانزي» alone would break its pairing with «كانجي» on both screens, so I am not proposing it.
+- Writing an East Asian term of art in Arabic script is the file's precedent (كانجي، كانا، فوريغانا، بينيين). «هانزي» is a common Arabic spelling of hanzi (from knowledge, not checked against a source). The section can hold a kanji dictionary imported beside a hanzi one (the function's comment). The header names the slot after the source language, as English does, and the Arabic does the same.
+
+### Source-side notes
+
+- `anki_mode_sentence`'s English comment says only "Mode chip on the Anki-card review sheet", but the key is also the Sentence page's title (`WorkspaceSentencePage.kt:69`), and `anki_group_sentence` now ties a header to it. A translator who reads only that comment could pick a form that works only on a chip. Arabic is unaffected: «جملة» reads as a title too.
+
+### Arabic appendix
+
+**RTL.** Each of the three values is one Arabic run: the first strong character is Arabic (AL), and there is no Latin, digit or punctuation, so each header lays out right to left with nothing to reorder. «تكرار الهانزي» has the same 13 characters as its twin «تكرار الكانجي», and «الجملة» is shorter than its neighbour «لقطة الشاشة», so neither header is wider than one already on its screen.
+
+**Not checked:** rendering on a device.
+
+### Verdict
+
+**PASS.** 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. `anki_group_sentence`: pass. `yomitan_category_hanzi_frequency`: pass. `word_detail_group_hanzi`: pass on the word page and on the Yomitan page.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: a scratch script that takes the folder name `values-ar` parsed the file and the English source. It found 1362 translatable English entries and 1362 locale entries, with none missing, no extras, no `translatable="false"` orphans and no duplicate names. `anki_group_sentence` sits between `anki_group_notes` and `anki_notes_hint`, and `yomitan_category_hanzi_frequency` between `yomitan_category_kanji_frequency` and `yomitan_category_pitch_accent`, as in English. `git diff` of the locale file (read only) holds the two new lines and one blank line, and `word_detail_group_hanzi` is unchanged. A per-character dump of the three values shows Arabic letters and one ASCII space (in «تكرار الهانزي»), nothing else. ي is U+064A, ك is U+0643 and ه is U+0647, so there is no Persian or Urdu look-alike. No value has a placeholder, markup, quote, bidi control, NBSP or zero-width character. **No 🛑 issues.**
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **`anki_group_sentence` «الجملة»** (`WordAnkiReviewBinder.kt:723`, `ankiGroupHeader`). The Word tab reads «التعريفات» / «الملاحظات» / «الجملة» / «المزيد من الأمثلة» / «لقطة الشاشة», and all of them take the article. The comment asks for the same word as `anki_mode_sentence` «جملة», and it is the same word. Chips and titles are bare («جملة» / «كلمة»), and headers take the article. textAllCaps does nothing to Arabic.
+- **`yomitan_category_hanzi_frequency` «تكرار الهانزي»** (`YomitanSettingsActivity.kt:67`). It is «تكرار الكانجي» with only the character word swapped. It uses the file's one frequency word (`yomitan_category_frequency` «التكرار», the Anki «التكرار» keys) and `word_detail_group_hanzi`'s «هانزي» with the article inside the construct, as the comment asks.
+- **`word_detail_group_hanzi` «هانزي»**, on both screens. On the word page (`WordDetailBinder.kt:1421`) it is the sibling of «كانجي». With a Chinese source the Yomitan page reads «المفردات» / «هانزي» / «التكرار» / «تكرار الهانزي» / «النبرة الصوتية» / «النطق», with the same shape as the kanji set. The bare loanword among headers with the article comes from the already-reviewed «كانجي». The Arabic-script spelling follows the file's كانجي / كانا / بينيين / فوريغانا. The locale has no second word for hanzi.
+- **The two extended English comments.** `anki_mode_sentence` now names the Sentence page title and `anki_group_sentence`. «جملة» works as a chip and as a title (it is the Word page's «كلمة» counterpart in `WorkspaceAnkiPages.kt:374`), and it is the word of «الجملة». `yomitan_category_kanji_frequency` now names its Chinese twin, and the two values are parallel character for character.
+- **Round 1.** I agree with all of it. Its one source-side note, that `anki_mode_sentence`'s comment named only the chip, is now settled by the extended comment. I spot-checked what it cites («الجملة المصدر», «بطاقة الجملة», «النص الأصلي», «الترجمة») and every citation matches. The one thing I add is the codepoint check. I have no point of difference. «هانزي» being the usual Arabic spelling is still from knowledge only, not checked against a source, as round 1 said.
+- **Not checked:** rendering on a device.
+
+**PASS.** 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬.

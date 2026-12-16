@@ -596,6 +596,7 @@
 
     <string name="anki_group_definitions">التعريفات</string>
     <string name="anki_group_notes">الملاحظات</string>
+    <string name="anki_group_sentence">الجملة</string>
     <string name="anki_notes_hint">أضف ملاحظة إلى هذه البطاقة</string>
     <string name="cd_anki_notes_clear">مسح الملاحظة</string>
 
@@ -1769,6 +1770,8 @@
     <string name="yomitan_category_frequency">التكرار</string>
 
     <string name="yomitan_category_kanji_frequency">تكرار الكانجي</string>
+
+    <string name="yomitan_category_hanzi_frequency">تكرار الهانزي</string>
 
     <string name="yomitan_category_pitch_accent">النبرة الصوتية</string>
 

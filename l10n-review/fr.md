@@ -1432,3 +1432,52 @@ Nothing new. Round 1's two notes still stand: the "Pending l10n batch." ending i
 ### Disposition (round 2, 2026-12-08)
 
 The one optional finding of round 2 applied byte-exact: `fast_path_alert_message`, second paragraph, « de telle sorte qu'il ne peut être enregistré que si ». Applied by the coordinator after the final review, at the developer's request, without a further review round. Afterwards the analyzer reads missing=0 orphan=0, the mechanical check reports 0 problems on the 57 keys, no HARD row of the width check is over, and `:app:processDebugResources` passes. Nothing was looked at on a device.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: `scripts/l10n_diff.py --all` reports `values-fr missing=0 orphan=0 modified=0`, "in sync". My own script (given the folder name `values-fr`) parses the file as XML and finds each of the three keys exactly once, with no placeholder, `<xliff:g>`, markup, apostrophe, NBSP or dash in any of them, and no raw `'` anywhere in the file's values. `git diff` of the locale file (read-only) holds the two insertions and nothing else: `anki_group_sentence` between `anki_group_notes` and `anki_notes_hint`, `yomitan_category_hanzi_frequency` between `yomitan_category_kanji_frequency` and `yomitan_category_pitch_accent`, the same places as in English. `word_detail_group_hanzi` is unchanged. **No 🛑 issues.**
+
+Render code read: `WordAnkiReviewBinder` (the Word tab's groups and the mode chips), `ankiGroupHeader` in `AnkiUiHelper.kt` with `settings_group_header` (`Text.PT.GroupHeader`: 11 sp, `textAllCaps`, `wrap_content` on a full-width row), `yomitanCategoryTitle` and the section loop in `YomitanSettingsActivity`, and the character group in `WordDetailBinder`.
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+- **`anki_group_sentence` « Phrase ».** Byte-identical to `anki_mode_sentence` « Phrase », the chip beside « Mot » and the Sentence page's title, as the comment asks. The Word tab reads DÉFINITIONS, REMARQUES, PHRASE, PLUS D'EXEMPLES, CAPTURE D'ÉCRAN: all bare nouns, singular for the one sentence, and « Plus d'exemples » under it follows naturally, since the sentence is the card's first example. « phrase » is the file's one word for the captured sentence (`card_words_in_sentence`, `anki_content_sentence` « Phrase source », « cartes de phrase »), so there is no competing term.
+- **`yomitan_category_hanzi_frequency` « Fréquence des hanzi ».** Built exactly like its twin `yomitan_category_kanji_frequency` « Fréquence des kanji », and it takes `word_detail_group_hanzi`'s word for the character, as the comment asks. The loanword is invariable after « des », as « kanji » is in the twin. Same length as the twin, on a header row with room to spare. It stays distinct from the word-frequency header « Fréquence » above it, as the kanji pair does.
+- **`word_detail_group_hanzi` « Hanzi » on the new screen.** With a Chinese source the Yomitan page reads TERMES, HANZI, FRÉQUENCE, FRÉQUENCE DES HANZI, ACCENT TONAL, PRONONCIATION: the second header mirrors « Kanji » under every other source language and names what the fourth counts, so the pair reads as one family. On the word page it still sits where « Kanji » sits for Japanese. « hanzi » is the established loanword for Chinese characters among learners of Chinese, the file's audience, and it parallels the file's kept loanword « kanji » (the parameters file keeps kana / kanji as loanwords). « Sinogrammes » would be correct French but would break that parallel and the twin pair, so it is not offered.
+- **Casing.** All three render through `textAllCaps` in the UI language: « PHRASE », « HANZI », « FRÉQUENCE DES HANZI », with the accent kept on the capital É as French typography wants.
+
+### Source-side notes
+
+- English comment (optional, no string affected): `yomitan_category_kanji` points at its Chinese header (word_detail_group_hanzi), but `yomitan_category_kanji_frequency` does not point at `yomitan_category_hanzi_frequency`. The twin sits right below it with its own comment, so a translator still finds it.
+
+### French appendix
+
+- **Agreement.** « des hanzi » is plural, matching « des kanji »; no article or elision touches the loanword.
+- **Register.** None of the three addresses the user; no vous / tu question arises.
+
+### Verdict
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0. All three values were read against their screens in the code. Not checked: nothing was seen on a device.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: my own script, given the folder name `values-fr`, parses the file as XML (1362 entries) and finds no translatable English key missing and no orphan. All three keys are present once each, with no placeholder, `<xliff:g>`, markup, escape, NBSP or dash, and nothing to escape. The file has no raw `'` in any value. `git diff` of the locale file (read-only) still holds only round 1's two insertions, in the same places as in English. `word_detail_group_hanzi` is unchanged. **No 🛑 issues.**
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **`anki_group_sentence` « Phrase ».** It is the same word as `anki_mode_sentence` « Phrase », as its comment asks. On the Word side the headers read DÉFINITIONS, REMARQUES, PHRASE, PLUS D'EXEMPLES, CAPTURE D'ÉCRAN (`Text.PT.GroupHeader`, `textAllCaps`). They are all bare nouns, the singular fits the one sentence, and « Plus d'exemples » follows from it, since the sentence is the card's first example. « phrase » is the file's only word for the sentence (« Mots de la phrase », « Phrase source », « cartes de phrase »).
+- **`yomitan_category_hanzi_frequency` « Fréquence des hanzi ».** It is built like its twin « Fréquence des kanji » and uses `word_detail_group_hanzi`'s word for the character, as its comment asks. The loanword is invariable after « des », as « kanji » is in the twin, and nothing elides. With a Chinese source the Yomitan page reads TERMES, HANZI, FRÉQUENCE, FRÉQUENCE DES HANZI, ACCENT TONAL, PRONONCIATION. The two character headers form a pair, as KANJI and FRÉQUENCE DES KANJI do under every other source language. It is the same length as the twin, on a `wrap_content` header row.
+- **`word_detail_group_hanzi` « Hanzi », on both screens.** On the word page it sits where « Kanji » sits for Japanese (`WordDetailBinder`, sibling `word_detail_group_kanji`). On the Yomitan page it heads the character dictionaries in the slot that `yomitan_category_kanji` « Kanji » fills under other languages, so the swap changes one word and nothing else. « hanzi » is the loanword learners of Chinese use, and it matches the file's kept « kanji ». « hanzi » appears nowhere else in the file, so no rival term exists. Capitalised « Hanzi » as a standalone header and lower-case « hanzi » inside « Fréquence des hanzi » follow the file's own kanji pair, and `textAllCaps` makes both read the same on screen.
+- **The two extended English comments.** `anki_mode_sentence`: « Phrase » works as the workspace Sentence page's title (`WorkspaceSentencePage.kt:69`), as the chip beside « Mot » (`WordAnkiReviewBinder.kt:353`, `TranslationResultActivity.kt:475`, `WorkspaceLookupPage.kt:145`), and it is byte-identical to `anki_group_sentence`. `yomitan_category_kanji_frequency`: « Fréquence des kanji » and « Fréquence des hanzi » differ by that one word only, as the comment's twin pairing needs. Neither comment calls for a change.
+- **Round 1.** I agree with all of it: no findings, and the same reasons for keeping « Hanzi » over « sinogrammes ». My one difference is that round 1's source-side note is now settled: `yomitan_category_kanji_frequency`'s comment now names `yomitan_category_hanzi_frequency`.
+- Not checked: nothing was seen on a device.
+
+**PASS**: 🛑 0 / ❌ 0 / ⚠️ 0 / 💬 0.

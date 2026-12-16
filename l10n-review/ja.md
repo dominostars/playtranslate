@@ -1373,3 +1373,58 @@ All 57 values, read by screen beside each screen's existing strings and its rend
 #### Verdict
 
 **PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. I would ship the 57 values as they are. Not checked: nothing was seen on a device, and all widths are font measurements. The Android 13 wording (許可, アプリの権限) rests on round 1's AOSP check; I did not re-read AOSP (no browser this round).
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: a scratch script given `values-ja` parses the file and finds `anki_group_sentence`, `yomitan_category_hanzi_frequency` and `word_detail_group_hanzi` once each. `git diff --stat` of values-ja: 3 insertions (the two new lines and one blank line), so `word_detail_group_hanzi` and everything else is unchanged. Each new key sits between its English neighbours: `anki_group_notes` / `anki_notes_hint`, and `yomitan_category_kanji_frequency` / `yomitan_category_pitch_accent`. None of the three values has a placeholder, `<xliff:g>`, markup, quote, apostrophe, Latin letter, dash, NBSP or stray space, and all are NFC. `scripts/l10n_diff.py --all` reports `values-ja missing=0 orphan=0 modified=0`. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+**`anki_group_sentence` 文.** `WordAnkiReviewBinder` builds it with `ankiGroupHeader` (`settings_group_header`, 11 sp `Text.PT.GroupHeader`, whose textAllCaps does nothing to kanji). Under it is one example row: the game sentence, its translation and an ×. The group is gone when the editor has no sentence.
+- The comment's rule holds. 文 is byte-identical to `anki_mode_sentence`, which is the chip at the top of the same editor (文 | 単語) and the workspace Sentence page's title. It is also the file's word for this idea everywhere else: 文カード (`anki_added_sentence_success`, `anki_content_flag_sentence`), 文モード, 文の音声.
+- The Word tab now reads 定義 / メモ / 文 / その他の例文 / スクリーンショット. 文 then その他の例文 relate the way "Sentence" then "More examples" do in English: the sentence the word was found in, then other examples. 例文 would lead into その他の例文 a little more smoothly, but it breaks the same-word rule, and 元の文 is `anki_content_sentence`, a field-content name on another page. It is the file's only one-character group header, which follows from the one-character chip it must match.
+
+**`yomitan_category_hanzi_frequency` 漢字の頻度.** It takes `word_detail_group_hanzi`'s 漢字, as the comment asks, in the 「Xの頻度」 shape of `yomitan_category_kanji_frequency`, so the two are byte-identical. That is correct, not a lost distinction. English borrows two words (kanji from Japanese, hanzi from Chinese); Japanese has one, 漢字, for Chinese characters in either language and either script. (From general knowledge: Japanese material on Chinese says 漢字, 簡体字, 繁体字, never a katakana ハンジ. Not checked against a source this round.) It reads as the character-level partner of 頻度 (`yomitan_category_frequency`) one row above.
+
+**`word_detail_group_hanzi` 漢字, on both screens.**
+- Word page (`WordDetailBinder`, character breakdown): 漢字 with the `word_detail_chars_count` badge 「3字」, the same as `word_detail_group_kanji` for Japanese. Unchanged and still right.
+- Yomitan page (`yomitanCategoryTitle`): with a Chinese source the sections read 単語 / 漢字 / 頻度 / 漢字の頻度 / 高低アクセント / 発音. Under every other source they read the same, since `yomitan_category_kanji` is also 漢字. The code names the section after the word-page group its dictionaries fill, and in ja that group is 漢字 under every source, so the two screens always agree. It also pairs with 漢字の頻度 two rows below.
+- Width: two to five characters at 11 sp in a full-width header; nothing to measure.
+
+### Source-side notes
+
+- 💬 `yomitan_category_kanji_frequency`'s comment does not say that a Chinese source swaps it for `yomitan_category_hanzi_frequency`, while `yomitan_category_kanji`'s comment names its swap. The new key's comment, directly below, covers it, so a translator reading in order is not misled. Optional, for symmetry: add "While the source language is Chinese the header is yomitan_category_hanzi_frequency."
+
+### Japanese appendix
+
+- All three are noun headers. The only particle is the の of 漢字の頻度, as in its sibling. No あなた, no punctuation, no Latin.
+- In ja the Chinese-source swap changes no visible text on either screen: `word_detail_group_kanji`, `word_detail_group_hanzi` and `yomitan_category_kanji` are all 漢字, and both frequency headers are 漢字の頻度. That is expected for Japanese.
+- Not checked: nothing was seen on a device.
+
+### Verdict
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬 in the translation, plus one 💬 source-side note on an English comment. `anki_group_sentence` 文: keep. `yomitan_category_hanzi_frequency` 漢字の頻度: keep. `word_detail_group_hanzi` 漢字: keep, on the word page and the Yomitan page.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: a scratch script given `values-ja` parses the file and the English one: no duplicate names, missing=0, extras=0, no `translatable="false"` entry in the locale. For the three keys and the two whose comments changed, neither side has a placeholder, `<xliff:g>`, `<b>`, `\n`, quote, apostrophe or stray space. `git diff` of values-ja is the two new lines (plus one blank line), each between its English neighbours (`anki_group_notes` / `anki_notes_hint`, `yomitan_category_kanji_frequency` / `yomitan_category_pitch_accent`). `scripts/l10n_diff.py --all`: `values-ja missing=0 orphan=0 modified=0`. **No 🛑 issues.**
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **`anki_group_sentence` 文.** Rendered once, by `ankiGroupHeader` in `WordAnkiReviewBinder`; textAllCaps does nothing to kanji. The Word side reads 定義 / メモ / 文 / その他の例文 / スクリーンショット. It is byte-identical to the Sentence side's chip `anki_mode_sentence` (文 | 単語), as its comment asks, and 文 is the file's word for a sentence throughout (文カード, 文モード, 文の音声, キャプチャした文). 文 then その他の例文 relate as "Sentence" then "More examples" do. 例文 would lead into その他の例文 a little more smoothly, but it would break the same-word rule, so it is not a finding.
+- **`yomitan_category_hanzi_frequency` 漢字の頻度.** Takes `word_detail_group_hanzi`'s 漢字, as its comment asks, in the shape of its twin. Japanese has one word for Chinese characters, so the two headers being identical is correct. It reads as the character partner of 頻度 one row above.
+- **`word_detail_group_hanzi` 漢字.** The word page (`WordDetailBinder:1421`): the same header as `word_detail_group_kanji`, right for a Chinese word's character breakdown. The Yomitan page with a Chinese source (`yomitanCategoryTitle`): 単語 / 漢字 / 頻度 / 漢字の頻度 / 高低アクセント / 発音. That is the same text as under any other source, because `yomitan_category_kanji` is also 漢字, and it pairs with 漢字の頻度 two rows below. Grep: these three keys are used nowhere else.
+- **English comment of `anki_mode_sentence`** (now also the workspace Sentence page's title and the word of `anki_group_sentence`). `WorkspaceSentencePage.title` returns it, so the page is titled 文. That matches the 文 chip on the lookup page (文 | the word) that leads to that view, and `anki_group_sentence` is the same 文. The locale agrees.
+- **English comment of `yomitan_category_kanji_frequency`** (now names `yomitan_category_hanzi_frequency` as its Chinese-source twin). Both are 漢字の頻度, so the twins agree. This is round 1's source-side 💬 note, now applied in English.
+- **Round 1.** I agree with all of it: the three verdicts, the reasoning on 例文, and the reading of 漢字 for hanzi. I differ on nothing. Its one source-side note is now resolved. I did not re-check its claim about the × in the example row, which does not bear on the header.
+- Not checked: nothing was seen on a device.
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. `anki_group_sentence` 文, `yomitan_category_hanzi_frequency` 漢字の頻度 and `word_detail_group_hanzi` 漢字: keep.

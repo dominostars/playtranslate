@@ -1442,3 +1442,56 @@ Source-side notes:
 - nothing was seen on a device; widths are the tool's font measurements on a 360 dp phone at font scale 1;
 - the Thai Anki community's term for spaced repetition was not checked against a source; the reviewed retired term stands;
 - «ปิด…ให้สนิท» as the everyday way to say "close completely" comes from usage knowledge, not a source.
+
+## Delta review 2026-12-15 (the Anki editor's Sentence header, the Yomitan page's Hanzi headers: 2 new keys, 1 existing key on a new screen)
+
+Mechanical layer: `scripts/l10n_diff.py --all` reads "values-th missing=0 orphan=0 modified=0". `git diff -- app/src/main/res/values-th/strings.xml` (read-only) shows 3 added lines and nothing else: `anki_group_sentence` between `anki_group_notes` and `anki_notes_hint`, and `yomitan_category_hanzi_frequency` (with its blank line) between `yomitan_category_kanji_frequency` and `yomitan_category_pitch_accent`, the English order in both places. `word_detail_group_hanzi` is unchanged. A script over the three values finds each name exactly once in the locale and in English, no placeholder on either side, only Thai code points (U+0E00 to U+0E7F), NFC, no space, no zero-width character, no raw quote, no em dash and no ครับ/ค่ะ. No value in the file has a raw apostrophe. **No 🛑 issues.**
+
+### Findings
+
+None.
+
+### Clean areas (checked, no findings)
+
+- **`anki_group_sentence` «ประโยค».** It is byte-identical to `anki_mode_sentence` «ประโยค», as the comment asks. The code shows both on screen together: the group exists only when the editor has a sentence (`WordAnkiReviewBinder`, `isGone` until one is built), and the «ประโยค | คำ» toggle is drawn under the same condition (`hasSentenceData`). Reading the Word tab top to bottom in Thai: «คำจำกัดความ», «หมายเหตุ», «ประโยค», «ตัวอย่างเพิ่มเติม», «ภาพหน้าจอ». The headers are all bare nouns. «ประโยค» followed by «ตัวอย่างเพิ่มเติม» reads as "the sentence, then more examples", which fits the sentence being the card's first example. I considered «ประโยคต้นฉบับ» (`anki_content_sentence`) because it is more specific, and turned it down: the comment asks for the chip's word, and «ต้นฉบับ» is already the Original header of the sentence card (`anki_group_original`). The style's textAllCaps does nothing to Thai.
+- **`yomitan_category_hanzi_frequency` «ความถี่ฮั่นจื้อ».** It is «ความถี่» (`yomitan_category_frequency`) plus «ฮั่นจื้อ» (`word_detail_group_hanzi`), and that part is the same code points as the key (U+0E2E U+0E31 U+0E48 U+0E19 U+0E08 U+0E37 U+0E49 U+0E2D). This follows the comment's "use the word of word_detail_group_hanzi". It has the shape of its sibling «ความถี่คันจิ», with no ของ, as a noun-noun header. The Chinese-source page reads «คำศัพท์», «ฮั่นจื้อ», «ความถี่», «ความถี่ฮั่นจื้อ», «การเน้นระดับเสียง», «การออกเสียง» (`yomitanCategoryTitle`). The word-frequency and character-frequency headers stay distinct.
+- **`word_detail_group_hanzi` «ฮั่นจื้อ», on its new screen.** On the Yomitan page it heads imported character dictionaries in the slot where every other source language shows «คันจิ» (`yomitan_category_kanji`). It needs nothing the word page did not already need: a bare noun header, no suffix (only `tvGroupTitle` is set at `YomitanSettingsActivity` ~433), wrap_content, no maxLines (`settings_group_header.xml`). On the word page it is unchanged: «ฮั่นจื้อ» with the count badge «2 ตัวอักษร», beside «คันจิ» for Japanese (`WordDetailBinder` 1419 to 1439).
+  - The term: «ฮั่นจื้อ» is the Thai transcription of 汉字 hànzì. The fourth tone gives a falling tone, written ่ on low-class ฮ and ้ on mid-class จ, the same pattern as «จิ้น» in Thai spellings of Mandarin names. It belongs with the file's other loanword script terms: «คันจิ», «คานะ», «ฟุริงานะ», «พินอิน». It also keeps the source's choice of the loanword "Hanzi" to pair with "Kanji". It passed the June full review.
+  - I weighed «อักษรจีน», the everyday Thai name for Chinese characters, and did not suggest it. It would break the คันจิ / ฮั่นจื้อ pair on both screens, and I have no evidence that Thai learners of Chinese misread «ฮั่นจื้อ». See "not checked" below.
+
+### Source-side notes
+
+- A minor asymmetry, with no effect on this locale. `yomitan_category_kanji`'s comment now names its Chinese header (`word_detail_group_hanzi`). `yomitan_category_kanji_frequency`'s comment does not name `yomitan_category_hanzi_frequency`. The new key's comment opens "The same header", which depends on it sitting right after its sibling. A translator who reaches the kanji-frequency key alone gets no pointer.
+
+### Thai appendix
+
+- **Spacing:** each value is one Thai run with no space. There is no placeholder, so the ภาษา rule does not come up.
+- **Mark order:** in ฮั่น and จื้อ the vowel above (U+0E31, U+0E37) comes before the tone mark (U+0E48, U+0E49). That is the normalized order, so the strings render and search the same way as typed text.
+- **Width:** all three are short labels in wrap_content headers with no maxLines, so there is no width finding to make.
+
+### Verdict
+
+**PASS**: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Nothing to apply. Not checked:
+- nothing was seen on a device;
+- I did not check the transcription against the Royal Institute table. I also did not check how widely Thai learners of Chinese know «ฮั่นจื้อ» compared with «อักษรจีน». Both come from usage knowledge, not a source.
+
+### Round 2 (2026-12-15), final review after applying round 1
+
+Mechanical layer: each of the three keys appears once in the locale (lines 177, 570, 1752) and once in English. `git diff -- app/src/main/res/values-th/strings.xml` (read-only) still shows the 3 added lines round 1 read and nothing else: `anki_group_sentence` after `anki_group_notes`, and `yomitan_category_hanzi_frequency` (with its blank line) after `yomitan_category_kanji_frequency`, the English order in both places. My own script, which takes `values-th` and builds the path itself, counts 1362 translatable names in English and 1362 in the locale: none missing, no extras. For the three values it finds no placeholder on either side, no child markup, only Thai code points, no space, no quote, and no em or en dash. It also finds one order inversion in the file (`process_text_translation_failed` before `pos_noun`). That is outside the 3 added lines, so it is older than this delta and not a finding here. **No 🛑 issues.**
+
+Round 1 had no findings and applied nothing, so there was no fix to check. The values are the ones round 1 read.
+
+#### Findings
+
+None.
+
+#### Checked
+
+- **`anki_group_sentence` «ประโยค».** It is the same word as `anki_mode_sentence` «ประโยค», as its comment asks. They are the only two English labels that say "Sentence", and both are «ประโยค». The header only shows when the editor has a sentence, the same condition that draws the «ประโยค | คำ» chips, so one screen shows the chip and the header with the same word. The Word side reads «คำจำกัดความ», «หมายเหตุ», «ประโยค», «ตัวอย่างเพิ่มเติม», «ภาพหน้าจอ». All five are bare nouns, and «ประโยค» followed by «ตัวอย่างเพิ่มเติม» reads as "the sentence, then more examples", which fits the sentence being the card's first example. The header style's textAllCaps does nothing to Thai. I agree with round 1 in turning down «ประโยคต้นฉบับ».
+- **`anki_mode_sentence`, extended comment.** The comment now also makes it the title of the workspace's Sentence page (`WorkspaceSentencePage.kt:69`) and the word of `anki_group_sentence`. «ประโยค» says neither "original" nor "translated", so it works as the title of a page that shows a sentence and its translation. The word is shared with the header. Agrees.
+- **`yomitan_category_hanzi_frequency` «ความถี่ฮั่นจื้อ».** It is «ความถี่» plus «ฮั่นจื้อ», the word of `word_detail_group_hanzi`, as its comment asks. It has the noun-noun shape of «ความถี่คันจิ», with no space and no ของ. It stays distinct from «ความถี่» (word frequency), the header just above it. With a Chinese source the page reads «คำศัพท์», «ฮั่นจื้อ», «ความถี่», «ความถี่ฮั่นจื้อ», «การเน้นระดับเสียง», «การออกเสียง» (`yomitanCategoryTitle`).
+- **`yomitan_category_kanji_frequency`, extended comment.** It now names `yomitan_category_hanzi_frequency` as its twin. «ความถี่คันจิ» and «ความถี่ฮั่นจื้อ» differ only in the script word, just as «คันจิ» / «ฮั่นจื้อ» do in the character slot above. Agrees. This change also settles round 1's source-side note, which said this comment named no twin.
+- **`word_detail_group_hanzi` «ฮั่นจื้อ», on both screens.** On the Yomitan page it stands where «คันจิ» stands under other source languages. It is a header with a title only (only `tvGroupTitle` is set), wrap_content and no maxLines. On the word page it heads the character group with the count badge «N ตัวอักษร», and its sibling is «คันจิ». The transcription: 汉字 hànzì is two fourth-tone (falling) syllables. Thai writes a falling tone with ่ on low-class ฮ and with ้ on mid-class จ, so ฮั่น and จื้อ are spelled with the right tone. Like round 1, I weighed «อักษรจีน» and do not suggest it: it would break the คันจิ / ฮั่นจื้อ pair on both screens, and the term passed the June full review. «ฮั่นจื้อ» occurs only in these two keys, so the file has no rival spelling.
+- **Where I differ from round 1:** nowhere on the translations. Its source-side note is now out of date (see the previous point).
+
+**PASS** for values-th: 0 🛑 / 0 ❌ / 0 ⚠️ / 0 💬. Not checked: nothing was seen on a device. The tone spelling is reasoned from Thai tone rules, not checked against the Royal Institute table. I also did not check how widely Thai learners of Chinese know «ฮั่นจื้อ» compared with «อักษรจีน».

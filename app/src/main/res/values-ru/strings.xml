@@ -632,6 +632,7 @@
 
     <string name="anki_group_definitions">Определения</string>
     <string name="anki_group_notes">Примечания</string>
+    <string name="anki_group_sentence">Предложение</string>
     <string name="anki_notes_hint">Добавьте примечание к этой карточке</string>
     <string name="cd_anki_notes_clear">Очистить примечание</string>
 
@@ -1904,6 +1905,8 @@
     <string name="yomitan_category_frequency">Частотность</string>
 
     <string name="yomitan_category_kanji_frequency">Частотность кандзи</string>
+
+    <string name="yomitan_category_hanzi_frequency">Частотность ханьцзы</string>
 
     <string name="yomitan_category_pitch_accent">Тональное ударение</string>
 
