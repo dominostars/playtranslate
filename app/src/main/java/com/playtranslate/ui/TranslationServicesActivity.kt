@@ -106,6 +106,9 @@ class TranslationServicesActivity : SettingsSubPageActivity() {
                 override fun startHyMt2Download() = installer.download(installer.hymt2)
                 override fun enableInstalledHyMt2() = installer.enableInstalled(installer.hymt2)
                 override fun showHyMt2DisableDialog() = installer.disable(installer.hymt2)
+                override fun startHyMt3Download() = installer.download(installer.hymt3)
+                override fun enableInstalledHyMt3() = installer.enableInstalled(installer.hymt3)
+                override fun showHyMt3DisableDialog() = installer.disable(installer.hymt3)
                 override fun startBergamotDownload() = installer.downloadBergamot()
                 override fun enableInstalledBergamot() = installer.enableInstalledBergamot()
                 override fun showBergamotDisableDialog() = installer.disableBergamot()
@@ -157,6 +160,7 @@ class TranslationServicesActivity : SettingsSubPageActivity() {
         binder.refreshGemmaE2bSwitch()
         binder.refreshHyMtSwitch()
         binder.refreshHyMt2Switch()
+        binder.refreshHyMt3Switch()
         binder.refreshBergamotSwitch()
         binder.refreshAllBackendStatuses()
         com.playtranslate.translation.GroupTranslator.reconcileShared(this@TranslationServicesActivity)
@@ -197,6 +201,12 @@ class TranslationServicesActivity : SettingsSubPageActivity() {
                     com.playtranslate.translation.GroupTranslator.reconcileShared(this@TranslationServicesActivity)
                     maybeUnloadIdleEngines()
                 }
+                Prefs.KEY_HYMT3_ENABLED -> {
+                    binder.refreshHyMt3Switch()
+                    binder.refreshAllBackendStatuses()
+                    com.playtranslate.translation.GroupTranslator.reconcileShared(this@TranslationServicesActivity)
+                    maybeUnloadIdleEngines()
+                }
                 Prefs.KEY_BERGAMOT_ENABLED -> {
                     binder.refreshBergamotSwitch()
                     binder.refreshAllBackendStatuses()
@@ -222,7 +232,7 @@ class TranslationServicesActivity : SettingsSubPageActivity() {
     private fun maybeUnloadIdleEngines() {
         val prefs = Prefs(this)
         if (!prefs.qwenMnnEnabled && !prefs.gemmaE2bEnabled && !prefs.hyMtEnabled &&
-            !prefs.hyMt2Enabled && !prefs.qwen35Mnn2bEnabled) {
+            !prefs.hyMt2Enabled && !prefs.hyMt3Enabled && !prefs.qwen35Mnn2bEnabled) {
             lifecycleScope.launch {
                 com.playtranslate.translation.mnn.MnnTranslator.getInstance(this@TranslationServicesActivity).unloadModel()
             }

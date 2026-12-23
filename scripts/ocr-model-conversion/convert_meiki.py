@@ -4,7 +4,7 @@
 Meiki publishes ONNX directly (D-FINE object detector + MobileNetV4 backbone,
 LGPL-3.0), so there is NO Paddle/ONNX export step — just download the ONNX from the
 rtr46 HF repos and run the same `mnnconvert` used for PaddleOCR. Uses the venv from
-requirements.txt (mnn 3.5.0); see README.md.
+requirements.txt (mnn 3.6.2); see README.md.
 
 Upstream: https://github.com/rtr46/meikiocr  (models on HF, pinned below).
 

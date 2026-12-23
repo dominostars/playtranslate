@@ -14,6 +14,7 @@ import android.util.Log
 import com.playtranslate.region.RegionPolicy
 import com.playtranslate.translation.GemmaE2BMnnBackend
 import com.playtranslate.translation.HyMt2Backend
+import com.playtranslate.translation.HyMt3Backend
 import com.playtranslate.translation.HyMtBackend
 import com.playtranslate.translation.BergamotBackend
 import com.playtranslate.translation.MlKitBackend
@@ -183,6 +184,11 @@ class PlayTranslateApplication : Application() {
                     // the only gate is the user's own toggle.
                     context         = this,
                     enabledProvider = { Prefs(this).hyMt2Enabled },
+                ),
+                HyMt3Backend(
+                    // Apache-2.0 like Hy-MT2: the user's toggle is the only gate.
+                    context         = this,
+                    enabledProvider = { Prefs(this).hyMt3Enabled },
                 ),
                 QwenMnnBackend(
                     context         = this,

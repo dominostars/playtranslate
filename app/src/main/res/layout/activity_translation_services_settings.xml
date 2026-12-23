@@ -126,8 +126,19 @@
                     <include layout="@layout/settings_row_backend_offline"
                         android:id="@+id/rowBackendGemmaE2bMnn" />
 
-                    <!-- Hy-MT2 (translation-specialist tier). Apache-2.0:
+                    <!-- Hy-MT3 (translation-specialist tier). Apache-2.0:
                          no region gate, no legal attestation. -->
+                    <include layout="@layout/settings_row_divider"
+                        android:id="@+id/dividerBackendHyMt3" />
+
+                    <include layout="@layout/settings_row_backend_offline"
+                        android:id="@+id/rowBackendHyMt3" />
+
+                    <!-- Hy-MT2, retired in favour of Hy-MT3 above. Its catalog
+                         entry is deprecated, so this row and its divider show
+                         only while the model is installed
+                         (TranslationServicesBinder.renderOfflineBackendRow).
+                         Apache-2.0: no region gate, no legal attestation. -->
                     <include layout="@layout/settings_row_divider"
                         android:id="@+id/dividerBackendHyMt2" />
 

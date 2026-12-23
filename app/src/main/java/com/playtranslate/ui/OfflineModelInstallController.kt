@@ -169,6 +169,25 @@ class OfflineModelInstallController(
         disableDelete = R.string.hymt2_disable_delete,
     )
 
+    /** Hy-MT3 — the Hy-MT2 replacement. No [LegalGate]: Apache-2.0
+     *  weights, so there is nothing to attest to before the download. */
+    val hymt3 = OfflineModel(
+        backendId = "hymt3_mnn",
+        model = com.playtranslate.translation.hymt.HyMt3Model,
+        setEnabled = { c, v -> Prefs(c).hyMt3Enabled = v },
+        refreshSwitch = { binder.refreshHyMt3Switch() },
+        displayName = R.string.hymt3_display_name,
+        statusDownloading = R.string.hymt3_status_downloading,
+        statusVerifying = R.string.hymt3_status_verifying,
+        downloadFailed = R.string.hymt3_download_failed,
+        meteredTitle = R.string.hymt3_metered_warning_title,
+        meteredMessage = R.string.hymt3_metered_warning_message,
+        disableTitle = R.string.hymt3_disable_title,
+        disableMessage = R.string.hymt3_disable_message,
+        disableKeep = R.string.hymt3_disable_keep,
+        disableDelete = R.string.hymt3_disable_delete,
+    )
+
     private val downloadJobs = mutableMapOf<String, Job?>()
 
     // ── Generic MNN flow ─────────────────────────────────────────────────

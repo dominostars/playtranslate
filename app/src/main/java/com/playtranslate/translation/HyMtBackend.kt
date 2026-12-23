@@ -88,9 +88,10 @@ class HyMtBackend(
     )
 
     companion object {
-        /** Below [HyMt2Backend.PRIORITY] (25, the replacement) and above
+        /** Below [HyMt2Backend.PRIORITY] (25, its replacement, itself
+         *  replaced by [HyMt3Backend] at 24) and above
          *  [Qwen35Mnn2bBackend.PRIORITY] (27). Deliberately unchanged by the
-         *  Hy-MT2 rollout. See the class kdoc for the rationale. */
+         *  Hy-MT2 and Hy-MT3 rollouts. See the class kdoc for the rationale. */
         const val PRIORITY = 26
     }
 }

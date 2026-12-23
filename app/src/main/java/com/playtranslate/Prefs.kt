@@ -1068,14 +1068,26 @@ class Prefs internal constructor(
         set(v) = sp.edit { putBoolean(KEY_HYMT_ENABLED, v) }
 
     /** User-controlled toggle for the MNN-backed Hy-MT2 1.8B — the
-     *  translation-specialist tier that replaces the retired Hunyuan-MT 1.5
-     *  ([hyMtEnabled]). Apache-2.0, so there is no region gate and no legal
+     *  translation-specialist tier that replaced the retired Hunyuan-MT 1.5
+     *  ([hyMtEnabled]) and is itself retired in favour of Hy-MT3
+     *  ([hyMt3Enabled]). Apache-2.0, so there is no region gate and no legal
      *  attestation on this path. Default false; same enable/disable semantics
      *  as [qwenMnnEnabled]. File existence checked via
      *  [com.playtranslate.translation.hymt.HyMt2Model.isInstalled]. */
     var hyMt2Enabled: Boolean
         get() = sp.getBoolean(KEY_HYMT2_ENABLED, false)
         set(v) = sp.edit { putBoolean(KEY_HYMT2_ENABLED, v) }
+
+    /** User-controlled toggle for the MNN-backed Hy-MT3 1.8B — the
+     *  translation-specialist tier, the successor of Hy-MT2
+     *  ([hyMt2Enabled]). Its own switch: a user who has both models chooses
+     *  each. Apache-2.0, no region gate and no legal attestation. Default
+     *  false; same enable/disable semantics as [qwenMnnEnabled]. File
+     *  existence checked via
+     *  [com.playtranslate.translation.hymt.HyMt3Model.isInstalled]. */
+    var hyMt3Enabled: Boolean
+        get() = sp.getBoolean(KEY_HYMT3_ENABLED, false)
+        set(v) = sp.edit { putBoolean(KEY_HYMT3_ENABLED, v) }
 
     /** Persisted acknowledgement of the Hunyuan-MT 1.5 click-through legal
      *  attestation dialog. Set to true after the user taps "Agree" the first
@@ -2452,6 +2464,7 @@ class Prefs internal constructor(
         const val KEY_GEMMA_E2B_ENABLED  = "gemma_e2b_enabled"
         const val KEY_HYMT_ENABLED          = "hymt_enabled"
         const val KEY_HYMT2_ENABLED         = "hymt2_enabled"
+        const val KEY_HYMT3_ENABLED         = "hymt3_enabled"
         const val KEY_HYMT_LEGAL_ACCEPTED   = "hymt_legal_accepted"
         const val KEY_GEMINI_KEY                    = "gemini_api_key"
         const val KEY_GEMINI_ENABLED                = "gemini_enabled"

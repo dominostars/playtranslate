@@ -15,7 +15,7 @@ android {
 
         ndk {
             // arm64-v8a only. MNN's tuned LLM kernels (ARMv8.2 fp16 + i8mm +
-            // transformer-fuse weight-dequant GEMM) are aarch64-only, and on
+            // the transformer-fuse ops) are aarch64-only, and on
             // armeabi-v7a MNN would fall back to plain C++ paths and run
             // 5–10× slower — effectively unusable for our LLM tier. The
             // :app module ships armeabi-v7a (so the app installs on a 32-bit
@@ -41,7 +41,6 @@ android {
                 // for the numbers.
                 arguments += "-DMNN_BUILD_LLM=ON"
                 arguments += "-DMNN_LOW_MEMORY=ON"
-                arguments += "-DMNN_CPU_WEIGHT_DEQUANT_GEMM=ON"
                 arguments += "-DMNN_SUPPORT_TRANSFORMER_FUSE=ON"
                 arguments += "-DMNN_ARM82=ON"
 

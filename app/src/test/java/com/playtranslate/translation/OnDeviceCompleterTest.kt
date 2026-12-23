@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.playtranslate.translation.gemma.GemmaE2BMnnModel
 import com.playtranslate.translation.hymt.HyMt2Model
+import com.playtranslate.translation.hymt.HyMt3Model
 import com.playtranslate.translation.hymt.HyMtModel
 import com.playtranslate.translation.llm.ModelHelper
 import com.playtranslate.translation.llm.MultiFileSha
@@ -57,14 +58,15 @@ class OnDeviceCompleterTest {
     private var permitted = true
 
     private val models: List<ModelHelper> =
-        listOf(QwenMnnModel, Qwen35Mnn2bModel, GemmaE2BMnnModel, HyMt2Model, HyMtModel)
+        listOf(QwenMnnModel, Qwen35Mnn2bModel, GemmaE2BMnnModel, HyMt3Model, HyMt2Model, HyMtModel)
 
-    /** Every on-device LLM: the three chat models, then the two made for
+    /** Every on-device LLM: the three chat models, then the three made for
      *  translation. */
     private fun chats(): List<Chat> = listOf(
         QwenMnnBackend(ctx) { enabled }.let { Chat(it, QwenMnnModel, it.totalMemFloorBytes) },
         Qwen35Mnn2bBackend(ctx) { enabled }.let { Chat(it, Qwen35Mnn2bModel, it.totalMemFloorBytes) },
         GemmaE2BMnnBackend(ctx) { enabled }.let { Chat(it, GemmaE2BMnnModel, it.totalMemFloorBytes) },
+        HyMt3Backend(ctx) { enabled }.let { Chat(it, HyMt3Model, it.totalMemFloorBytes) },
         HyMt2Backend(ctx) { enabled }.let { Chat(it, HyMt2Model, it.totalMemFloorBytes) },
         hyMt15().let { Chat(it, HyMtModel, it.totalMemFloorBytes) },
     )
@@ -117,6 +119,7 @@ class OnDeviceCompleterTest {
             GemmaE2BMnnBackend(ctx) { true },
             HyMtBackend(ctx, enabledProvider = { true }, permitted = { true }),
             HyMt2Backend(ctx) { true },
+            HyMt3Backend(ctx) { true },
         )
         models.forEach { assertTrue("${it.id} answers prompts", it is PromptCompleter) }
     }

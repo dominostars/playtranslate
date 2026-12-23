@@ -22,12 +22,17 @@ import java.io.IOException
  *    prefix as the LLM, overwrote the LLM's cached weights from offset 0 and
  *    left a marker the audio encoder later trusted (SIGSEGV on warm load).
  *  - 2: encoders are no longer loaded (`is_visual` / `is_audio` false in
- *    `mnn_chat.cpp`); the cache holds the LLM's weights only.
+ *    the runtime config, `mnn_chat_core.hpp`); the cache holds the LLM's
+ *    weights only. Written by MNN 3.5.0.
+ *  - 3: the MNN runtime moved from 3.5.0 to 3.6.2. The cache's naming did not
+ *    change, so nothing but this stamp tells a 3.5.0 cache from a 3.6.2 one,
+ *    and how 3.6.2 lays the rearranged weights out is not something to learn
+ *    from a warm load of the old file.
  */
 object MmapWeightCache {
     /** Bump when the app-side runtime config or the MNN build changes the
      *  contents of a cached `.static` file. */
-    const val LAYOUT_VERSION = 2
+    const val LAYOUT_VERSION = 3
     const val LAYOUT_FILE_NAME = "layout"
     private const val TAG = "MmapWeightCache"
 

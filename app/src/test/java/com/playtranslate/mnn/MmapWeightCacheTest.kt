@@ -53,6 +53,20 @@ class MmapWeightCacheTest {
         assertFalse(cache.exists())
     }
 
+    /** Stamp 2 is what every build on the MNN 3.5.0 runtime wrote. MNN names
+     *  its cache files the same on 3.6.2, so this stamp is all that tells such
+     *  a cache from a current one: an app update that kept it would warm-load
+     *  the old runtime's file. The literal is the point; `LAYOUT_VERSION - 1`
+     *  would follow a stamp moved back to 2. */
+    @Test
+    fun dropStaleLayout_deletesTheCacheTheMnn350RuntimeWrote() {
+        val model = modelDir()
+        val cache = writeUnstampedCache(model)
+        stamp(cache, "2")
+        assertTrue(MmapWeightCache.dropStaleLayout(model))
+        assertFalse(cache.exists())
+    }
+
     @Test
     fun dropStaleLayout_keepsCurrentCache() {
         val model = modelDir()

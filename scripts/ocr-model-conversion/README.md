@@ -37,7 +37,7 @@ both `paddle2onnx` and `mnnconvert` are console scripts from pip packages, so th
 |---|---|---|
 | `paddlepaddle` | 3.3.1 | loads the Paddle inference model |
 | `paddle2onnx` | 2.1.0 | Paddle inference → ONNX (opset 17) |
-| `mnn` | 3.5.0 | ONNX → MNN (`mnnconvert` CLI) |
+| `mnn` | 3.6.2 | ONNX → MNN (`mnnconvert` CLI); kept equal to the app's MNN runtime |
 | `onnx` | 1.17.0 | ONNX IR |
 | `PyYAML` | 6.0.3 | read the charset out of `inference.yml` |
 | `huggingface_hub` | 1.8.0 | download Paddle bundles from the PaddlePaddle HF org |

@@ -84,59 +84,7 @@ class MnnTranslator private constructor(private val context: Context) {
         promptStyle: PromptStyle,
         availMemFloorBytes: Long = DEFAULT_AVAIL_MEM_FLOOR_BYTES,
     ): String = mutex.withLock {
-        val prompt = when (promptStyle) {
-            // *Critical*: feed the full <|im_start|>system…<|im_end|>
-            // envelope, NOT just the prose. The engine runs with
-            // `use_template:false` (see mnn_chat.cpp prepare()), so we
-            // hand-build the chat envelope ourselves. Without these
-            // role markers the model treats the system prompt as
-            // generic context and continues it like a completion —
-            // echoing the input + generating "Translation:" boilerplate
-            // up to max_new_tokens.
-            PromptStyle.StandardChat -> Prompt(
-                QwenChatTemplate.systemBlock(source, target),
-                QwenChatTemplate.userBlock(text, source, target),
-            )
-            // Qwen 3.5: same ChatML system block as StandardChat (Qwen
-            // template), but the user turn opens the assistant role with the
-            // non-thinking marker so the hybrid-reasoning model skips the
-            // <think> pass. The system-boundary linear-state snapshot
-            // (mnn_chat.cpp) keeps KV-reuse correct for Qwen 3.5's mixed
-            // attention; no Kotlin change needed here beyond the no-think
-            // user block.
-            PromptStyle.Qwen35Chat -> Prompt(
-                QwenChatTemplate.systemBlock(source, target),
-                QwenChatTemplate.userBlockNoThink(text, source, target),
-            )
-            // Gemma 4 uses <|turn>{role}…<turn|> markers per
-            // llmexport.py:108-113. Same JNI path as StandardChat
-            // (true system role), different envelope strings. `<bos>`
-            // is inside [GemmaE2BChatTemplate.systemBlock] — it lands
-            // exactly once because the system block is cached and only
-            // re-prefilled when the block text changes.
-            PromptStyle.Gemma4Chat -> Prompt(
-                GemmaE2BChatTemplate.systemBlock(source, target),
-                GemmaE2BChatTemplate.userBlock(text, source, target),
-            )
-            // A Hunyuan-MT translation is one user turn, per the model
-            // card; the "system block" we set here is the invariant
-            // instruction prefix (`<bos><｜hy_User｜>Translate the
-            // following text into …\n\n`). The per-sentence body
-            // and `<｜hy_Assistant｜>` open marker come from
-            // [HyMtChatTemplate.userBlock]. The model sees one user
-            // turn at inference — the cache split is invisible
-            // because `use_template:false` in mnn_chat.cpp
-            // concatenates the two strings verbatim. Matches the
-            // spike's `benchmark_reuse()` exactly (sysLen=23
-            // tokens cached; see mnn-spike/HYMT_SPIKE_REPORT.md).
-            // HyMt's block varies only by target, so the block-text
-            // guard also skips the re-prefill a source-only pair
-            // change used to force.
-            PromptStyle.HyMtChat -> Prompt(
-                HyMtChatTemplate.systemBlock(source, target),
-                HyMtChatTemplate.userBlock(text, source, target),
-            )
-        }
+        val prompt = translationPrompt(promptStyle, text, source, target)
         generateLocked(
             prompt, TRANSLATION_MAX_NEW_TOKENS, modelPath, promptStyle, availMemFloorBytes,
             inputChars = text.length,
@@ -195,17 +143,7 @@ class MnnTranslator private constructor(private val context: Context) {
             "MNN-TIMING inference: firstAfterLoad=$didReload style=$promptStyle " +
                 "elapsed=${(System.nanoTime() - inferStartNs) / 1_000_000}ms chars=$inputChars",
         )
-        // Defensive cleanup: a clean run terminates at the model's EOS marker
-        // via Llm::is_stop and the decoded text won't include the marker, but
-        // strip any leaked tokens to be safe (e.g. if a future model variant
-        // emits the marker as text instead of as a special-token id). All
-        // four are listed so the strip is engine-agnostic.
-        return sb.toString()
-            .substringBefore("<|im_end|>")
-            .substringBefore("<turn|>")
-            .substringBefore("<|endoftext|>")
-            .substringBefore("<｜hy_place▁holder▁no▁2｜>")
-            .trim()
+        return shownText(sb.toString())
     }
 
     /**
@@ -440,18 +378,98 @@ class MnnTranslator private constructor(private val context: Context) {
 
         /** The most a translation generates: a sentence or a few, and a
          *  runaway generation ends here. */
-        private const val TRANSLATION_MAX_NEW_TOKENS = 256
+        internal const val TRANSLATION_MAX_NEW_TOKENS = 256
 
         /** The most an answer to a free-form prompt generates. An
          *  explanation runs longer than a translation, and every token is
          *  time the engine is held (a translation waits behind it), so
          *  this is a first value to be tuned on a device, not a measured
          *  one. */
-        private const val ANSWER_MAX_NEW_TOKENS = 768
+        internal const val ANSWER_MAX_NEW_TOKENS = 768
 
         /** Conservative default for callers that don't supply their own floor.
          *  Production backends override via [OnDeviceLlmBackend.availMemFloorBytes]. */
         const val DEFAULT_AVAIL_MEM_FLOOR_BYTES = 1_500_000_000L
+
+        /** A translation's two blocks for [promptStyle]: the system block
+         *  that stays cached for the language pair, and the user turn that
+         *  carries [text] and opens the model's reply. */
+        internal fun translationPrompt(
+            promptStyle: PromptStyle,
+            text: String,
+            source: String,
+            target: String,
+        ): Prompt =
+            when (promptStyle) {
+                // *Critical*: feed the full <|im_start|>system…<|im_end|>
+                // envelope, NOT just the prose. The engine runs with
+                // `use_template:false` (see mnn_chat.cpp prepare()), so we
+                // hand-build the chat envelope ourselves. Without these
+                // role markers the model treats the system prompt as
+                // generic context and continues it like a completion —
+                // echoing the input + generating "Translation:" boilerplate
+                // up to max_new_tokens.
+                PromptStyle.StandardChat -> Prompt(
+                    QwenChatTemplate.systemBlock(source, target),
+                    QwenChatTemplate.userBlock(text, source, target),
+                )
+                // Qwen 3.5: same ChatML system block as StandardChat (Qwen
+                // template), but the user turn opens the assistant role with the
+                // non-thinking marker so the hybrid-reasoning model skips the
+                // <think> pass. The system-boundary linear-state snapshot
+                // (mnn_chat.cpp) keeps KV-reuse correct for Qwen 3.5's mixed
+                // attention; no Kotlin change needed here beyond the no-think
+                // user block.
+                PromptStyle.Qwen35Chat -> Prompt(
+                    QwenChatTemplate.systemBlock(source, target),
+                    QwenChatTemplate.userBlockNoThink(text, source, target),
+                )
+                // Gemma 4 uses <|turn>{role}…<turn|> markers per
+                // llmexport.py:108-113. Same JNI path as StandardChat
+                // (true system role), different envelope strings. `<bos>`
+                // is inside [GemmaE2BChatTemplate.systemBlock] — it lands
+                // exactly once because the system block is cached and only
+                // re-prefilled when the block text changes.
+                PromptStyle.Gemma4Chat -> Prompt(
+                    GemmaE2BChatTemplate.systemBlock(source, target),
+                    GemmaE2BChatTemplate.userBlock(text, source, target),
+                )
+                // A Hunyuan-MT translation is one user turn, per the model
+                // card; the "system block" we set here is the invariant
+                // instruction prefix (`<bos><｜hy_User｜>Translate the
+                // following text into …\n\n`). The per-sentence body
+                // and `<｜hy_Assistant｜>` open marker come from
+                // [HyMtChatTemplate.userBlock]. The model sees one user
+                // turn at inference — the cache split is invisible
+                // because `use_template:false` in mnn_chat.cpp
+                // concatenates the two strings verbatim. Matches the
+                // spike's `benchmark_reuse()` exactly (sysLen=23
+                // tokens cached; see mnn-spike/HYMT_SPIKE_REPORT.md).
+                // HyMt's block varies only by target, so the block-text
+                // guard also skips the re-prefill a source-only pair
+                // change used to force.
+                PromptStyle.HyMtChat -> Prompt(
+                    HyMtChatTemplate.systemBlock(source, target),
+                    HyMtChatTemplate.userBlock(text, source, target),
+                )
+            }
+
+        /** End-of-turn markers of the four chat templates. A clean run ends
+         *  at the model's EOS via `Llm::is_stop` and the decoded text holds
+         *  none of them; [shownText] cuts at one all the same, for a model
+         *  variant that emits its marker as text. All four are listed so
+         *  the cut is the same for every engine. */
+        internal val STOP_MARKERS = listOf(
+            "<|im_end|>",
+            "<turn|>",
+            "<|endoftext|>",
+            "<｜hy_place▁holder▁no▁2｜>",
+        )
+
+        /** What the app shows of a generation's [raw] text: everything
+         *  before the first stop marker, trimmed. */
+        internal fun shownText(raw: String): String =
+            STOP_MARKERS.fold(raw) { text, marker -> text.substringBefore(marker) }.trim()
 
         /** A free-form prompt's two blocks: [system] and [user] as the
          *  system turn and the user turn of [promptStyle]'s own chat

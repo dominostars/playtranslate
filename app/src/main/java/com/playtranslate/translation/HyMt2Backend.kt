@@ -9,11 +9,13 @@ import com.playtranslate.translation.llm.StatusStringIds
 
 /**
  * MNN-backed Tencent **Hy-MT2 1.8B** — the translation-specialist on-device
- * tier, replacing the retired [HyMtBackend] (Hunyuan-MT 1.5). Same MNN runtime
- * (`:mnn` Gradle module) as [QwenMnnBackend] / [GemmaE2BMnnBackend] and the
- * same prompt envelope: Hy-MT2's chat template and its model card's default
- * translation prompt are byte-identical to 1.5's, so this backend reuses
- * [PromptStyle.HyMtChat] and
+ * tier between the retired [HyMtBackend] (Hunyuan-MT 1.5) and [HyMt3Backend],
+ * which replaces it. Its catalog entry is deprecated: the row shows only while
+ * the model is installed, and a model a user keeps goes on working exactly as
+ * before. Same MNN runtime (`:mnn` Gradle module) as [QwenMnnBackend] /
+ * [GemmaE2BMnnBackend] and the same prompt envelope: Hy-MT2's chat template
+ * and its model card's default translation prompt are byte-identical to
+ * 1.5's, so this backend reuses [PromptStyle.HyMtChat] and
  * [com.playtranslate.translation.hymt.HyMtChatTemplate] unchanged.
  *
  * **Why it replaces 1.5** — Hy-MT2 (released 2026-05-21) is Apache-2.0, where
@@ -26,12 +28,12 @@ import com.playtranslate.translation.llm.StatusStringIds
  * disk and RAM are unchanged; it is retrained weights in the same skeleton,
  * not a bigger model.
  *
- * Slots into the waterfall at [PRIORITY] = 25, directly below
- * [GemmaE2BMnnBackend] (24, still the absolute quality leader per the spike's
- * judge mean 4.71) and directly above [HyMtBackend] (26). Gemma moved 25 -> 24
- * to open this slot: every relative order in the offline band is unchanged, so
- * a user who keeps 1.5 and never installs Hy-MT2 sees exactly the routing they
- * had before, while a user with both installed gets Hy-MT2.
+ * Slots into the waterfall at [PRIORITY] = 25, directly below [HyMt3Backend]
+ * (24) and directly above [HyMtBackend] (26). Gemma moved 25 -> 24 to open
+ * this slot, and 24 -> 23 when Hy-MT3 took the one above it: every relative
+ * order in the offline band is unchanged each time, so a user who keeps an
+ * older generation and never installs the newer one sees exactly the routing
+ * they had before, while a user with two installed gets the newer.
  *
  * Catalog entry: `engine-hy-mt2-1-8b-mnn` in
  * `app/src/main/assets/langpack_catalog.json` (MultiFile — individual files
@@ -89,8 +91,9 @@ class HyMt2Backend(
     )
 
     companion object {
-        /** Specialist-translator slot: below [GemmaE2BMnnBackend.PRIORITY]
-         *  (24) and above the retired [HyMtBackend.PRIORITY] (26). */
+        /** Below [HyMt3Backend.PRIORITY] (24, its replacement) and above
+         *  the retired [HyMtBackend.PRIORITY] (26). Unchanged by the Hy-MT3
+         *  rollout. */
         const val PRIORITY = 25
     }
 }

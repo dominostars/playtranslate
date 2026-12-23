@@ -6,9 +6,9 @@
 
 #include "logging.h"
 #include "llm/llm.hpp"
+#include "mnn_chat_core.hpp"
 
 using MNN::Transformer::Llm;
-using MNN::Transformer::LlmContext;
 using MNN::Transformer::LlmStatus;
 
 // Process-wide singleton state. Mirrors the global pattern :llama/ai_chat.cpp
@@ -22,25 +22,12 @@ using MNN::Transformer::LlmStatus;
 // `nativeResetForNextPrompt` path rewinds to this boundary via
 // `Llm::eraseHistory(begin, end)`, the MNN equivalent of llama.cpp's
 // `llama_memory_seq_rm`. Spike: mnn-spike/SPIKE_REPORT.md.
+//
+// The runtime config and the engine sequences themselves (system prefill,
+// rewind, generation) live in mnn_chat_core.hpp, which the Mac harness
+// (scripts/mnn-host) shares; this file is the JNI surface over them.
 static std::unique_ptr<Llm> g_llm;
 static size_t g_system_prompt_position = 0;
-
-namespace {
-// Escape a string for safe embedding as a JSON string value. Android file
-// paths under noBackupFilesDir never contain quotes/backslashes in practice,
-// but we escape defensively so the dynamically-built runtime config handed to
-// Llm::set_config() can never be malformed JSON (the path is the only
-// runtime-variable substring).
-std::string jsonEscapeString(const std::string &s) {
-    std::string out;
-    out.reserve(s.size() + 8);
-    for (char c : s) {
-        if (c == '"' || c == '\\') out.push_back('\\');
-        out.push_back(c);
-    }
-    return out;
-}
-} // namespace
 
 // ----------------------------------------------------------------------------
 // Lifecycle
@@ -87,112 +74,11 @@ Java_com_playtranslate_mnn_internal_MnnChatImpl_prepare(
     const char *mmap_dir_c = env->GetStringUTFChars(jmmap_dir, nullptr);
     std::string mmap_dir(mmap_dir_c ? mmap_dir_c : "");
     if (mmap_dir_c) env->ReleaseStringUTFChars(jmmap_dir, mmap_dir_c);
-    // KV reuse + raw prompt feed + greedy sampling + normal precision.
-    //
-    // reuse_kv=true: `generate_init` won't wipe the KV between calls, so
-    //   `eraseHistory(sys_pos, current)` in `nativeResetForNextPrompt` actually
-    //   preserves the system-prompt prefill across translations.
-    //
-    // use_template=false: skip MNN's `apply_chat_template`. The taobao-mnn
-    //   Qwen2.5-1.5B ships without a jinja `chat_template`; the fallback in
-    //   `Tokenizer::apply_chat_template` bare-concatenates message contents and
-    //   strips role markers (`<|im_start|>` etc.) — degenerate output. We build
-    //   the full envelope in Kotlin (`QwenChatTemplate.systemBlock` /
-    //   `userBlock` add `<|im_start|>system\n…<|im_end|>\n` /
-    //   `<|im_start|>user\n…<|im_end|>\n<|im_start|>assistant\n`) and feed the
-    //   engine the raw token stream via `Llm::response(string, ...)`.
-    //
-    // sampler_type=greedy: deterministic max-likelihood selection. Matches
-    //   :llama's `DEFAULT_SAMPLER_TEMP=0.0f` in ai_chat.cpp and the spike's
-    //   `config_reuse.json` recipe. MNN's default sampler is temperature/top-p
-    //   which adds non-determinism the translation pipeline doesn't want and
-    //   runs slower per token.
-    //
-    // precision=normal: full-precision accumulation. The taobao-mnn bundles
-    //   default to `precision: low` (aggressive fp16 throughout), which on the
-    //   2B-class CJK->EN models flips enough logits to yield short, clipped,
-    //   sometimes meaning-reversed translations — the quality "trap" the
-    //   Gemma 4 E2B spike isolated (mnn-spike/SPIKE_REPORT.md, "`precision: low`
-    //   is a TRAP"). The validated `config_reuse.json` recipe uses `normal`;
-    //   without pinning it here the bundle's `low` default silently wins and
-    //   the on-device translations regress even though the prompt is correct.
-    //
-    // Each shipped model's `config.json` typically carries these values, but
-    // the canonical source for some entries (e.g. the Hunyuan-MT 1.5 bundle
-    // fetched directly from wangjazz/Hunyuan-MT1.5-1.8B-MNN via the
-    // MultiFile downloader strategy) is upstream, not us — so the local
-    // config.json reflects upstream choices, not ours. set_config() here is
-    // a belt-and-suspenders override that pins our preferred runtime config
-    // regardless of what the upstream `config.json` happens to contain.
-    //
-    // MUST run BEFORE load(): MNN constructs the sampler AND configures the
-    // backend precision during load() from whatever config is set then, so
-    // setting `sampler_type` / `precision` afterwards leaves the defaults
-    // (mixed/temperature sampler, the bundle's precision) in place. reuse_kv /
-    // use_template are read per-call and tolerate either order, but pinning
-    // all four pre-load keeps the contract uniform.
-    // When an mmap dir is supplied, add `use_mmap` + `tmp_path` so MNN maps the
-    // (rearranged) weights from disk as reclaimable file-backed pages instead of
-    // holding them in anonymous RAM — the kernel can then page them out under
-    // pressure instead of OOM-killing us.
-    //
-    // `mmap_size: 4096` (~4 GiB) is load-bearing, not a tuning knob. The default
-    // 1024 (1 GiB) splits the ~3 GB model across 3 `.static` chunks, and the warm
-    // restore then SIGSEGV'd (SEGV_ACCERR) in createExecutionWithExternal reading
-    // an external-weight offset across a chunk boundary. A single chunk large
-    // enough to hold the whole model removes the boundary entirely — a structural
-    // fix, not a device-specific workaround. Validated cold→warm with no crash
-    // across Gemma E2B, Hunyuan-MT and Qwen 3.5 on an SD 8 Gen 2 on 2026-06-05,
-    // i.e. at the bundles' `precision: low` (before the pin above) and with the
-    // multimodal encoders still being loaded — the combination the `is_visual`
-    // / `is_audio` note below retires. Warm reloads run ~0.2–0.3 s vs ~3–4 s
-    // cold. `use_cached_mmap: true` keeps the rearranged cache on disk so warm
-    // reloads reuse it; `kvcache_mmap` stays false (KV cache in RAM).
-    //
-    // Caveat: a native warm-restore crash can't fall through in-process, and the
-    // cache persists across launches, so a regression would re-crash on the next
-    // launch's first load too. Treated as structural (single-device validation
-    // above) — re-validate warm loads on new SoC / precision classes before a
-    // wide rollout.
-    //
-    // is_visual=false / is_audio=false: never load the multimodal encoders.
-    //   The Gemma 4 E2B and Qwen 3.5 2B bundles are taobao's multimodal exports
-    //   (`llm_config.json` sets `is_visual` / `is_audio`; `visual.mnn` and, for
-    //   E2B, `audio.mnn` ship alongside), so `Llm::createLLM` builds an `Omni`
-    //   whose `load()` also loads the vision (and audio) encoders through a
-    //   SECOND RuntimeManager. Translation is text-only and those encoders never
-    //   run; on the anon path they only cost RAM (E2B: ~816 MB of encoder
-    //   weights, Qwen 3.5: ~196 MB), on the mmap path they are harmful. MNN keys
-    //   the weight cache solely by `<precision>_<memory>_<power>` (the model-UUID
-    //   part of the prefix is commented out upstream) and validates it by the
-    //   mere presence of a `sync.static` marker; the bundles' `mllm` block says
-    //   `precision: normal`, which the pin above makes the LLM's precision too,
-    //   so both runtimes opened the SAME `.static` chunk and shared the SAME
-    //   marker. A cold load had the encoders overwrite the LLM's cached weights
-    //   from offset 0 (MAP_SHARED); a warm load had the audio encoder trust the
-    //   LLM's marker, take MNN's cached-mmap path and hand raw externalized ops
-    //   to CPU creators that cannot cope — fp16 convs with the bias externalized
-    //   make `Convolution1x1Strassen` log "Alloc Bias" and bail, and
-    //   `CPUConvolutionDepthwiseCreator` dereferences the missing bias: the
-    //   SIGSEGV in `Omni::load` seen in the field on 3.1.1. With both flags
-    //   false `Omni::load` skips the encoder loads entirely; the processor
-    //   RuntimeManager it still creates opens no cache file (chunk files are
-    //   created on the first static allocation, which needs a loaded module).
-    //   Caches those versions left behind are retired by the layout stamp in
-    //   `MmapWeightCache` on the Kotlin side. `set_config` merges over
-    //   `llm_config.json` (scalars overwrite), so this override wins.
-    //
-    // Built by concatenation; the object's closing brace is appended by the
-    // `+= "}"` below, so the literal on the next line deliberately ends with an
-    // OPEN object (…false, no `}`) — every value IS closed. Final JSON:
-    //   no mmap: {"reuse_kv":true,"use_template":false,"sampler_type":"greedy","precision":"normal","is_visual":false,"is_audio":false}
-    //   w/ mmap: {…,"use_mmap":true,"use_cached_mmap":true,"mmap_size":4096,"tmp_path":"<dir>"}
-    std::string runtime_config =
-        R"({"reuse_kv": true, "use_template": false, "sampler_type": "greedy", "precision": "normal", "is_visual": false, "is_audio": false)";
-    if (!mmap_dir.empty()) {
-        runtime_config += R"(, "use_mmap": true, "use_cached_mmap": true, "mmap_size": 4096, "tmp_path": ")" + jsonEscapeString(mmap_dir) + R"(")";
-    }
-    runtime_config += "}";
+    // The pinned runtime config (KV reuse, raw prompt feed, greedy sampling,
+    // normal precision, no multimodal encoders, and the mmap keys when a dir
+    // is supplied): what each key is for is documented on runtimeConfigJson.
+    // It MUST be set before load().
+    const std::string runtime_config = ptmnn::runtimeConfigJson(mmap_dir);
     if (!g_llm->set_config(runtime_config)) {
         if (!mmap_dir.empty()) {
             // mmap was requested because the device is below the resident-memory
@@ -258,44 +144,13 @@ Java_com_playtranslate_mnn_internal_MnnChatImpl_processSystemPrompt(
     std::string sys_str(sys);
     env->ReleaseStringUTFChars(jsystem_prompt, sys);
 
-    // A system prompt starts a context of its own. Under reuse_kv the engine
-    // keeps its history from call to call (`generate_init` clears nothing), so
-    // without this a block that replaces another (a changed language pair, an
-    // edited template, an Ask answer's prompt after a translation's) would be
-    // prefilled AFTER the old block and the last turn, and the boundary
-    // recorded below would pin all of it under every later turn until the
-    // model is unloaded: translations conditioned on a question and its
-    // answer, and a context that grows with every change. `Llm::reset()`
-    // marks the whole history for removal by this prefill; for a
-    // mixed-attention model (Qwen 3.5) it also drops the pending restore of
-    // the old boundary's snapshot, and the linear layers zero their state on
-    // a prefill that removes everything (`previous == remove`,
-    // CPULinearAttention). On the first prefill after a load there is nothing
-    // to remove.
-    g_llm->reset();
-
-    // Prefill only — max_new_tokens=0 stops generation immediately after the
-    // forward pass ingests the prompt tokens. The post-prefill KV position is
-    // recorded as the rewind boundary for subsequent `eraseHistory` calls
-    // (analogous to llama.cpp's `system_prompt_position`).
-    std::ostringstream sink;
-    g_llm->response(sys_str, &sink, nullptr, /*max_new_tokens=*/0);
-
-    g_system_prompt_position = g_llm->getCurrentHistory();
-    // Snapshot the linear-attention (gated delta rule) recurrent state at this
-    // system boundary so each resetForNextPrompt's eraseHistory rewinds the SSM
-    // state here too — eraseHistory only rewinds the positional KV cache, which
-    // is enough for full-attention models but leaves a mixed-attention model
-    // (Qwen 3.5) polluted across turns. No-op for non-linear models (Qwen 2.5 /
-    // Gemma / HyMt): no snapshot buffers are ever allocated.
-    g_llm->snapshotLinearState();
+    // A system prompt starts a context of its own: reset, prefill, pin the
+    // boundary, snapshot the linear-attention state (ptmnn::prefillSystem).
+    const ptmnn::SystemPrefill prefill = ptmnn::prefillSystem(*g_llm, sys_str);
+    g_system_prompt_position = prefill.boundary;
     LOGi("processSystemPrompt: prefill complete, history=%zu", g_system_prompt_position);
 
-    // Surface status failures to the caller. RUNNING and *_FINISHED are both
-    // benign here (we passed max_new_tokens=0 so the engine immediately
-    // transitions to MAX_TOKENS_FINISHED after prefill).
-    const LlmContext *ctx = g_llm->getContext();
-    if (ctx && ctx->status == LlmStatus::INTERNAL_ERROR) {
+    if (!prefill.ok) {
         LOGe("processSystemPrompt: INTERNAL_ERROR after prefill");
         return 2;
     }
@@ -325,18 +180,17 @@ Java_com_playtranslate_mnn_internal_MnnChatImpl_nativeResetForNextPrompt(
         LOGe("nativeResetForNextPrompt: no llm loaded");
         return 1;
     }
-    if (g_system_prompt_position == 0) {
-        // Nothing pinned — full reset. Equivalent to llama.cpp's
-        // `llama_memory_clear` + `chat_msgs.clear()` fallback path.
-        LOGv("resetForNextPrompt: full Llm::reset() (no system prompt)");
-        g_llm->reset();
-        return 0;
-    }
-    const size_t current = g_llm->getCurrentHistory();
-    if (current > g_system_prompt_position) {
-        LOGv("resetForNextPrompt: erase KV [%zu, %zu)",
-             g_system_prompt_position, current);
-        g_llm->eraseHistory(g_system_prompt_position, current);
+    const ptmnn::Rewind rewind = ptmnn::rewindToSystem(*g_llm, g_system_prompt_position);
+    switch (rewind.kind) {
+        case ptmnn::Rewind::FullReset:
+            LOGv("resetForNextPrompt: full Llm::reset() (no system prompt)");
+            break;
+        case ptmnn::Rewind::Erased:
+            LOGv("resetForNextPrompt: erase KV [%zu, %zu)",
+                 g_system_prompt_position, rewind.current);
+            break;
+        case ptmnn::Rewind::Nothing:
+            break;
     }
     return 0;
 }
@@ -362,25 +216,29 @@ static jstring blocking_response(
         return env->NewStringUTF("");
     }
 
-    std::ostringstream sink;
-    g_llm->response(prompt, &sink, nullptr, n_predict);
+    const ptmnn::Generation gen = ptmnn::generate(*g_llm, prompt, n_predict);
 
-    const LlmContext *ctx = g_llm->getContext();
-    if (ctx) {
-        if (ctx->status == LlmStatus::INTERNAL_ERROR) {
-            LOGe("response: INTERNAL_ERROR");
-            // Surface as a Java RuntimeException so the Flow rejects rather
-            // than completing with a partial / empty result, matching the
-            // recovery pattern in :llama's generateNextToken.
-            jclass rte = env->FindClass("java/lang/RuntimeException");
-            if (rte) env->ThrowNew(rte, "MNN Llm response failed (INTERNAL_ERROR)");
-            return nullptr;
-        } else if (ctx->status == LlmStatus::TIMEOUT) {
-            LOGw("response: TIMEOUT (returning partial result)");
-        }
+    // Token counts and times for this generation, the engine's own. The
+    // Kotlin side's "MNN-TIMING inference" line has wall time and source
+    // characters only, which cannot compare two builds whose outputs differ in
+    // length; tokens per second can. Counts only, never text.
+    LOGi("MNN-TIMING tokens: prompt=%d prefill=%lldms generated=%d decode=%lldms",
+         gen.promptTokens, static_cast<long long>(gen.prefillUs / 1000),
+         gen.generatedTokens, static_cast<long long>(gen.decodeUs / 1000));
+
+    if (gen.status == LlmStatus::INTERNAL_ERROR) {
+        LOGe("response: INTERNAL_ERROR");
+        // Surface as a Java RuntimeException so the Flow rejects rather
+        // than completing with a partial / empty result, matching the
+        // recovery pattern in :llama's generateNextToken.
+        jclass rte = env->FindClass("java/lang/RuntimeException");
+        if (rte) env->ThrowNew(rte, "MNN Llm response failed (INTERNAL_ERROR)");
+        return nullptr;
+    } else if (gen.status == LlmStatus::TIMEOUT) {
+        LOGw("response: TIMEOUT (returning partial result)");
     }
 
-    return env->NewStringUTF(sink.str().c_str());
+    return env->NewStringUTF(gen.text.c_str());
 }
 
 extern "C"

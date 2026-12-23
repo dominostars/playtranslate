@@ -17,8 +17,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Guards for the Hy-MT2 rollout: the shipped catalog entry's self-consistency,
- * the retirement of Hunyuan-MT 1.5, and the waterfall slot Hy-MT2 was given.
+ * Guards for the Hy-MT2 tier: the shipped catalog entry's self-consistency and
+ * its retirement beside Hunyuan-MT 1.5's. The entry stays in the catalog for
+ * as long as a retired model may still be on a device: its files are what an
+ * install is checked against. The waterfall slots of the whole band are held
+ * by [HyMt3CatalogTest].
  *
  * The catalog assertions read the real `langpack_catalog.json` asset (like
  * [com.playtranslate.language.LanguagePackCatalogCoverageTest]) because the
@@ -83,11 +86,11 @@ class HyMt2CatalogTest {
     }
 
     @Test
-    fun `hunyuan-mt 1_5 is retired and hy-mt2 is not`() {
+    fun `hunyuan-mt 1_5 and hy-mt2 are both retired`() {
         // deprecated == true is the whole retirement mechanism: the Settings row
         // renders only while the model is installed, and launch drops partials.
         assertEquals(true, hyMt15?.deprecated)
-        assertNotEquals(true, hyMt2?.deprecated)
+        assertEquals(true, hyMt2?.deprecated)
     }
 
     @Test
@@ -122,27 +125,5 @@ class HyMt2CatalogTest {
             HyMtModel.file(ctx).absolutePath,
             HyMt2Model.file(ctx).absolutePath,
         )
-    }
-
-    @Test
-    fun `hy-mt2 takes the specialist slot without reordering the rest of the band`() {
-        // Gemma moved 25 -> 24 to open 25 for Hy-MT2; every relative order below
-        // it is unchanged, so a user who keeps 1.5 and never installs Hy-MT2
-        // routes exactly as before.
-        assertEquals(24, GemmaE2BMnnBackend.PRIORITY)
-        assertEquals(25, HyMt2Backend.PRIORITY)
-        assertEquals(26, HyMtBackend.PRIORITY)
-        assertEquals(27, Qwen35Mnn2bBackend.PRIORITY)
-        assertEquals(29, QwenMnnBackend.PRIORITY)
-
-        val band = listOf(
-            GemmaE2BMnnBackend.PRIORITY,
-            HyMt2Backend.PRIORITY,
-            HyMtBackend.PRIORITY,
-            Qwen35Mnn2bBackend.PRIORITY,
-            QwenMnnBackend.PRIORITY,
-        )
-        assertEquals("offline priorities must stay strictly ordered", band.sorted(), band)
-        assertEquals("offline priorities must stay distinct", band.toSet().size, band.size)
     }
 }

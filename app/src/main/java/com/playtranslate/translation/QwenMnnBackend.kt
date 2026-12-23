@@ -14,8 +14,8 @@ import com.playtranslate.translation.qwen.QwenMnnModel
  * ~513 ms median wall-time, 0.0% catastrophic failure rate.
  *
  * Slots into the waterfall at priority [PRIORITY] = 29 — below
- * [GemmaE2BMnnBackend] (24), [HyMt2Backend] (25) and [HyMtBackend] (26),
- * above ML Kit (30). The
+ * [GemmaE2BMnnBackend] (23), [HyMt3Backend] (24), [HyMt2Backend] (25) and
+ * [HyMtBackend] (26), above ML Kit (30). The
  * higher-quality on-device tiers (Gemma 4 E2B, Hunyuan-MT 1.5) win first
  * when enabled; Qwen-MNN is the lower-cost on-device fallback before
  * ML Kit. Originally priority 26 (the translation-specialist tier slot)
@@ -58,9 +58,10 @@ class QwenMnnBackend(
     )
 
     companion object {
-        /** Deprecated tier — below every live on-device LLM
-         *  ([GemmaE2BMnnBackend] 25, [HyMtBackend] 26, [Qwen35Mnn2bBackend] 27,
-         *  [com.playtranslate.translation.bergamot.BergamotBackend] 28); above
+        /** Deprecated tier — below every other on-device LLM
+         *  ([GemmaE2BMnnBackend] 23, [HyMt3Backend] 24, [HyMt2Backend] 25,
+         *  [HyMtBackend] 26, [Qwen35Mnn2bBackend] 27) and below
+         *  [com.playtranslate.translation.bergamot.BergamotBackend] (28); above
          *  ML Kit (30). Qwen 3.5 2B replaces this as the fast tier. */
         const val PRIORITY = 29
     }

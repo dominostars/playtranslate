@@ -120,6 +120,9 @@ class TranslationServicesBinder(
         fun startHyMt2Download()
         fun enableInstalledHyMt2()
         fun showHyMt2DisableDialog()
+        fun startHyMt3Download()
+        fun enableInstalledHyMt3()
+        fun showHyMt3DisableDialog()
         fun startBergamotDownload()
         fun enableInstalledBergamot()
         fun showBergamotDisableDialog()
@@ -136,6 +139,8 @@ class TranslationServicesBinder(
     private val rowBackendQwenMnn: View = root.findViewById(R.id.rowBackendQwenMnn)
     private val dividerBackendQwen35Mnn2b: View = root.findViewById(R.id.dividerBackendQwen35Mnn2b)
     private val rowBackendQwen35Mnn2b: View = root.findViewById(R.id.rowBackendQwen35Mnn2b)
+    private val dividerBackendHyMt3: View = root.findViewById(R.id.dividerBackendHyMt3)
+    private val rowBackendHyMt3: View = root.findViewById(R.id.rowBackendHyMt3)
     private val dividerBackendHyMt2: View = root.findViewById(R.id.dividerBackendHyMt2)
     private val rowBackendHyMt2: View = root.findViewById(R.id.rowBackendHyMt2)
     private val dividerBackendHyMt: View = root.findViewById(R.id.dividerBackendHyMt)
@@ -172,6 +177,7 @@ class TranslationServicesBinder(
         wireGemmaE2bMnnBackendRow()
         wireQwenMnnBackendRow()
         wireQwen35Mnn2bBackendRow()
+        wireHyMt3BackendRow()
         wireHyMt2BackendRow()
         wireHyMtBackendRow()
         wireBergamotBackendRow()
@@ -216,6 +222,12 @@ class TranslationServicesBinder(
         updateOfflineStatusIconAndSwitch(rowBackendHyMt, backend)
     }
 
+    /** Refresh the Hy-MT3 row. Mirrors [refreshQwenMnnSwitch]. */
+    fun refreshHyMt3Switch() {
+        val backend = TranslationBackendRegistry.byId("hymt3_mnn") ?: return
+        updateOfflineStatusIconAndSwitch(rowBackendHyMt3, backend)
+    }
+
     /** Refresh the Hy-MT2 row. Mirrors [refreshQwenMnnSwitch]. */
     fun refreshHyMt2Switch() {
         val backend = TranslationBackendRegistry.byId("hymt2_mnn") ?: return
@@ -252,6 +264,7 @@ class TranslationServicesBinder(
         "qwen35_mnn_2b"   -> rowBackendQwen35Mnn2b
         "hymt_mnn"        -> if (hyMtRegionHidden) null else rowBackendHyMt
         "hymt2_mnn"       -> rowBackendHyMt2
+        "hymt3_mnn"       -> rowBackendHyMt3
         "bergamot"        -> rowBackendBergamot
         "mlkit"           -> rowBackendMlkit
         else              -> null
@@ -325,6 +338,16 @@ class TranslationServicesBinder(
         onDisable = callbacks::showGemmaE2bMnnDisableDialog,
         onEnableInstalled = callbacks::enableInstalledGemmaE2bMnn,
         onDownload = callbacks::startGemmaE2bMnnDownload,
+    )
+
+    /** Hy-MT3 wires like any other Apache-2.0 offline tier, as Hy-MT2 below. */
+    private fun wireHyMt3BackendRow() = wireOfflineLlmRow(
+        row = rowBackendHyMt3,
+        backendId = "hymt3_mnn",
+        isEnabled = { prefs.hyMt3Enabled },
+        onDisable = callbacks::showHyMt3DisableDialog,
+        onEnableInstalled = callbacks::enableInstalledHyMt3,
+        onDownload = callbacks::startHyMt3Download,
     )
 
     /** Hy-MT2 wires like any other Apache-2.0 offline tier: no region gate
@@ -483,6 +506,7 @@ class TranslationServicesBinder(
         "gemma_e2b_mnn"  -> prefs.gemmaE2bEnabled
         "hymt_mnn"       -> prefs.hyMtEnabled
         "hymt2_mnn"      -> prefs.hyMt2Enabled
+        "hymt3_mnn"      -> prefs.hyMt3Enabled
         "bergamot"       -> prefs.bergamotEnabled
         else             -> null
     }
@@ -517,6 +541,7 @@ class TranslationServicesBinder(
         "qwen35_mnn_2b"  -> dividerBackendQwen35Mnn2b
         "hymt_mnn"       -> dividerBackendHyMt
         "hymt2_mnn"      -> dividerBackendHyMt2
+        "hymt3_mnn"      -> dividerBackendHyMt3
         "bergamot"       -> dividerBackendBergamot
         else             -> null
     }

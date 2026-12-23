@@ -358,8 +358,62 @@
         }
       ]
     },
+    "engine-hy-mt3-1-8b-mnn": {
+      "display": "Hy-MT3 1.8B (MNN)",
+      "type": "engine",
+      "script": "",
+      "bundled": false,
+      "packVersion": 1,
+      "additiveFromVersion": 1,
+      "size": 1013828096,
+      "files": [
+        {
+          "path": "config.json",
+          "url": "https://packs.playtranslate.com/models/playtranslate/hy-mt3-1.8b-mnn/config.json",
+          "size": 502,
+          "sha256": "801311d0461dceffb4fe06f71a38b8ffb9616022626109537d3343ecc747619f"
+        },
+        {
+          "path": "llm.mnn",
+          "url": "https://packs.playtranslate.com/models/playtranslate/hy-mt3-1.8b-mnn/llm.mnn",
+          "size": 1832896,
+          "sha256": "059fc947c57d0feb2fcfaa886767d189deab6f3e1f0950e5420cf4f6624a5d75"
+        },
+        {
+          "path": "llm.mnn.weight",
+          "url": "https://packs.playtranslate.com/models/playtranslate/hy-mt3-1.8b-mnn/llm.mnn.weight",
+          "size": 1008538714,
+          "sha256": "dac63174c3e2dcbcdb3c89cee754d93be80db9a3331a8f1630dc5f0477b8b38c"
+        },
+        {
+          "path": "tokenizer.mtok",
+          "url": "https://packs.playtranslate.com/models/playtranslate/hy-mt3-1.8b-mnn/tokenizer.mtok",
+          "size": 3454712,
+          "sha256": "c0a425513d770ce0ffce584fdd61c1d87827f94a84a082c61a3e3473bfde14f7"
+        },
+        {
+          "path": "llm_config.json",
+          "url": "https://packs.playtranslate.com/models/playtranslate/hy-mt3-1.8b-mnn/llm_config.json",
+          "size": 1272,
+          "sha256": "128db48f0a03aeab710bf56e7b546f8d27211fb1af66c7cd657583a2dd0a7d74"
+        }
+      ],
+      "licenses": [
+        {
+          "component": "Hy-MT3 1.8B (MNN format)",
+          "license": "Apache-2.0",
+          "attribution": "\u00a9 Tencent. Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0 (LICENSE.txt in https://huggingface.co/tencent/Hy-MT3-1.8B, which adds that it imposes no additional restrictions). Converted to MNN for PlayTranslate with the llmexport tool of MNN 3.6.2 (4-bit weights, quantization block 64) and hosted at https://huggingface.co/playtranslate/hy-mt3-1.8b-mnn with the base model's LICENSE.txt and attribution alongside."
+        },
+        {
+          "component": "MNN runtime (libMNN.so / libllm.so / libMNN_Express.so)",
+          "license": "Apache-2.0",
+          "attribution": "\u00a9 Alibaba. Apache 2.0 \u2014 https://www.apache.org/licenses/LICENSE-2.0."
+        }
+      ]
+    },
     "engine-hy-mt2-1-8b-mnn": {
       "display": "Hy-MT2 1.8B (MNN)",
+      "deprecated": true,
       "type": "engine",
       "script": "",
       "bundled": false,

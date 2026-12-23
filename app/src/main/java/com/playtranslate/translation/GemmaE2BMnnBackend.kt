@@ -10,9 +10,9 @@ import com.playtranslate.translation.llm.StatusStringIds
 /**
  * MNN-backed Gemma 4 E2B Instruct tier — the premium-quality manual-lookup
  * backend, replacing the legacy `TranslateGemmaBackend` (Gemma 3 4B via
- * llama.cpp). Slots at priority [PRIORITY] = 24 — the top of the offline
- * band, where TG used to live (25 until Hy-MT2 took that slot; every
- * relative order in the band is unchanged).
+ * llama.cpp). Slots at priority [PRIORITY] = 23 — the top of the offline
+ * band, where TG used to live (25 until Hy-MT2 took that slot, 24 until
+ * Hy-MT3 took that one; every relative order in the band is unchanged).
  *
  * Per the Gemma-4 follow-up spike (`mnn-spike/SPIKE_REPORT.md`), measured on
  * Thor (Snapdragon 8 Gen 2 / 16 GB) against the Q4_K_M TG baseline on the
@@ -69,7 +69,10 @@ class GemmaE2BMnnBackend(
 
     companion object {
         /** Where TranslateGemma used to sit — the premium-quality manual-lookup
-         *  slot, top of the offline band. Above [HyMt2Backend.PRIORITY] (25). */
-        const val PRIORITY = 24
+         *  slot, top of the offline band. Above [HyMt3Backend.PRIORITY] (24).
+         *  It was 25, then 24: each Hy-MT generation took the slot under it
+         *  and this moved up one, since the band has no free integer between
+         *  neighbours and no existing pair may change order. */
+        const val PRIORITY = 23
     }
 }

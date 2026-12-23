@@ -8,6 +8,7 @@ import com.playtranslate.cloud.PtCloudTestSupport
 import com.playtranslate.translation.bergamot.BergamotModel
 import com.playtranslate.translation.gemma.GemmaE2BMnnModel
 import com.playtranslate.translation.hymt.HyMt2Model
+import com.playtranslate.translation.hymt.HyMt3Model
 import com.playtranslate.translation.hymt.HyMtModel
 import com.playtranslate.translation.llm.ModelHelper
 import com.playtranslate.translation.llm.MultiFileSha
@@ -60,7 +61,7 @@ class BackendSetUpForTest {
     private var permitted = true
 
     private val models: List<ModelHelper> =
-        listOf(QwenMnnModel, Qwen35Mnn2bModel, GemmaE2BMnnModel, HyMtModel, HyMt2Model, BergamotModel("ja-en"))
+        listOf(QwenMnnModel, Qwen35Mnn2bModel, GemmaE2BMnnModel, HyMtModel, HyMt2Model, HyMt3Model, BergamotModel("ja-en"))
 
     @Before fun setUp() {
         enabled = true
@@ -192,6 +193,7 @@ class BackendSetUpForTest {
         OnDevice(Qwen35Mnn2bBackend(ctx) { enabled }, Qwen35Mnn2bModel),
         OnDevice(GemmaE2BMnnBackend(ctx) { enabled }, GemmaE2BMnnModel),
         OnDevice(HyMt2Backend(ctx) { enabled }, HyMt2Model),
+        OnDevice(HyMt3Backend(ctx) { enabled }, HyMt3Model),
         // As the app wires it: the territory in the switch's provider, and
         // again apart from the switch.
         OnDevice(HyMtBackend(ctx, enabledProvider = { enabled && permitted }, permitted = { permitted }), HyMtModel),

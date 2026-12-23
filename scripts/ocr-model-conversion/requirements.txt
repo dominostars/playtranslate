@@ -7,7 +7,9 @@
 # Direct tools:
 paddlepaddle==3.3.1      # the source inference models load through Paddle
 paddle2onnx==2.1.0       # Paddle inference  -> ONNX  (provides `paddle2onnx` CLI)
-mnn==3.5.0               # ONNX -> MNN        (provides `mnnconvert` CLI; pure pip, no native build)
+mnn==3.6.2               # ONNX -> MNN        (provides `mnnconvert` CLI; pure pip, no native build).
+                         # Keep equal to the app's MNN runtime (git -C mnn/third-party/MNN describe --tags):
+                         # a converter newer than the runtime can write a model the device fails to load.
 onnx==1.17.0
 PyYAML==6.0.3            # extract the rec charset from inference.yml -> keys.txt
 huggingface_hub==1.8.0   # download the Paddle inference bundles from the PaddlePaddle HF org
